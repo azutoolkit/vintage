@@ -47,6 +47,7 @@ module Vintage
           Result.new(review, add(review, author, head))
         end.as(Result)
         Background.derive_revision(result.revision.id.not_nil!)
+        Live.review(result.review, "revision")
         result
       end
 
@@ -62,6 +63,7 @@ module Vintage
 
         result = VintageDB.transaction { Result.new(review, add(review, author, head)) }.as(Result)
         Background.derive_revision(result.revision.id.not_nil!)
+        Live.review(result.review, "revision")
         result
       end
 

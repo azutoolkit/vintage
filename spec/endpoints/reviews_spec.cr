@@ -266,8 +266,8 @@ describe "risk on the review page" do
     app = body.index!(%(<span class="strong">app.rb</span>))
     notes = body.index!(%(<span class="strong">notes.md</span>))
     (login < app < notes).should be_true
-    body.scan(/<details class="panel file" id="f\d+" open>/).size.should eq 2
-    body.scan(/<details class="panel file" id="f\d+">/).size.should eq 2
+    body.scan(/<details class="panel file" id="f\d+" data-path="[^"]+" open>/).size.should eq 2
+    body.scan(/<details class="panel file" id="f\d+" data-path="[^"]+">/).size.should eq 2
     body.should contain "Tests only"
   end
 
@@ -291,7 +291,7 @@ describe "risk on the review page" do
     body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
     body.should contain "Low risk"
     body.should contain "Comments and docs only"
-    body.scan(/<details class="panel file" id="f\d+" open>/).size.should eq 1
+    body.scan(/<details class="panel file" id="f\d+" data-path="[^"]+" open>/).size.should eq 1
     body.should_not contain "data-risk"
     body.should_not contain "to read closely"
     Revision.find_by!(review_id: review.id.not_nil!).note.should eq "Comments and docs only · 1 file"

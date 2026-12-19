@@ -233,6 +233,32 @@ rules:
 `require.supervisor_counts` is accepted and stored for agent-authored changes; it has no effect until agents
 exist.
 
+### Threads
+
+A thread is a conversation about one line of the change, or about the change as a whole. Click a line number
+in the diff to start one there (without JavaScript: "Start a thread" under the files, with the file and the
+line). Anyone who can read the review can comment and reply. Whoever started a thread, the review's author and
+anyone with write access can resolve it or open it again. Comments are plain text.
+
+- **A new revision moves threads with their lines.** Vintage follows each line through the difference between
+  the two revisions (renames included). When the line was rewritten or removed, the thread stays on the
+  revision it was written on and is marked "Outdated", with the line it was about.
+- **Instructing an agent.** On a review an agent opened, a comment can be sent as an instruction ("Instruct
+  <agent>", needs write access). The thread then shows what the agent is doing: waiting, its last status line,
+  the revision it answered with, or why it could not. An agent gets three instructions per thread; after that
+  the thread says a person takes it from here. Agents connect in a later milestone: until then no review is
+  opened by one, and the button does not appear.
+
+### Live updates
+
+An open review page and the inbox update themselves: a new comment, an approval, a resolved thread, a revision
+that has been read. The server sends "something changed" over server-sent events (`/:org/reviews/:number/events`,
+`/:org/inbox/events`), never the content; the page then asks for itself again, so access is checked as for any
+request. A new revision never replaces the diff someone is reading: a notice offers it. A part of the page someone
+is typing in is left alone until they are done. Web processes and the worker pass these messages through Redis
+(`PUBSUB_REDIS_URL`, else `REDIS_URL`, else Redis on localhost); an announcement that
+cannot be sent is logged and never fails the request that made the change.
+
 ### Git mirrors
 
 Code is read from Git, never through the GitHub API. Each repository has one bare mirror under `VINTAGE_MIRRORS`

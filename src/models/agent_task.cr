@@ -1,0 +1,40 @@
+require "cql"
+
+# Work a person asked an agent to do. See `Vintage::Agents::Tasks` for how it moves between states.
+class AgentTask
+  include CQL::ActiveRecord::Model(Int64)
+  db_context VintageDB, :agent_tasks
+
+  QUEUED  = "queued"
+  CLAIMED = "claimed"
+  DONE    = "done"
+  FAILED  = "failed"
+
+  INSTRUCTION = "instruction"
+  CONFLICT    = "conflict"
+
+  property organization_id : Int64
+  property review_id : Int64
+  property thread_id : Int64?
+  property comment_id : Int64?
+  property agent_id : Int64
+  property kind : String = AgentTask::INSTRUCTION
+  property round : Int32 = 1
+  property state : String = AgentTask::QUEUED
+  property instruction : String
+  # The agent's last status line while it works.
+  property progress : String?
+  property failure : String?
+  property result_revision_id : Int64?
+  property claimed_at : Time?
+  property finished_at : Time?
+  property created_at : Time?
+  property updated_at : Time?
+
+  def initialize(@organization_id : Int64, @review_id : Int64, @agent_id : Int64, @instruction : String)
+  end
+
+  def live? : Bool
+    state == QUEUED || state == CLAIMED
+  end
+end

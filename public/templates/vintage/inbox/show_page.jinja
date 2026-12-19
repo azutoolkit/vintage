@@ -20,7 +20,7 @@
 {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
 {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The Vintage GitHub App is suspended on {{ org.name }}. Nothing new arrives until an owner resumes it on GitHub.</span></p>{% endif %}
-<section class="panel" aria-labelledby="waiting">
+<section class="panel" aria-labelledby="waiting" data-events="/{{ org.slug }}/inbox/events" data-live="inbox">
   {% if reviews | length > 0 %}
   <h2 class="sr-only" id="waiting">Open reviews</h2>
   <div class="list-head" aria-hidden="true"><span class="grow">Review</span><span class="w-120">Repository</span><span class="w-96">Risk</span><span class="w-140">Approval</span><span class="w-160">Changes</span><span class="w-96">Updated</span></div>

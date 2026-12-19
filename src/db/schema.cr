@@ -1,6 +1,29 @@
 # Generated from the database by `azu db:migrate` and `azu db:rollback`: do not edit, change it with a migration.
 # URL, adapter and pool settings come from CQL.config (src/initializers/cql_config.cr).
 VintageDB = Azu::CQL.schema :vintage_db do
+  table :agent_tasks do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :review_id
+    bigint :thread_id, null: true
+    bigint :comment_id, null: true
+    bigint :agent_id
+    text :kind, default: "'instruction'::character varying"
+    integer :round, default: "1"
+    text :state, default: "'queued'::character varying"
+    text :instruction
+    text :progress, null: true
+    text :failure, null: true
+    bigint :result_revision_id, null: true
+    timestamp :claimed_at, null: true
+    timestamp :finished_at, null: true
+    timestamps
+    index [:agent_id, :state], name: "idx_agent_tasks_agent_state"
+    index [:review_id]
+    index [:thread_id], name: "idx_agent_tasks_thread"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
   table :approvals do
     primary :id, Int64
     bigint :review_id
@@ -27,6 +50,22 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:review_id]
     index [:review_id, :position], name: "idx_claims_review_position"
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :comments do
+    primary :id, Int64
+    bigint :thread_id
+    bigint :review_id
+    text :author_kind, default: "'user'::character varying"
+    text :author_name
+    bigint :author_user_id, null: true
+    bigint :agent_id, null: true
+    text :body
+    boolean :instruction, default: "false"
+    timestamps
+    index [:thread_id, :id], name: "idx_comments_thread"
+    index [:thread_id]
+    foreign_key [:thread_id], references: :threads, references_columns: [:id], on_delete: :cascade
   end
 
   table :cql_schema_migrations do
@@ -199,6 +238,32 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:organization_id]
     index [:organization_id, :github_id], unique: true, name: "uq_teams_org_github"
     foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :threads do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :review_id
+    bigint :revision_id
+    bigint :origin_revision_id
+    text :path, null: true
+    text :origin_path, null: true
+    text :side, default: "'new'::character varying"
+    integer :line, null: true
+    integer :origin_line, null: true
+    text :snippet, null: true
+    boolean :outdated, default: "false"
+    text :state, default: "'open'::character varying"
+    text :author_kind, default: "'user'::character varying"
+    text :author_name
+    bigint :author_user_id, null: true
+    bigint :agent_id, null: true
+    text :resolved_by, null: true
+    integer :comments_count, default: "0"
+    timestamps
+    index [:review_id]
+    index [:review_id, :state], name: "idx_threads_review_state"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
   end
 
   table :users do

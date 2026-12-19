@@ -20,7 +20,10 @@ module Vintage
 
       view = Reviews::Workspace.new(review, repository, revisions, selected, from, show_request.file.to_i64?)
       verdict = Reviews::Verdict.new(organization, review, repository, revisions, user, access.write?(repository))
-      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, flash_messages)
+      board = Threads::Board.new(review, view, user, access.write?(repository))
+      # A page that refreshes itself in the background must not use up a message meant for the next page.
+      messages = show_request.live.empty? ? flash_messages : {} of String => String
+      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, board, messages)
     end
 
     # The revision asked for; otherwise the latest one whose diff has been read, else the latest.

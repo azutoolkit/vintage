@@ -257,6 +257,32 @@ a.item:hover { background: var(--raised); }
 .thread.is-working { border-color: var(--agent); } .thread.is-stuck { border-color: var(--hi); }
 .thread > * + * { border-top: 1px solid var(--line); }
 .thread-part { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.thread { font-family: var(--sans); font-size: 13px; line-height: 1.5; scroll-margin-top: 72px; }
+.thread:target, .thread:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.thread.is-resolved .comment-body { color: var(--muted); }
+.threads > .thread { margin: 0 20px 16px; }
+.threads > .panel-head + .thread { margin-top: 4px; }
+.thread-slot { background: var(--surface); border-block: 1px solid var(--line); }
+/* Under its line a thread need not say which line it is about. */
+.thread-slot .thread-head.plain { display: none; } .thread-slot .thread-head.plain + .comment { border-top: 0; }
+/* The wrapper exists for live updates only; without a box of its own the bar inside can still stick to the screen. */
+[data-live="bar"] { display: contents; }
+.thread-snippet { display: block; padding: 6px 10px; border-radius: 6px; background: var(--raised); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.thread-actions { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.reply > summary, .thread-new > summary { list-style: none; width: fit-content; }
+.reply > summary::-webkit-details-marker, .thread-new > summary::-webkit-details-marker { display: none; }
+.reply[open] { flex: 1 1 100%; } .reply[open] > summary { display: none; }
+.task { flex-direction: row; align-items: center; gap: 8px; }
+.task.claimed { color: var(--agent); }
+.thread-new { padding: 0 20px 16px; } .thread-new[open] > summary { margin-bottom: 12px; }
+.chip.agent { border-color: transparent; background: var(--agent-bg); color: var(--agent); }
+.dot.agent { background: var(--agent); }
+.wrap { flex-wrap: wrap; }
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-link { align-items: flex-start; gap: 4px 10px; padding: 10px 20px; flex-wrap: nowrap; }
+.thread-link > .dot { margin-top: 6px; } .thread-link > .col { min-width: 0; }
+.js .diff-line > .n { cursor: pointer; } .js .diff-line > .n:hover { color: var(--text); }
 
 .diff { tab-size: 4; overflow-wrap: anywhere; }
 .diff-line.note > .t { color: var(--faint); font-family: var(--sans); font-style: italic; }

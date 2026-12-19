@@ -16,6 +16,9 @@
     el.addEventListener("change", function () { if (el.form) el.form.submit(); });
   });
   $$("[data-hide-with-js]").forEach(function (el) { el.hidden = true; });
+  root.classList.add("js");
+  function withScript(scope) { $$("[data-with-js]", scope).forEach(function (el) { el.hidden = false; }); }
+  withScript(doc);
 
   // Theme: auto (follows the system), light, dark.
   var THEMES = ["auto", "light", "dark"];
@@ -136,9 +139,119 @@
     (next.matches("a, button, [tabindex]") ? next : $("a, button", next) || next).focus();
   }
 
+  // Threads. The page lists them in one section; a thread about a line on screen is moved under that line.
+  function drop(el) { if (el.parentNode) el.parentNode.removeChild(el); }
+  function placeThreads() {
+    $$(".thread[data-at]").forEach(function (thread) {
+      var at = thread.getAttribute("data-at"), row = at && doc.getElementById(at);
+      if (!row || thread.parentElement.classList.contains("thread-slot")) return;
+      var slot = doc.createElement("div");
+      slot.className = "thread-slot";
+      row.parentNode.insertBefore(slot, row.nextSibling);
+      slot.appendChild(thread);
+    });
+    // A link to a thread arrives before the thread has moved: bring it back into view.
+    if (/^#thread-\d+$/.test(location.hash)) {
+      var target = doc.getElementById(location.hash.slice(1));
+      if (target) { var file = target.closest("details.file"); if (file) file.open = true; target.scrollIntoView({ block: "center" }); }
+    }
+  }
+  placeThreads();
+
+  // A click on a line number opens a comment box under that line.
+  function closeComposer() { $$(".thread-slot.composing").forEach(drop); }
+  function compose(row) {
+    var template = doc.getElementById("composer"), file = row.closest("details.file");
+    var match = /-([LR])(\d+)$/.exec(row.id || "");
+    if (!template || !file || !match) return;
+    // Between two revisions only the lines of the later one can be commented on.
+    if (match[1] === "L" && $("[data-comparing]")) return;
+    closeComposer();
+    var slot = doc.createElement("div");
+    slot.className = "thread-slot composing";
+    slot.appendChild(template.content.cloneNode(true));
+    var path = file.getAttribute("data-path");
+    $('[name="path"]', slot).value = path;
+    $('[name="side"]', slot).value = match[1] === "L" ? "old" : "new";
+    $('[name="line"]', slot).value = match[2];
+    $("[data-where]", slot).textContent = path.split("/").pop() + ":" + match[2] + (match[1] === "L" ? " (removed line)" : "");
+    row.parentNode.insertBefore(slot, row.nextSibling);
+    $("textarea", slot).focus();
+  }
+  doc.addEventListener("toggle", function (e) {
+    var d = e.target;
+    if (d.open && d.matches && d.matches("details.reply, details.thread-new")) { var box = $("textarea", d); if (box) box.focus(); }
+  }, true);
+
+  // Live updates: the server says that something changed, the page asks for itself again and swaps the
+  // parts marked data-live. A part someone is typing in is left alone until they are done.
+  var live = $("[data-events]");
+  function signature(el) { return el.innerHTML.replace(/<input type="hidden"[^>]*>/g, ""); }
+  function editing(scope) {
+    var active = doc.activeElement;
+    if (active && scope.contains(active) && typing(active)) return true;
+    return $$("textarea", scope).some(function (box) { return box.value.trim() !== ""; });
+  }
+  if (live && window.EventSource && window.fetch && window.DOMParser) {
+    var marks = {}, busy = false, again = false, wait = 0;
+    $$("[data-live]").forEach(function (el) { marks[el.getAttribute("data-live")] = signature(el); });
+    var freshen = function () {
+      if (busy) { again = true; return; }
+      busy = true;
+      var url = new URL(location.href);
+      url.searchParams.set("live", "1"); url.hash = "";
+      fetch(url, { headers: { Accept: "text/html" }, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+        .then(function (html) { swap(new DOMParser().parseFromString(html, "text/html")); })
+        .catch(function () {})
+        .then(function () { busy = false; if (again) { again = false; freshen(); } });
+    };
+    var swap = function (fresh) {
+      var postponed = false;
+      $$("[data-live]").forEach(function (old) {
+        var name = old.getAttribute("data-live"), next = fresh.querySelector('[data-live="' + name + '"]');
+        if (!next) return;
+        var mark = signature(next);
+        if (mark === marks[name]) return;
+        // Threads that were moved into the diff belong to the threads part.
+        var moved = name === "threads" ? $$(".thread-slot:not(.composing)") : [];
+        if (editing(old) || moved.some(editing)) { postponed = true; return; }
+        moved.forEach(drop);
+        var copy = doc.importNode(next, true);
+        old.parentNode.replaceChild(copy, old);
+        marks[name] = mark;
+        withScript(copy);
+      });
+      placeThreads();
+      arrived(fresh);
+      if (postponed) { clearTimeout(wait); wait = setTimeout(freshen, 4000); }
+    };
+    // A new revision never replaces the diff someone is reading: a notice offers it.
+    var arrived = function (fresh) {
+      var next = fresh.querySelector("[data-events]"), note = doc.getElementById("arrived");
+      if (!next || !note) return;
+      var latest = parseInt(next.getAttribute("data-latest"), 10), had = parseInt(live.getAttribute("data-latest"), 10);
+      var shown = parseInt(live.getAttribute("data-shown"), 10), base = live.getAttribute("data-base");
+      if (!(latest > had) || !shown) return;
+      live.setAttribute("data-latest", String(latest));
+      $("[data-text]", note).textContent = "v" + latest + " has arrived. You are reading v" + shown + ".";
+      var compare = $("[data-compare]", note), open = $("[data-open]", note);
+      compare.textContent = "See v" + shown + " \u2192 v" + latest; compare.href = base + "?from=" + shown + "&rev=" + latest;
+      open.textContent = "Open v" + latest; open.href = base + "?rev=" + latest;
+      note.hidden = false;
+    };
+    var source = new EventSource(live.getAttribute("data-events"));
+    var soon = 0;
+    source.addEventListener("changed", function () { clearTimeout(soon); soon = setTimeout(freshen, 200); });
+    window.addEventListener("pagehide", function () { source.close(); });
+  }
+
   doc.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target : e.target.parentElement;
     if (!t) return;
+    var number = t.closest(".diff-line > .n");
+    if (number && doc.getElementById("composer")) { compose(number.parentElement); return; }
+    if (t.closest("[data-cancel]")) { closeComposer(); return; }
     var opener = t.closest("[data-open]");
     if (opener) { open(opener.getAttribute("data-open")); return; }
     if (t.closest("[data-theme-toggle]")) { setTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]); return; }
@@ -150,7 +263,7 @@
   function typing(el) { return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)); }
   doc.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); open("palette"); return; }
-    if (e.key === "Escape") { closeMenus(); return; }
+    if (e.key === "Escape") { closeMenus(); if (!e.target.value) closeComposer(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || $("dialog[open]")) return;
     var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (prefix) {

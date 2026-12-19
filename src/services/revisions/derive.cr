@@ -50,6 +50,8 @@ module Vintage
         revision.repository_policy = repository_policy(mirror, base)
         store(revision, review, base, head, files, truncated)
         Judge.refresh(revision, organization)
+        Threads::Reanchor.new.run(review, revision, repository)
+        Live.review(review, "revision")
       end
 
       # The repository's own rules as they were before this change: a change cannot loosen what judges it.
@@ -126,6 +128,7 @@ module Vintage
 
       private def fail(revision_id : Int64, message : String) : Nil
         Revision.where(id: revision_id).update_all(state: Revision::FAILED, error: message[0, 500], updated_at: Time.utc)
+        Revision.find?(revision_id).try { |revision| Review.find?(revision.review_id).try { |review| Live.review(review, "revision") } }
       end
 
       private def explain(error : Exception) : String

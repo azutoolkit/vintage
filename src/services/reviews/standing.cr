@@ -57,6 +57,7 @@ module Vintage
           approval = Approval.new(review.id.not_nil!, revision.id.not_nil!, user.github_id.not_nil!, user.login || "user-#{user.github_id}", user.id)
           approval.save!
           review.touch
+          Live.review(review, "approval")
           approval
         end
       end
@@ -65,6 +66,7 @@ module Vintage
         return false unless approval = by(revision, user)
         approval.delete!
         review.touch
+        Live.review(review, "approval")
         true
       end
     end

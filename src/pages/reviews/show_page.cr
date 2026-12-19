@@ -9,7 +9,7 @@ module Vintage
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
-                   @verdict : Reviews::Verdict, @messages : Hash(String, String))
+                   @verdict : Reviews::Verdict, @board : Threads::Board, @messages : Hash(String, String))
     end
 
     def render_html : String
@@ -38,6 +38,8 @@ module Vintage
         "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
         "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
         "approval"   => approval_data(base, selected),
+        "threads"    => threads_data(base, selected),
+        "live"       => live_data(base, selected),
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
       })
     end
@@ -77,6 +79,101 @@ module Vintage
         "can"       => @verdict.can_approve? && !elsewhere,
         "note"      => note,
         "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
+      }
+    end
+
+    # What the page script needs to keep itself current: where to listen, and which revisions it shows.
+    private def live_data(base : String, selected : Revision?)
+      {
+        "events" => "#{base}/events",
+        "latest" => @view.latest_ready.try(&.number) || 0,
+        "shown"  => selected.try(&.number) || 0,
+      }
+    end
+
+    private def threads_data(base : String, selected : Revision?)
+      entries = @board.entries.map { |entry| thread_data(entry, base, selected) }
+      review = @view.review
+      {
+        "items"     => entries,
+        "open"      => @board.open_count,
+        "resolved"  => entries.size - @board.open_count,
+        "compose"   => !selected.nil?,
+        "revision"  => selected.try(&.number) || 0,
+        "label"     => selected.try(&.label) || "",
+        "lines"     => selected.try(&.ready?) == true && !@view.comparing?,
+        "files"     => @view.files.first(200).map(&.change.path),
+        "instruct"  => @board.can_instruct?,
+        "agent"     => review.by_agent? ? review.author_name : "",
+        "comparing" => @view.comparing?,
+      }
+    end
+
+    private def thread_data(entry : Threads::Board::Entry, base : String, selected : Revision?)
+      thread = entry.thread
+      on = entry.revision
+      here = on.try(&.id) == selected.try(&.id)
+      place = thread.outdated ? {thread.origin_path, thread.origin_line} : {thread.path, thread.line}
+      where = place[0].try { |path| "#{File.basename(path)}:#{place[1]}" } || "The whole change"
+      first = entry.comments.first?.try(&.body) || ""
+      {
+        "id"           => thread.id,
+        "open"         => thread.open?,
+        "outdated"     => thread.outdated,
+        "where"        => where,
+        "path"         => place[0] || "",
+        "row"          => entry.row,
+        "revision"     => on.try(&.label) || "",
+        "here"         => here,
+        "href"         => on ? "#{base}?rev=#{on.number}#thread-#{thread.id}" : "#{base}#thread-#{thread.id}",
+        "snippet"      => entry.row.empty? ? (thread.snippet || "") : "",
+        "removed"      => thread.side == ReviewThread::OLD_SIDE,
+        "author"       => thread.author_name,
+        "summary"      => first.size > 90 ? "#{first[0, 90].rstrip}…" : first,
+        "resolved_by"  => thread.resolved_by || "",
+        "comments"     => entry.comments.map { |comment| comment_data(comment) },
+        "task"         => task_data(entry, base),
+        "can_resolve"  => entry.can_resolve,
+        "can_instruct" => entry.instruct_refusal.nil?,
+        "stuck"        => stuck?(entry) ? (entry.instruct_refusal || "") : "",
+        "action"       => "#{base}/threads/#{thread.id}",
+      }
+    end
+
+    # An open thread whose agent used all its attempts.
+    private def stuck?(entry : Threads::Board::Entry) : Bool
+      entry.thread.open? && entry.rounds >= Agents::Tasks::MAX_ROUNDS && entry.task.try(&.live?) == false
+    end
+
+    private def comment_data(comment : Comment)
+      {
+        "author"      => comment.author_name,
+        "agent"       => comment.by_agent?,
+        "at"          => comment.created_at,
+        "body"        => comment.body,
+        "instruction" => comment.instruction,
+      }
+    end
+
+    # What the review's agent is doing about the thread's last instruction.
+    private def task_data(entry : Threads::Board::Entry, base : String)
+      task = entry.task
+      return {"state" => ""} unless task
+      agent = @view.review.author_name
+      attempt = "Attempt #{task.round} of #{Agents::Tasks::MAX_ROUNDS}"
+      revision = task.result_revision_id.try { |id| @view.revisions.find { |found| found.id == id } }
+      text = case task.state
+             when AgentTask::QUEUED  then "Waiting for #{agent} to pick this up."
+             when AgentTask::CLAIMED then task.progress.presence || "#{agent} is working on it."
+             when AgentTask::DONE    then revision ? "#{agent} answered with #{revision.label}." : "#{agent} answered."
+             else                         "#{agent} could not do it: #{task.failure.presence || "no reason given"}."
+             end
+      {
+        "state"   => task.state,
+        "text"    => text,
+        "attempt" => attempt,
+        "working" => task.state == AgentTask::CLAIMED,
+        "href"    => revision ? "#{base}?rev=#{revision.number}" : "",
       }
     end
 

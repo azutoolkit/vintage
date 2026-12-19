@@ -20,11 +20,12 @@
 <nav class="review-tabs" aria-label="On this page">
   <a href="#intent">Intent</a>
   {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
+  <a href="#threads">Threads{% if threads.open > 0 %} <span class="count">{{ threads.open }}</span>{% endif %}</a>
   {% if approval.shown %}<a href="#approval">Approval</a>{% endif %}
   <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
   <a href="#details">Details</a>
 </nav>
-<div class="review">
+<div class="review" data-events="{{ live.events }}" data-latest="{{ live.latest }}" data-shown="{{ live.shown }}" data-base="{{ base }}"{% if comparing != "" %} data-comparing{% endif %}>
   <nav class="review-files" aria-label="Changed files">
     {% if files | length > 0 %}
     <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
@@ -49,7 +50,9 @@
     <p class="note agent" role="status"><span class="grow">You are reading {{ revision.label }}. {{ outdated }} is the latest revision.</span><a class="btn small" href="{{ base }}">Show {{ outdated }}</a></p>
     {% endif %}
 
-    <section class="panel brief" id="intent" aria-label="What this change is for">
+    <p class="note agent" id="arrived" role="status" hidden><span class="grow" data-text></span><a class="btn small" data-compare href="{{ base }}">See what changed</a><a class="btn small" data-open href="{{ base }}">Open it</a></p>
+
+    <section class="panel brief" id="intent" aria-label="What this change is for" data-live="brief">
       {% if review.intent != "" or review.why != "" %}
       <div class="brief-grid">
         <div class="col gap-8"><h2 class="cap">What changes</h2><p class="brief-text">{{ review.intent }}</p></div>
@@ -117,7 +120,7 @@
     {% if files | length > 0 %}
     <div class="file-stack" id="files">
     {% for f in files %}
-    <details class="panel file" id="{{ f.anchor }}"{% if not f.collapsed %} open{% endif %}>
+    <details class="panel file" id="{{ f.anchor }}" data-path="{{ f.path }}"{% if not f.collapsed %} open{% endif %}>
       <summary class="file-head" data-row>
         <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
         <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span></span>
@@ -132,9 +135,66 @@
     </div>
     {% endif %}
     {% endif %}
+
+    <section class="panel threads" id="threads" aria-labelledby="threads-title" data-live="threads">
+      <div class="panel-head"><h2 class="h2" id="threads-title">Threads</h2>
+        <span class="muted">{% if threads.items | length == 0 %}None yet{% else %}{{ threads.open }} open{% if threads.resolved > 0 %} · {{ threads.resolved }} resolved{% endif %}{% endif %}</span></div>
+      {% for th in threads.items %}
+      <article class="thread{% if not th.open %} is-resolved{% endif %}{% if th.task.working %} is-working{% endif %}{% if th.stuck != "" %} is-stuck{% endif %}" id="thread-{{ th.id }}" data-at="{{ th.row }}" tabindex="-1" aria-label="Thread on {{ th.where }}">
+        <header class="thread-part thread-head{% if th.open and not th.outdated %} plain{% endif %}">
+          <p class="row gap-8 wrap">
+            {% if th.here or th.path == "" %}<span class="mono strong">{{ th.where }}</span>{% else %}<a class="link mono" href="{{ th.href }}">{{ th.where }}</a>{% endif %}
+            {% if th.removed %}<span class="muted">a removed line</span>{% endif %}
+            {% if th.outdated %}<span class="chip" title="The line this thread is about was changed or removed after {{ th.revision }}.">Outdated since {{ th.revision }}</span>
+            {% elif not th.here and th.revision != "" %}<span class="muted">in {{ th.revision }}</span>{% endif %}
+            {% if not th.open %}<span class="chip ok">Resolved{% if th.resolved_by != "" %} by {{ th.resolved_by }}{% endif %}</span>{% endif %}
+          </p>
+          {% if th.snippet != "" %}<code class="thread-snippet">{{ th.snippet }}</code>{% endif %}
+        </header>
+        {% for c in th.comments %}
+        <div class="thread-part comment">
+          <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<span class="muted">{{ c.at | time_ago }}</span>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
+          <div class="comment-body">{{ c.body }}</div>
+        </div>
+        {% endfor %}
+        {% if th.task.state != "" %}
+        <p class="thread-part task {{ th.task.state }}" role="status"><span class="dot {% if th.task.state == "done" %}ok{% elif th.task.state == "failed" %}bad{% elif th.task.working %}agent{% else %}hollow{% endif %}" aria-hidden="true"></span><span class="grow">{{ th.task.text }}{% if th.task.href != "" %} <a class="link" href="{{ th.task.href }}">Open it</a>{% endif %}</span><span class="muted">{{ th.task.attempt }}</span></p>
+        {% endif %}
+        {% if th.stuck != "" %}<p class="thread-part t-hi" role="status">{{ th.stuck }}</p>{% endif %}
+        <footer class="thread-part thread-actions">
+          <details class="reply">
+            <summary class="btn small">Reply</summary>
+            <form class="col gap-8" action="{{ th.action }}/comments" method="post">{{ csrf_tag | safe }}
+              <label class="sr-only" for="reply-{{ th.id }}">Reply</label>
+              <textarea class="textarea" id="reply-{{ th.id }}" name="body" rows="3" required maxlength="10000"></textarea>
+              <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Reply</button>{% if th.can_instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}</div>
+            </form>
+          </details>
+          {% if th.can_resolve %}<form action="{{ th.action }}/{% if th.open %}resolve{% else %}reopen{% endif %}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">{% if th.open %}Resolve{% else %}Reopen{% endif %}</button></form>{% endif %}
+        </footer>
+      </article>
+      {% endfor %}
+      {% if threads.compose %}
+      <details class="thread-new">
+        <summary class="btn small" data-command="Start a thread" data-key="c">Start a thread</summary>
+        <form class="col gap-12" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
+          <input type="hidden" name="revision" value="{{ threads.revision }}">
+          {% if threads.lines %}
+          <div class="row gap-12 wrap top">
+            <div class="field grow"><label for="thread-path">About</label><select class="select" id="thread-path" name="path"><option value="">The whole change</option>{% for path in threads.files %}<option value="{{ path }}">{{ path }}</option>{% endfor %}</select></div>
+            <div class="field w-140"><label for="thread-line">Line in {{ threads.label }}</label><input class="input mono" id="thread-line" name="line" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"></div>
+          </div>
+          {% endif %}
+          <div class="field"><label for="thread-body">Comment</label><textarea class="textarea" id="thread-body" name="body" rows="3" required maxlength="10000"></textarea></div>
+          <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}</div>
+          <p class="muted" data-with-js hidden>To comment on one line, click its line number in the diff.</p>
+        </form>
+      </details>
+      {% endif %}
+    </section>
   </div>
 
-  <aside class="review-rail" aria-label="About this review">
+  <aside class="review-rail" aria-label="About this review" data-live="rail">
     {% if approval.shown %}
     <section class="panel approval" id="approval" aria-labelledby="approval-title">
       <div class="panel-head"><h2 class="h2" id="approval-title">Approval</h2>
@@ -165,6 +225,22 @@
       </div>
     </section>
     {% endif %}
+    <section class="panel" id="thread-list" aria-labelledby="thread-list-title">
+      <div class="panel-head"><h2 class="h2" id="thread-list-title">Threads</h2>{% if threads.open > 0 %}<span class="count">{{ threads.open }}</span>{% endif %}</div>
+      {% if threads.items | length > 0 %}
+      <div class="list">
+        {% for th in threads.items %}
+        <a class="item thread-link" href="#thread-{{ th.id }}">
+          <span class="dot {% if not th.open %}ok{% elif th.stuck != "" %}hi{% elif th.task.working %}agent{% else %}hollow{% endif %}" aria-hidden="true"></span>
+          <span class="col gap-4 grow"><span class="clip">{{ th.summary }}</span>
+            <span class="muted clip"><span class="mono">{{ th.where }}</span> · {{ th.author }}{% if not th.open %} · resolved{% elif th.stuck != "" %} · needs a person{% elif th.task.working %} · {{ threads.agent }} is working{% elif th.outdated %} · outdated{% endif %}</span></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="panel-text muted">Nobody has commented yet.</p>
+      {% endif %}
+    </section>
     <section class="panel" id="revisions" aria-labelledby="revisions-title">
       <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
       <div class="list">
@@ -205,10 +281,23 @@
     </section>
   </aside>
 </div>
+<div data-live="bar">
 {% if approval.shown and approval.can %}
 <div class="approve-bar">
   <span class="grow muted">{{ approval.note }}</span>
   <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit">Approve {{ approval.label }}</button></form>
 </div>
+{% endif %}
+</div>
+{% if threads.compose and (threads.lines or threads.comparing) %}
+<template id="composer">
+  <form class="thread composer" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
+    <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="path"><input type="hidden" name="side"><input type="hidden" name="line">
+    <div class="thread-part">
+      <label class="col gap-8"><span class="mono muted" data-where></span><textarea class="textarea" name="body" rows="3" required maxlength="10000"></textarea></label>
+      <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="button" data-cancel>Cancel</button></div>
+    </div>
+  </form>
+</template>
 {% endif %}
 {% endblock %}

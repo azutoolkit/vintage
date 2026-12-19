@@ -15,7 +15,8 @@ module Vintage
       rows = listing.open(filter)
       standing = Reviews::Standing.for(organization, rows.compact_map(&.target))
       Inbox::ShowPage.new(Shell.data(user, csrf_tag, organization, "inbox", listing.open_count), organization, repositories,
-        rows, listing.repositories, filter, standing, batch(rows, standing, user, access), flash_messages)
+        rows, listing.repositories, filter, standing, batch(rows, standing, user, access),
+        show_request.live.empty? ? flash_messages : {} of String => String)
     end
 
     # The mechanical reviews the viewer could approve in one go, as `number:revision` pairs.
