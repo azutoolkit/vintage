@@ -37,8 +37,8 @@
               <label class="check"><input type="radio" name="ci" value="none"{% if not r.checks %} checked{% endif %}><span>Do not wait: this repository has no CI</span></label>
             </fieldset>
             <div class="field"><label for="checks-{{ r.id }}">Checks that must pass</label>
-              <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false" placeholder="unit&#10;lint">{{ r.required }}</textarea>
-              <span class="muted">One name per line, as GitHub shows them. Leave it empty to wait for every check that reports.</span></div>
+              <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false">{{ r.required }}</textarea>
+              <span class="muted">One name per line, as GitHub shows them, for example <span class="mono">unit</span>. Leave it empty to wait for every check that reports.</span></div>
             <div><button class="btn primary" type="submit">Save</button></div>
           </form>
           <form class="col gap-12 reveal-body reveal-more" action="{{ r.pulls_action }}" method="post">
