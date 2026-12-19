@@ -27,6 +27,7 @@ x-vintage: &vintage
     GITHUB_URL: ${GITHUB_URL:-https://github.com}
     GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
     LANDING_CHECK_TIMEOUT_MINUTES: ${LANDING_CHECK_TIMEOUT_MINUTES:-60}
+    GITHUB_POLL_SECONDS: ${GITHUB_POLL_SECONDS:-}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
   volumes:
     - mirrors:/data

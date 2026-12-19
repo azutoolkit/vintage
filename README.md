@@ -59,6 +59,7 @@ All three Vintage services are one image and one binary: `vintage web`, `vintage
 | `VINTAGE_BIND`, `VINTAGE_PORT` | no (`127.0.0.1`, `4000`) | where the web container listens on the machine |
 | `GITHUB_URL`, `GITHUB_API_URL` | GitHub Enterprise Server | its web and API addresses |
 | `LANDING_CHECK_TIMEOUT_MINUTES` | no (60) | how long a batch under test waits for CI |
+| `GITHUB_POLL_SECONDS` | no | how often the worker asks GitHub for news ("Connecting GitHub" below) |
 
 With your own PostgreSQL or Redis, set `DATABASE_URL` and `REDIS_URL` on the three Vintage services instead and
 remove the two bundled ones. The web process and the worker must be given the same `APP_URL`, the same secrets
@@ -100,14 +101,9 @@ docker compose -f deploy/compose.yml logs -f web worker
 ### Before the first real organization
 
 Vintage has been run end to end against local repositories and a stand-in for GitHub, not yet against a live
-GitHub App. Check these on the first installation:
-
-- [ ] `/setup` creates the app, and GitHub's redirect comes back to `<APP_URL>/setup/...`
-- [ ] Installing the app lists the organization, its repositories, members and teams (Settings, Repositories)
-- [ ] A push to a branch under review adds a revision (webhooks reach `POST <APP_URL>/webhooks/github`)
-- [ ] Sign in with GitHub works for a member and shows a non-member no organization
-- [ ] CI runs on `vintage/landing/**` branches and its result shows on the landing page
-- [ ] The app may push to the default branch where a protection rule or a ruleset applies
+GitHub App. [docs/first-installation.md](docs/first-installation.md) is the first run against the real thing, on
+one computer with Docker and a throwaway repository: what to click, what should happen, and what to look at when
+it does not.
 
 ## Development
 
