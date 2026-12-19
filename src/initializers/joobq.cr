@@ -23,6 +23,8 @@ JoobQ::QueueFactory.register_job_type(Vintage::ProcessWebhookJob)
 JoobQ.config.queue_configs["webhooks"] = {job_class_name: "Vintage::ProcessWebhookJob", workers: 2, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::SyncInstallationJob)
 JoobQ.config.queue_configs["sync"] = {job_class_name: "Vintage::SyncInstallationJob", workers: 2, throttle: nil}
+JoobQ::QueueFactory.register_job_type(Vintage::DeriveRevisionJob)
+JoobQ.config.queue_configs["revisions"] = {job_class_name: "Vintage::DeriveRevisionJob", workers: 4, throttle: nil}
 
 # Carries the request id into the job and its log lines (worker processes too).
 Azu::Jobs.install

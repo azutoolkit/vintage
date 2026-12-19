@@ -3,6 +3,7 @@
 /lib/
 /bin/
 /db/
+/data/
 /.shards/
 /.vscode/
 *.dwarf

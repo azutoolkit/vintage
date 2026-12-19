@@ -1,0 +1,90 @@
+require "base64"
+
+module Vintage
+  # Where repositories live. `GitHubApp` is the real thing: it fetches with the installation's token and asks
+  # GitHub what a person may do. `Local` reads bare repositories from a directory and trusts the membership
+  # rows; it exists for the specs, development and the demo seed, and is refused in production.
+  module Hosts
+    abstract class Host
+      # Where to fetch `repository` from, with the credentials to do it.
+      abstract def remote(organization : Organization, repository : Repository) : Git::Remote
+      # What the person with this GitHub login may do in `repository`.
+      abstract def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
+    end
+
+    class GitHubApp < Host
+      # A token is asked for again this long before GitHub would refuse it.
+      MARGIN = 5.minutes
+
+      @tokens = {} of Int64 => GitHub::InstallationToken
+      @lock = Mutex.new
+
+      def initialize(@api : GitHub::Api = GitHub.api)
+      end
+
+      def remote(organization : Organization, repository : Repository) : Git::Remote
+        token = token(organization)
+        basic = Base64.strict_encode("x-access-token:#{token}")
+        Git::Remote.new("#{GitHub::WEB_URL}/#{repository.full_name}.git", {
+          "GIT_ALLOW_PROTOCOL" => "https",
+          "GIT_CONFIG_COUNT"   => "1",
+          "GIT_CONFIG_KEY_0"   => "http.#{GitHub::WEB_URL}/.extraheader",
+          "GIT_CONFIG_VALUE_0" => "Authorization: Basic #{basic}",
+        })
+      end
+
+      def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
+        @api.permission(token(organization), repository.full_name, login)
+      end
+
+      private def token(organization : Organization) : String
+        installation_id = organization.installation_id ||
+                          raise GitHub::Error.new(404, "#{organization.login} has no installation of the Vintage GitHub App")
+        @lock.synchronize do
+          cached = @tokens[installation_id]?
+          if cached.nil? || cached.expires_at - MARGIN < Time.utc
+            cached = @api.installation_token(GitHub::Credentials.current!.identity, installation_id)
+            @tokens[installation_id] = cached
+          end
+          cached.token
+        end
+      end
+    end
+
+    class Local < Host
+      getter root : String
+
+      def initialize(@root : String)
+      end
+
+      # `<root>/<owner>/<name>.git`
+      def path(repository : Repository) : String
+        File.join(root, "#{repository.full_name}.git")
+      end
+
+      def remote(organization : Organization, repository : Repository) : Git::Remote
+        Git::Remote.new(File.expand_path(path(repository)), {"GIT_ALLOW_PROTOCOL" => "file"})
+      end
+
+      def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
+        member = Membership.find_by(organization_id: organization.id.not_nil!, login: login)
+        return GitHub::Permission::None unless member
+        member.admin? ? GitHub::Permission::Admin : GitHub::Permission::Write
+      end
+    end
+
+    LOCAL = "VINTAGE_LOCAL_REPOSITORIES"
+
+    class_property current : Host { default }
+
+    # GitHub, unless a development or test process names a directory of local repositories.
+    def self.default : Host
+      root = Azu::Env.fetch?(LOCAL)
+      if root && !Azu::CONFIG.strict_environment?
+        Local.new(root)
+      else
+        GitHubApp.new
+      end
+    end
+  end
+end

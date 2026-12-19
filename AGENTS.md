@@ -77,6 +77,8 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/db/schema.cr`, `src/db/migrations/` | Table declarations and timestamped migrations |
 | `src/db/seed.cr`, `src/db/seeds/` | Seed data |
 | `src/jobs/`, `src/channels/` | Background jobs (JoobQ) and WebSocket channels |
+| `src/services/git/`, `src/services/diff/`, `src/services/hosts/` | Git mirrors and commands, the diff parser, where repositories come from (GitHub App or local directories) |
+| `data/` | Mirrors and local demo repositories (git-ignored) |
 | `spec/` | Specs, mirroring `src/` |
 
 ## Rules the code follows
@@ -86,8 +88,16 @@ Read it there instead of answering from memory: these libraries change between r
   Never a union of response types.
 - Input goes through a request struct and its `validate` rules before a service sees it.
 - Names follow `Vintage::<Plural>::<Action><Layer>` and the file path follows the name.
-- Templates autoescape. Use `| safe` only on HTML this application built itself (the CSRF tag), never on a
-  value that came from a user. Every form carries the CSRF field.
+- Templates autoescape. Use `| safe` only on HTML this application built itself (the CSRF tag, and the diff from
+  `Reviews::DiffHtml`, which escapes every line), never on a value that came from a user. Every form carries the
+  CSRF field.
+- In a template only `false`, `0`, `nil` and undefined are false: an empty list or string is true, so test
+  `list | length > 0` and `text != ""`. Do not name a loop variable `t`: it hides the `t()` translation helper.
+- Git runs only through `Vintage::Git::Command` (argument arrays, a clean environment, a timeout and an output cap)
+  and reads only from a mirror (`Vintage::Git::Mirror`), never from the GitHub API. A branch name or commit id from
+  outside passes `Git.branch?` / `Git.sha?` before it reaches Git.
+- Everything below `/:org` goes through `Tenancy`: the organization policy first, then `Repositories::Access` for
+  the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

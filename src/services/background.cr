@@ -19,5 +19,13 @@ module Vintage
         ProcessWebhookJob.enqueue(delivery_id: delivery_id)
       end
     end
+
+    def self.derive_revision(revision_id : Int64) : Nil
+      if inline?
+        DeriveRevisionJob.new(revision_id).perform
+      else
+        DeriveRevisionJob.enqueue(revision_id: revision_id)
+      end
+    end
   end
 end

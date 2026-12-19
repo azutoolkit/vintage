@@ -58,10 +58,76 @@ VintageDB = Azu::CQL.schema :vintage_db do
     boolean :archived, default: "false"
     boolean :landing_enabled, default: "false"
     text :state, default: "'active'::character varying"
+    timestamp :fetched_at, null: true
+    text :fetch_error, null: true
     timestamps
     index [:organization_id, :name], name: "idx_repositories_org_name"
     index [:organization_id]
     foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :reviews do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :repository_id
+    integer :number
+    text :title
+    text :intent, sql_type: :text, default: "''::text"
+    text :why, sql_type: :text, default: "''::text"
+    text :author_kind, default: "'user'::character varying"
+    text :author_name
+    bigint :author_user_id, null: true
+    bigint :agent_id, null: true
+    text :source_ref, null: true
+    text :base_ref
+    bigint :parent_review_id, null: true
+    text :status, default: "'open'::character varying"
+    integer :revision_count, default: "0"
+    timestamps
+    index [:organization_id, :status], name: "idx_reviews_org_status"
+    index [:organization_id]
+    index [:repository_id]
+    index [:repository_id, :source_ref], name: "idx_reviews_repository_source"
+    index [:organization_id, :number], unique: true, name: "uq_reviews_org_number"
+    foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :revision_files do
+    primary :id, Int64
+    bigint :revision_id
+    integer :position
+    text :path, sql_type: :text
+    text :old_path, sql_type: :text, null: true
+    text :change
+    integer :additions, default: "0"
+    integer :deletions, default: "0"
+    boolean :is_binary, default: "false"
+    boolean :too_large, default: "false"
+    json :hunks, null: true
+    index [:revision_id]
+    index [:revision_id, :position], name: "idx_revision_files_revision_position"
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :revisions do
+    primary :id, Int64
+    bigint :review_id
+    integer :number
+    text :requested_ref
+    text :head_sha, null: true
+    text :base_sha, null: true
+    text :author_name
+    text :state, default: "'pending'::character varying"
+    text :error, null: true
+    integer :files_count, default: "0"
+    integer :additions, default: "0"
+    integer :deletions, default: "0"
+    boolean :truncated, default: "false"
+    timestamps
+    index [:review_id]
+    index [:review_id, :number], unique: true, name: "uq_revisions_review_number"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
   end
 
   table :settings do

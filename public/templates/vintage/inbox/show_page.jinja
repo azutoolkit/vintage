@@ -1,10 +1,45 @@
 {% extends "app_layout.jinja" %}
 {% block title %}Inbox · {{ org.name }}{% endblock %}
 {% block content %}
-<div class="page-head"><div class="col gap-4"><h1 class="h1">Inbox</h1><p class="lead">Changes waiting for you across {{ org.name }}, riskiest first.</p></div></div>
+<div class="page-head">
+  <div class="col gap-4"><h1 class="h1">Inbox</h1><p class="lead">Open reviews across {{ org.name }}, most recent activity first.</p></div>
+  <div class="row gap-8">
+    {% if filterable | length > 1 or filter != "" %}
+    <form class="row gap-8" action="/{{ org.slug }}/inbox" method="get">
+      <label class="sr-only" for="repository">Repository</label>
+      <select class="select" id="repository" name="repository" data-submit-on-change>
+        <option value="">All repositories</option>
+        {% for r in filterable %}<option value="{{ r.name }}"{% if r.selected %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit" data-hide-with-js>Filter</button>
+    </form>
+    {% endif %}
+    {% if repository_count > 0 %}<a class="btn primary" href="/{{ org.slug }}/reviews/new" data-command="New review" data-key="n">New review</a>{% endif %}
+  </div>
+</div>
 {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The Vintage GitHub App is suspended on {{ org.name }}. Nothing new arrives until an owner resumes it on GitHub.</span></p>{% endif %}
 <section class="panel" aria-labelledby="waiting">
-  {% if repository_count > 0 %}
+  {% if reviews | length > 0 %}
+  <h2 class="sr-only" id="waiting">Open reviews</h2>
+  <div class="list-head" aria-hidden="true"><span class="grow">Review</span><span class="w-160">Repository</span><span class="w-160">Changes</span><span class="w-120">Updated</span></div>
+  <div class="list">
+    {% for r in reviews %}
+    <a class="item" href="{{ r.href }}" data-row>
+      <span class="col gap-4 grow"><span class="item-title">{{ r.title }}</span>
+        <span class="muted"><span class="mono">{{ r.label }}</span> · {% if r.agent %}<span class="t-agent">{{ r.author }}</span>{% else %}{{ r.author }}{% endif %}{% if r.revision != "" %} · {{ r.revision }}{% endif %}</span></span>
+      <span class="w-160 mono">{{ r.repository }}</span>
+      <span class="w-160">{% if r.state == "ready" %}<span class="mono"><span class="t-ok">+{{ r.additions }}</span> <span class="t-bad">−{{ r.deletions }}</span></span> <span class="muted">· {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}</span>{% elif r.state == "pending" %}<span class="muted">Reading from Git</span>{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span>
+      <span class="w-120 muted">{{ r.updated_at | time_ago }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% elif filter != "" %}
+  <div class="empty">
+    <h2 class="h2" id="waiting">No open reviews in {{ filter }}</h2>
+    <p class="lead">Nothing is waiting in this repository.</p>
+    <p><a class="btn" href="/{{ org.slug }}/inbox">Show all repositories</a></p>
+  </div>
+  {% elif repository_count > 0 %}
   <div class="empty">
     <h2 class="h2" id="waiting">Nothing is waiting for you</h2>
     <p class="lead">A review shows up here when an agent or a teammate submits a change to one of {{ org.name }}'s {{ repository_count }} {% if repository_count == 1 %}repository{% else %}repositories{% endif %}.</p>

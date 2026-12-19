@@ -21,5 +21,25 @@ module Vintage
     private def organization_admin?(organization : Organization) : Bool
       allowed?(organization, OrganizationPolicy, :admin?)
     end
+
+    # What the viewer may do in the organization's repositories (asked of GitHub, remembered for a while).
+    private def access(organization : Organization, user : User) : Repositories::Access
+      Repositories::Access.for(organization, user)
+    end
+
+    # The shell of an organization page, with the number of open reviews the viewer can read.
+    private def shell(user : User, organization : Organization, section : String, access : Repositories::Access) : Shell::Data
+      Shell.data(user, csrf_tag, organization, section, Reviews::Listing.new(organization, access).open_count)
+    end
+
+    # The review numbered in the path and its repository. A review in a repository the viewer cannot read is
+    # answered like one that does not exist.
+    private def review!(organization : Organization, access : Repositories::Access) : {Review, Repository}
+      number = params["number"].to_s.to_i?
+      review = number ? Review.find_by(organization_id: organization.id.not_nil!, number: number) : nil
+      repository = review.try { |found| Repository.find?(found.repository_id) }
+      not_found! unless review && repository && access.read?(repository)
+      {review, repository}
+    end
   end
 end

@@ -1,0 +1,94 @@
+require "../../spec_helper"
+
+private def setup
+  organization = Fixtures.organization("acme", repositories: ["platform"])
+  repository = Fixtures.repository(organization, "platform")
+  workshop = Fixtures.seeded(repository)
+  {organization, repository, workshop, Vintage::Git::Mirror.for(repository)}
+end
+
+describe Vintage::Git do
+  it "accepts ordinary branch names and refuses what Git would read as something else" do
+    %w[main feature/login fix-42 release/1.2.x user@work a.b].each do |name|
+      Vintage::Git.branch?(name).should be_true, name
+    end
+    ["", "-x", "--upload-pack=sh", "a..b", "a b", "a~1", "a^", "a:b", "a?", "a*", "a[", "a\\b", "/a", "a/", "a//b",
+     "a.lock", "a.", ".a", "a/.b", "@", "a@{1}", "a\nb", "a\tb"].each do |name|
+      Vintage::Git.branch?(name).should be_false, name.inspect
+    end
+  end
+end
+
+describe Vintage::Git::Mirror do
+  it "fetches a repository's branches and resolves them" do
+    organization, repository, workshop, mirror = setup
+    feature = workshop.commit("feature", "Add a file", {"NOTES.md" => "notes\n"}, from: "main")
+    remote = Vintage::Hosts.current.remote(organization, repository)
+
+    mirror.exists?.should be_false
+    mirror.fetch(remote)
+
+    mirror.branch("feature").should eq feature
+    mirror.branch("main").should eq workshop.tip("main")
+    mirror.branch("nope").should be_nil
+    mirror.commit(feature[0, 12]).should eq feature
+    mirror.commit("0" * 40).should be_nil
+    mirror.merge_base(feature, workshop.tip("main").not_nil!).should eq workshop.tip("main")
+  end
+
+  it "follows a branch that moved and drops one that was deleted" do
+    organization, repository, workshop, mirror = setup
+    workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")
+    remote = Vintage::Hosts.current.remote(organization, repository)
+    mirror.fetch(remote)
+
+    second = workshop.commit("feature", "Two", {"a.txt" => "2\n"})
+    workshop.commit("gone", "Short-lived", {"b.txt" => "b\n"}, from: "main")
+    mirror.fetch(remote)
+    mirror.branch("feature").should eq second
+    mirror.branch("gone").should_not be_nil
+
+    workshop.delete_branch("gone")
+    mirror.fetch(remote)
+    mirror.branch("gone").should be_nil
+  end
+
+  it "keeps a pinned commit after its branch is gone" do
+    organization, repository, workshop, mirror = setup
+    commit = workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")
+    remote = Vintage::Hosts.current.remote(organization, repository)
+    mirror.fetch(remote)
+    mirror.pin("reviews/1/v1", commit)
+
+    workshop.delete_branch("feature")
+    mirror.fetch(remote)
+    Vintage::Git::Command.run(["gc", "--quiet", "--prune=now"], dir: mirror.path)
+
+    mirror.branch("feature").should be_nil
+    mirror.commit(commit).should eq commit
+  end
+
+  it "never hands Git a name that reads as an option" do
+    _, _, _, mirror = setup
+    mirror.ensure!
+    mirror.branch("--help").should be_nil
+    mirror.commit("--help").should be_nil
+    expect_raises(Vintage::Git::Error) { mirror.pin("../escape", "0" * 40) }
+  end
+
+  it "says so when Git fails, and when the remote is not there" do
+    organization, repository, _, mirror = setup
+    missing = Vintage::Git::Remote.new(File.join(SCRATCH, "nowhere.git"), {"GIT_ALLOW_PROTOCOL" => "file"})
+    error = expect_raises(Vintage::Git::Error) { mirror.fetch(missing) }
+    error.detail.should_not be_empty
+  end
+
+  it "cuts off output past the caller's limit" do
+    organization, repository, workshop, mirror = setup
+    workshop.commit("feature", "Big", {"big.txt" => "x" * 200_000 + "\n"}, from: "main")
+    mirror.fetch(Vintage::Hosts.current.remote(organization, repository))
+    base = mirror.branch("main").not_nil!
+    head = mirror.branch("feature").not_nil!
+    expect_raises(Vintage::Git::TooLarge) { mirror.diff_patch(base, head, limit: 10_000) }
+  end
+end

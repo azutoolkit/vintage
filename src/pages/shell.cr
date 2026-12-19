@@ -4,10 +4,12 @@ module Vintage
   module Shell
     alias Data = Hash(String, Crinja::Value)
 
-    def self.data(user : User?, csrf_tag : String, organization : Organization? = nil, section : String = "") : Data
+    def self.data(user : User?, csrf_tag : String, organization : Organization? = nil, section : String = "",
+                  inbox_count : Int32 = 0) : Data
       data = Data.new
       data["csrf_tag"] = Crinja::Value.new(csrf_tag)
       data["section"] = Crinja::Value.new(section)
+      data["inbox_count"] = Crinja::Value.new(inbox_count)
       return data unless user
 
       data["viewer"] = Crinja::Value.new({"name" => user.handle, "initials" => user.initials})

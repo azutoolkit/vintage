@@ -10,7 +10,7 @@ module Vintage
       organization = organization!
       repositories = Repository.where(organization_id: organization.id.not_nil!, state: Repository::ACTIVE)
         .order(full_name: :asc).all
-      Landing::IndexPage.new(Shell.data(user, csrf_tag, organization, "landing"), repositories)
+      Landing::IndexPage.new(shell(user, organization, "landing", access(organization, user)), repositories)
     end
   end
 end

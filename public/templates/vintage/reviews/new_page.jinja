@@ -1,0 +1,28 @@
+{% extends "app_layout.jinja" %}
+{% block title %}New review · {{ org.name }}{% endblock %}
+{% block main_class %}page narrow{% endblock %}
+{% block content %}
+<div class="col gap-4"><h1 class="h1">New review</h1><p class="lead">Push your branch to GitHub first. Vintage reads it from there and shows what it changes.</p></div>
+{% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+{% if repositories | length > 0 %}
+<form class="panel" action="/{{ org.slug }}/reviews" method="post">
+  {{ csrf_tag | safe }}
+  <div class="panel-body col gap-16">
+    <div class="field"><label for="repository">Repository</label>
+      <select class="select" id="repository" name="repository" required>
+        {% for r in repositories %}<option value="{{ r.name }}"{% if r.selected %} selected{% endif %}>{{ r.full_name }}</option>{% endfor %}
+      </select></div>
+    <div class="row gap-16 top">
+      <div class="field grow"><label for="head">Branch or commit</label><input class="input mono" id="head" name="head" value="{{ filled.head }}" required maxlength="255" placeholder="feature/replay-window" autocomplete="off" spellcheck="false"><span class="muted">A branch name, or a full 40-character commit id.</span></div>
+      <div class="field grow"><label for="base">Into</label><input class="input mono" id="base" name="base" value="{{ filled.base }}" maxlength="255" placeholder="the default branch" autocomplete="off" spellcheck="false"><span class="muted">Leave empty for the repository's default branch.</span></div>
+    </div>
+    <div class="field"><label for="title">Title</label><input class="input" id="title" name="title" value="{{ filled.title }}" required maxlength="200" autocomplete="off"></div>
+    <div class="field"><label for="intent">What changes</label><textarea class="textarea" id="intent" name="intent" rows="4" maxlength="8000" placeholder="What the code does differently after this change, in plain words."></textarea></div>
+    <div class="field"><label for="why">Why</label><textarea class="textarea" id="why" name="why" rows="3" maxlength="8000" placeholder="The reason for it: the bug, the ticket, the deadline."></textarea></div>
+  </div>
+  <div class="panel-foot row gap-8"><button class="btn primary" type="submit">Open review</button><a class="btn" href="/{{ org.slug }}/inbox">Cancel</a></div>
+</form>
+{% else %}
+<section class="panel"><div class="empty"><h2 class="h2">No repository to review in</h2><p class="lead">You cannot read any of {{ org.name }}'s repositories that Vintage can see. An owner chooses them on GitHub.</p><p><a class="btn" href="/{{ org.slug }}/settings/repositories">Open repositories</a></p></div></section>
+{% endif %}
+{% endblock %}

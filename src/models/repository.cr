@@ -16,6 +16,8 @@ class Repository
   property archived : Bool = false
   property landing_enabled : Bool = false
   property state : String = Repository::ACTIVE
+  property fetched_at : Time?
+  property fetch_error : String?
   property created_at : Time?
   property updated_at : Time?
 

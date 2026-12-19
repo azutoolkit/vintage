@@ -11,6 +11,12 @@
   $$("[data-open], [data-theme-toggle]").forEach(function (el) { el.hidden = false; });
   $$("[data-mod-k]").forEach(function (el) { el.textContent = mac ? "⌘ K" : "Ctrl K"; });
 
+  // A filter applies as soon as it is chosen; its submit button is only needed without this script.
+  $$("[data-submit-on-change]").forEach(function (el) {
+    el.addEventListener("change", function () { if (el.form) el.form.submit(); });
+  });
+  $$("[data-hide-with-js]").forEach(function (el) { el.hidden = true; });
+
   // Theme: auto (follows the system), light, dark.
   var THEMES = ["auto", "light", "dark"];
   function theme() { var t = root.getAttribute("data-theme"); return t === "light" || t === "dark" ? t : "auto"; }

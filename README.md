@@ -30,6 +30,8 @@ To start your Azu server:
 4. Start the development server with `azu serve`
 5. Optional: `azu db:seed` adds two demo organizations and the account `dev@vintage.test` (its password is
    printed once; set `SEED_PASSWORD` to choose it), so the pages below `/:org` open without a GitHub App
+   It also writes three real Git repositories to `data/local` and opens three reviews from them (one with two
+   revisions), so the inbox and the review pages show a real diff. Nothing in the seed talks to GitHub
 
 Now you can visit http://localhost:4000/ from your browser.
 
@@ -142,3 +144,39 @@ An organization, its repositories, members and teams are what the last sync read
 organizations whose member list holds their GitHub account, and every page below `/:org` answers 404 to anyone
 else (`Vintage::OrganizationPolicy`), the same as for an organization that does not exist. Owners of the GitHub
 organization are its admins here.
+
+## Reviews
+
+A review is one change to one repository: a branch (or a commit) and the branch it is meant for. Its number is
+counted per organization and shown as `V-12`. Every state of the change is a revision (`v1`, `v2`, ...).
+
+- **Opening one**: Inbox, New review. Push the branch to GitHub first; Vintage reads it from there. Whoever can
+  read the repository on GitHub can see its reviews, open one and add a revision (the branch has to be on GitHub
+  already, which is where write access is checked). A member without read access gets the same 404 as for a
+  review that does not exist, and the inbox leaves it out. A repository that is not private is readable by every
+  member; other answers come from GitHub and are remembered for ten minutes.
+- **New revisions**: a `push` webhook to a branch an open review follows adds a revision by itself. "Check for new
+  commits" on the review does the same on request. A review opened from a commit id takes the next commit id.
+- **Reading**: the worker (`DeriveRevisionJob`) fetches the repository into a mirror, finds where the branch left
+  the target, and stores the diff. The page shows it per file; `v1 → v2` shows only what changed between two
+  revisions. While a revision is being read the page refreshes itself; a revision that could not be read says why
+  and can be tried again.
+- **Limits**: a binary file and a file with more than 3,000 changed lines are listed without lines. A revision
+  keeps its first 3,000 files and says so when there were more. A page draws about 4,000 lines; the files after
+  that open one at a time.
+
+### Git mirrors
+
+Code is read from Git, never through the GitHub API. Each repository has one bare mirror under `VINTAGE_MIRRORS`
+(default `data/mirrors`), fetched with a short-lived installation token that is passed to Git in its environment,
+never in a URL or an argument. Every revision is pinned under `refs/vintage/` so its commits stay readable after
+the branch is deleted. **The web process and the worker must see the same directory**: one volume when they run
+in different containers, a shared filesystem when they run on different machines. A lost mirror is fetched again;
+only revisions whose branch is gone on GitHub cannot be read again.
+
+### Working without GitHub
+
+With `VINTAGE_LOCAL_REPOSITORIES` set (`.env.development` sets `data/local`), repositories are bare Git
+repositories at `<directory>/<owner>/<name>.git` and every member may write. This is for development, the specs
+and the demo seed; production and staging ignore the variable. Remove the line to develop against a real
+GitHub App.

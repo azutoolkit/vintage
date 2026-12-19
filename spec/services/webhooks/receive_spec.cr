@@ -121,4 +121,32 @@ describe Vintage::Webhooks::Receive do
     WebhookDelivery.find_by!(delivery_id: "d-fail").state.should eq WebhookDelivery::PROCESSED
     Organization.count.should eq 1
   end
+
+  it "adds a revision to the reviews that follow a pushed branch" do
+    Fixtures.app
+    mchen = Fixtures.user("mchen")
+    organization = Fixtures.organization("acme", members: [mchen], repositories: ["platform"])
+    repository = Fixtures.repository(organization, "platform")
+    workshop = Fixtures.seeded(repository)
+    workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "A", "feature").review
+    pushed = workshop.commit("feature", "Two", {"a.txt" => "2\n"})
+    push = {ref: "refs/heads/feature", after: pushed, deleted: false, repository: {id: repository.github_id},
+            sender: {login: "sec-agent-04"}}
+
+    deliver("push", push).accepted?.should be_true
+
+    revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
+    revisions.map(&.head_sha).last.should eq pushed
+    revisions.last.author_name.should eq "sec-agent-04"
+    revisions.last.state.should eq Revision::READY
+
+    # The same commit again, a push to another branch, and a deleted branch change nothing.
+    deliver("push", push).accepted?.should be_true
+    deliver("push", push.merge({ref: "refs/heads/elsewhere"})).accepted?.should be_true
+    deliver("push", push.merge({after: "0" * 40, deleted: true})).accepted?.should be_true
+    deliver("push", push.merge({ref: "refs/tags/v1"})).accepted?.should be_true
+    Revision.where(review_id: review.id.not_nil!).count.should eq 2
+    WebhookDelivery.where(state: WebhookDelivery::IGNORED).count.should eq 4
+  end
 end

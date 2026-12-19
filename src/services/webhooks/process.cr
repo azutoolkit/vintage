@@ -27,6 +27,8 @@ module Vintage
           return WebhookDelivery::IGNORED unless installation_id
           Organizations::Sync.new(@api).run(installation_id)
           WebhookDelivery::PROCESSED
+        when "push"
+          push(delivery)
         when "ping"
           WebhookDelivery::PROCESSED
         else
@@ -44,6 +46,33 @@ module Vintage
           Organizations::Sync.new(@api).run(installation_id)
         end
         WebhookDelivery::PROCESSED
+      end
+
+      # A push to a branch that open reviews follow gives each of them a new revision at the pushed commit.
+      private def push(delivery : WebhookDelivery) : String
+        payload = JSON.parse(delivery.payload)
+        branch = payload["ref"]?.try(&.as_s?).try(&.lchop?("refs/heads/"))
+        commit = payload["after"]?.try(&.as_s?)
+        github_id = payload.dig?("repository", "id").try(&.as_i64?)
+        return WebhookDelivery::IGNORED unless branch && commit && github_id && commit.matches?(Git::SHA)
+        return WebhookDelivery::IGNORED if payload["deleted"]?.try(&.as_bool?) || commit.matches?(/\A0+\z/)
+        repository = Repository.find_by(github_id: github_id, state: Repository::ACTIVE) || return WebhookDelivery::IGNORED
+
+        pusher = payload.dig?("sender", "login").try(&.as_s?) || payload.dig?("pusher", "name").try(&.as_s?) || "github"
+        author = Reviews::Author.new(Review::USER, pusher)
+        revised = Review.where(repository_id: repository.id.not_nil!, source_ref: branch, status: Review::OPEN).all.count do |review|
+          revise(review, author, commit)
+        end
+        revised > 0 ? WebhookDelivery::PROCESSED : WebhookDelivery::IGNORED
+      end
+
+      private def revise(review : Review, author : Reviews::Author, commit : String) : Bool
+        return false if Revision.where(review_id: review.id.not_nil!, requested_ref: commit).exists?
+        return false if Revision.where(review_id: review.id.not_nil!, head_sha: commit).exists?
+        Reviews::Submit.new.revise(review, author, commit)
+        true
+      rescue Reviews::Refused
+        false
       end
 
       private def mark(installation_id : Int64, state : String) : Nil

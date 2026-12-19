@@ -1,0 +1,139 @@
+{% extends "app_layout.jinja" %}
+{% block title %}{{ review.label }} {{ review.title }}{% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block main_class %}page full{% endblock %}
+{% block content %}
+<header class="review-head">
+  <div class="col gap-8 grow">
+    <nav class="crumbs" aria-label="Breadcrumb"><a class="link" href="{{ review.inbox }}">Inbox</a><span aria-hidden="true">/</span><a class="mono" href="{{ review.repo_filter }}">{{ review.repository }}</a><span aria-hidden="true">/</span><span class="mono strong">{{ review.label }}</span></nav>
+    <h1 class="h1">{{ review.title }}</h1>
+    <p class="row gap-12 muted">
+      {% if review.agent %}<span class="agent-tag">{{ review.author }}</span>{% else %}<span class="strong">{{ review.author }}</span>{% endif %}
+      <span>opened {{ review.opened_at | time_ago }}</span>
+      {% if review.source != "" %}<span class="mono">{{ review.source }} → {{ review.target }}</span>{% else %}<span>for <span class="mono">{{ review.target }}</span></span>{% endif %}
+      {% if not review.open %}<span class="chip">{{ review.status | capitalize }}</span>{% endif %}
+    </p>
+  </div>
+  {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}" aria-label="{{ tab.name }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>{% endif %}
+</header>
+<nav class="review-tabs" aria-label="On this page">
+  <a href="#intent">Intent</a>
+  {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
+  <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
+  <a href="#details">Details</a>
+</nav>
+<div class="review">
+  <nav class="review-files" aria-label="Changed files">
+    {% if files | length > 0 %}
+    <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
+    {% for f in files %}
+    <a class="file-link" href="#{{ f.anchor }}">
+      <span class="mono name">{{ f.name }}</span>
+      <span class="mono counts">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>
+      {% if f.dir != "" %}<span class="mono dir">{{ f.dir }}</span>{% endif %}
+    </a>
+    {% endfor %}
+    {% endif %}
+  </nav>
+
+  <div class="review-main">
+    {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+    {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+
+    {% if outdated != "" and comparing == "" %}
+    <p class="note agent" role="status"><span class="grow">You are reading {{ revision.label }}. {{ outdated }} is the latest revision.</span><a class="btn small" href="{{ base }}">Show {{ outdated }}</a></p>
+    {% endif %}
+
+    <section class="panel brief" id="intent" aria-label="What this change is for">
+      {% if review.intent != "" or review.why != "" %}
+      <div class="brief-grid">
+        <div class="col gap-8"><h2 class="cap">What changes</h2><p class="brief-text">{{ review.intent }}</p></div>
+        {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><p class="brief-why">{{ review.why }}</p></div>{% endif %}
+      </div>
+      {% else %}
+      <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
+      {% endif %}
+    </section>
+
+    {% if not revision %}
+    <section class="panel"><div class="empty"><h2 class="h2">No revision yet</h2><p class="lead">This review has no commit to show.</p></div></section>
+    {% elif revision.state == "pending" %}
+    <section class="panel" role="status"><div class="empty"><h2 class="h2">Reading {{ revision.label }} from Git</h2><p class="lead">Vintage is fetching <span class="mono">{{ revision.requested }}</span> and working out what changed. This page shows the diff as soon as it is ready.</p><p><a class="btn small" href="{{ revision.href }}">Check now</a></p></div></section>
+    {% elif revision.state == "failed" %}
+    <section class="panel"><div class="empty"><h2 class="h2">{{ revision.label }} could not be read</h2><p class="lead">{{ revision.error }}.</p>
+      {% if review.open %}<form action="{{ base }}/revisions/{{ revision.number }}/retry" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit">Try again</button></form>{% endif %}</div></section>
+    {% else %}
+
+    {% if comparing != "" %}
+    <div class="note" role="status"><span class="grow"><span class="strong">{{ comparing }} → {{ revision.label }}:</span> {% if files | length > 0 %}{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %} changed, <span class="t-ok">+{{ totals.additions }}</span> <span class="t-bad">−{{ totals.deletions }}</span>. Everything else is as it was in {{ comparing }}.{% else %}nothing this review touches changed.{% endif %}{% if base_moved %} The target branch moved in between, so a file below may also show changes that came from <span class="mono">{{ review.target }}</span>.{% endif %}</span><a class="btn small" href="{{ revision.href }}">Back to the full diff</a></div>
+    {% endif %}
+    {% if error != "" %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+    {% if focused %}<p class="note"><span class="grow">Showing one file of {{ revision.label }}.</span><a class="btn small" href="{{ revision.href }}">Show all files</a></p>{% endif %}
+    {% if truncated %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>This change is too large to show in full. Files without lines below were left out.</span></p>{% endif %}
+
+    {% if files | length == 0 and comparing == "" %}
+    <section class="panel"><div class="empty"><h2 class="h2">No files changed</h2><p class="lead">{{ revision.label }} has the same content as <span class="mono">{{ review.target }}</span>.</p></div></section>
+    {% endif %}
+
+    {% if files | length > 0 %}
+    <div class="file-stack" id="files">
+    {% for f in files %}
+    <details class="panel file" id="{{ f.anchor }}" open>
+      <summary class="file-head">
+        <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
+        <span class="file-meta">{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span></span>
+      </summary>
+      {% if f.binary %}<p class="file-note">Binary file. There are no lines to show.</p>
+      {% elif f.too_large %}<p class="file-note">This file's change is too large to show here: {{ f.additions + f.deletions }} changed lines.</p>
+      {% elif f.empty %}<p class="file-note">{% if f.change == "Renamed" %}Moved without changes.{% elif f.change == "Copied" %}Copied without changes.{% else %}No lines changed.{% endif %}</p>
+      {% elif not f.drawn %}<p class="file-note"><a class="link" href="{{ f.alone }}">Show this file</a> · {{ f.additions + f.deletions }} changed lines</p>
+      {% else %}{{ f.html | safe }}{% endif %}
+    </details>
+    {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <aside class="review-rail" aria-label="About this review">
+    <section class="panel" id="revisions" aria-labelledby="revisions-title">
+      <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
+      <div class="list">
+        {% for r in revisions | reverse %}
+        <a class="item rev" href="{{ r.href }}"{% if r.current %} aria-current="true"{% endif %}>
+          <span class="mono strong">{{ r.label }}</span>
+          <span class="col grow gap-4"><span>{{ r.author }} · {{ r.at | time_ago }}</span>
+            <span class="muted">{% if r.state == "ready" %}<span class="mono">{{ r.head }}</span> · {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}{% elif r.state == "pending" %}Reading from Git{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% if review.open %}
+      <div class="panel-foot col gap-8">
+        {% if review.source != "" %}
+        <form action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Check the branch for new commits">Check for new commits</button></form>
+        <p class="muted">Reads the tip of <span class="mono">{{ review.source }}</span> again.</p>
+        {% else %}
+        <form class="col gap-8" action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}
+          <div class="field"><label for="head">Commit of the next revision</label><input class="input mono" id="head" name="head" required minlength="40" maxlength="40" pattern="[0-9a-f]{40}" placeholder="40-character commit id" autocomplete="off" spellcheck="false"></div>
+          <div><button class="btn small" type="submit">Add revision</button></div>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+    <section class="panel" id="details" aria-labelledby="details-title">
+      <div class="panel-head"><h2 class="h2" id="details-title">Details</h2></div>
+      <dl class="facts">
+        <dt>Repository</dt><dd class="mono">{{ review.repository }}</dd>
+        <dt>Into</dt><dd class="mono">{{ review.target }}</dd>
+        {% if review.source != "" %}<dt>From</dt><dd class="mono">{{ review.source }}</dd>{% endif %}
+        {% if revision and revision.state == "ready" %}
+        <dt>Commit</dt><dd class="mono">{{ revision.head }}</dd>
+        <dt>Compared with</dt><dd class="mono">{{ revision.base }}</dd>
+        <dt>Size</dt><dd>{{ revision.files }} {% if revision.files == 1 %}file{% else %}files{% endif %}, <span class="t-ok">+{{ revision.additions }}</span> <span class="t-bad">−{{ revision.deletions }}</span></dd>
+        {% endif %}
+      </dl>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -51,4 +51,41 @@ module Fixtures
       webhook_secret, "-----BEGIN RSA PRIVATE KEY-----\nnot-a-real-key\n-----END RSA PRIVATE KEY-----\n",
       "https://github.com/apps/#{slug}", "acme")
   end
+
+  def self.repository(organization : Organization, name : String) : Repository
+    Repository.find_by!(organization_id: organization.id.not_nil!, name: name)
+  end
+
+  # The bare repository behind `repository` on the specs' local host, created on first use.
+  def self.workshop(repository : Repository) : Vintage::Hosts::Workshop
+    Vintage::Hosts::Workshop.for(Vintage::Hosts.current.as(Vintage::Hosts::Local), repository)
+  end
+
+  # A repository with one commit on main: README.md and src/app.rb.
+  def self.seeded(repository : Repository) : Vintage::Hosts::Workshop
+    workshop = workshop(repository)
+    workshop.commit("main", "Start", {
+      "README.md"  => "# App\n\nA small service.\n",
+      "src/app.rb" => (1..12).map { |n| "line #{n}" }.join("\n") + "\n",
+    })
+    workshop
+  end
+
+  def self.author(user : User) : Vintage::Reviews::Author
+    Vintage::Reviews::Author.user(user)
+  end
+end
+
+# The local host, except that the people in `denied` may do nothing in any repository.
+class DenyingHost < Vintage::Hosts::Host
+  def initialize(@host : Vintage::Hosts::Local, @denied : Array(String))
+  end
+
+  def remote(organization : Organization, repository : Repository) : Vintage::Git::Remote
+    @host.remote(organization, repository)
+  end
+
+  def permission(organization : Organization, repository : Repository, login : String) : Vintage::GitHub::Permission
+    @denied.includes?(login) ? Vintage::GitHub::Permission::None : @host.permission(organization, repository, login)
+  end
 end

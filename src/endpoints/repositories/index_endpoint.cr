@@ -10,7 +10,7 @@ module Vintage
       organization = organization!
       repositories = Repository.where(organization_id: organization.id.not_nil!, state: Repository::ACTIVE)
         .order(full_name: :asc).all
-      Repositories::IndexPage.new(Shell.data(user, csrf_tag, organization, "settings"), organization, repositories,
+      Repositories::IndexPage.new(shell(user, organization, "settings", access(organization, user)), organization, repositories,
         organization_admin?(organization), flash_messages)
     end
   end
