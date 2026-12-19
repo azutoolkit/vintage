@@ -15,7 +15,8 @@
     <li class="step is-current"><span class="step-n" aria-hidden="true">1</span>
       <div class="col gap-12 grow">
         <div class="col gap-4"><h2 class="h2">Create the GitHub App</h2>
-          <p class="muted">Vintage hands GitHub a manifest with the permissions listed on this page. You confirm it there with one click; nothing is copied by hand.</p></div>
+          <p class="muted">Vintage hands GitHub a manifest with the permissions listed on this page. You confirm it there with one click; nothing is copied by hand.</p>
+          {% if not reachable %}<p class="muted">GitHub cannot send webhooks to <span class="mono">{{ app_url }}</span>, so the app is created without them and the worker asks GitHub for news every half minute instead.</p>{% endif %}</div>
         {% if open %}
         <form class="col gap-12" action="/setup" method="post">
           {{ csrf_tag | safe }}

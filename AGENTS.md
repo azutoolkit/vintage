@@ -87,6 +87,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
+| `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |

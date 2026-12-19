@@ -17,6 +17,7 @@ module Vintage
       Log.info { "Starting JoobQ workers for queues: #{JoobQ.queues.keys.join(", ")}" }
       Log.info { "Default queue: #{JoobQ.config.default_queue}, retries: #{JoobQ.config.retries}" }
       sweep_landing_queues
+      poll_github
       # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
       JoobQ.forge
     end
@@ -38,6 +39,23 @@ module Vintage
     end
 
     # Queues that are waiting (for checks, or after a missed trigger) are looked at now and then.
+    # What a webhook would have told is asked for: often where GitHub cannot reach this Vintage, now and then
+    # everywhere (`GitHub::Poll.interval`).
+    private def self.poll_github : Nil
+      spawn do
+        loop do
+          wait = GitHub::Poll.interval
+          sleep wait || 1.minute
+          next unless wait && GitHub::Credentials.current
+          begin
+            GitHub::Poll.run
+          rescue ex
+            Log.warn { "poll: the round failed (#{ex.message})" }
+          end
+        end
+      end
+    end
+
     private def self.sweep_landing_queues : Nil
       spawn do
         loop do

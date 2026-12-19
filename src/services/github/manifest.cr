@@ -22,19 +22,41 @@ module Vintage
         ENV.fetch("APP_URL", "http://localhost:4000").rstrip('/')
       end
 
+      # Whether GitHub can deliver webhooks to `APP_URL`: not to this computer's own name, a private network
+      # address, or a host name without a public suffix. Where it cannot, the worker asks GitHub instead
+      # (`GitHub::Poll`) and the app is created with its webhook switched off.
+      def self.reachable?(url : String = app_url) : Bool
+        host = URI.parse(url).hostname.try(&.downcase) || return false
+        return false if host == "localhost" || host == "::1" || !host.includes?('.') && !host.includes?(':')
+        return false if host.ends_with?(".localhost") || host.ends_with?(".local") || host.ends_with?(".internal") || host.ends_with?(".test")
+        return false if host.starts_with?("fc") && host.includes?(':') || host.starts_with?("fd") && host.includes?(':') || host.starts_with?("fe80:")
+        if match = host.match(/\A(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\z/)
+          first = match[1].to_i
+          second = match[2].to_i
+          return false if first.in?(0, 10, 127) || first == 192 && second == 168 || first == 172 && second.in?(16..31) || first == 169 && second == 254
+        end
+        true
+      rescue URI::Error
+        false
+      end
+
       def self.document(name : String) : String
-        {
-          "name"                => name,
-          "url"                 => app_url,
-          "hook_attributes"     => {"url" => "#{app_url}/webhooks/github", "active" => true},
-          "redirect_url"        => "#{app_url}/setup/github/callback",
-          "callback_urls"       => ["#{app_url}/auth/github/callback"],
-          "setup_url"           => "#{app_url}/setup/installed",
-          "setup_on_update"     => true,
-          "public"              => false,
-          "default_permissions" => PERMISSIONS,
-          "default_events"      => EVENTS,
-        }.to_json
+        active = reachable?
+        JSON.build do |json|
+          json.object do
+            json.field "name", name
+            json.field "url", app_url
+            json.field "hook_attributes", {"url" => "#{app_url}/webhooks/github", "active" => active}
+            json.field "redirect_url", "#{app_url}/setup/github/callback"
+            json.field "callback_urls", ["#{app_url}/auth/github/callback"]
+            json.field "setup_url", "#{app_url}/setup/installed"
+            json.field "setup_on_update", true
+            json.field "public", false
+            json.field "default_permissions", PERMISSIONS
+            # GitHub takes events only with a webhook that is switched on.
+            json.field "default_events", EVENTS if active
+          end
+        end
       end
 
       # Where the browser posts the manifest: an organization's settings, or the signed-in person's own.

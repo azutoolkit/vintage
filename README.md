@@ -207,8 +207,14 @@ Things to know:
 - Setup cannot be run twice. To replace the app, delete the `github.*` rows from `settings` (or change the
   `GITHUB_*` variables) and restart.
 - Webhooks arrive at `POST /webhooks/github`. Each is checked against the webhook secret (`X-Hub-Signature-256`),
-  stored in `webhook_deliveries` and handled once, by the worker. A development machine GitHub cannot reach
-  still syncs: on install, from the redirect back to `/setup/installed`, and from **Sync now** under
+  stored in `webhook_deliveries` and handled once, by the worker.
+- **Where GitHub cannot reach Vintage** (`APP_URL` is `localhost`, a private address or a name without a public
+  suffix) the app is created with its webhook switched off, and the worker asks GitHub instead, every 30 seconds:
+  it fetches the repositories that have an open review or a change in the landing queue, gives a review a revision
+  when its branch moved, reads what CI says about the commits being tested for landing, and adopts pull requests
+  where a repository mirrors them. With webhooks on, the same round runs every 10 minutes and catches a missed
+  delivery. `GITHUB_POLL_SECONDS` sets the pause (at least 10; `0` turns it off). Members, teams and the list of
+  repositories still sync on install, from the redirect back to `/setup/installed`, and from **Sync now** under
   Settings, Repositories (owners only).
 - The worker (`vintage worker`, JoobQ on Redis) does the syncing; run it next to the web process.
 

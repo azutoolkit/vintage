@@ -33,6 +33,8 @@ module Vintage
         "repositories"  => progress.repositories,
         "members"       => progress.members,
         "permissions"   => PERMISSIONS,
+        "reachable"     => GitHub::Manifest.reachable?,
+        "app_url"       => GitHub::Manifest.app_url,
       })
     end
   end

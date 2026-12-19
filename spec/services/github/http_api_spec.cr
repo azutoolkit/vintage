@@ -59,6 +59,74 @@ describe Vintage::GitHub::HttpApi do
     end
   end
 
+  it "opens, reads and lists pull requests" do
+    pull = {"number" => 7, "state" => "open", "merged" => false, "draft" => false, "title" => "Fix", "body" => nil,
+            "html_url" => "https://github.com/acme/platform/pull/7", "user" => {"login" => "ana"},
+            "head" => {"ref" => "fix", "sha" => "a" * 40, "repo" => {"full_name" => "acme/platform"}}, "base" => {"ref" => "main"}}
+    answer = ->(method : String, resource : String) do
+      case {method, resource}
+      when {"POST", "/repos/acme/platform/pulls"}    then {201, pull.to_json}
+      when {"GET", "/repos/acme/platform/pulls/7"}   then {200, pull.merge({"state" => "closed", "merged_at" => "2026-01-01T00:00:00Z"}).to_json}
+      when {"PATCH", "/repos/acme/platform/pulls/7"} then {200, pull.merge({"title" => "Renamed"}).to_json}
+      else
+        resource.starts_with?("/repos/acme/platform/pulls?state=open") ? {200, [pull].to_json} : {500, %({"message":"unexpected #{method} #{resource}"})}
+      end
+    end
+    with_github(answer) do |api, stub|
+      created = api.create_pull("t", "acme/platform", "Fix", "fix", "main", "Because.")
+      created.number.should eq 7
+      created.body.should eq ""
+      created.author.should eq "ana"
+      created.head_repository.should eq "acme/platform"
+      created.open?.should be_true
+      api.pull("t", "acme/platform", 7).merged.should be_true
+      api.update_pull("t", "acme/platform", 7, title: "Renamed").title.should eq "Renamed"
+      api.open_pulls("t", "acme/platform").map(&.head_sha).should eq ["a" * 40]
+      stub.requests.map(&.[0]).should eq ["POST", "GET", "PATCH", "GET"]
+    end
+  end
+
+  it "reads what CI says about a commit from check runs and commit statuses, in Vintage's words" do
+    sha = "b" * 40
+    answer = ->(_method : String, resource : String) do
+      if resource.starts_with?("/repos/acme/platform/commits/#{sha}/check-runs")
+        {200, {"check_runs" => [
+          {"name" => "unit", "status" => "completed", "conclusion" => "success"},
+          {"name" => "lint", "status" => "completed", "conclusion" => "timed_out"},
+          {"name" => "e2e", "status" => "in_progress", "conclusion" => nil},
+          {"name" => "docs", "status" => "completed", "conclusion" => "skipped"},
+        ]}.to_json}
+      elsif resource == "/repos/acme/platform/commits/#{sha}/status"
+        {200, {"state" => "pending", "statuses" => [
+          {"context" => "deploy/preview", "state" => "success", "description" => "Ready"},
+          {"context" => "legacy-ci", "state" => "error", "description" => "Broke"},
+        ]}.to_json}
+      else
+        {500, %({"message":"unexpected #{resource}"})}
+      end
+    end
+    with_github(answer) do |api, _|
+      checks = api.commit_checks("t", "acme/platform", sha)
+      checks.map { |check| {check.name, check.state} }.should eq [
+        {"unit", "passed"}, {"lint", "failed"}, {"e2e", "pending"}, {"docs", "passed"},
+        {"deploy/preview", "passed"}, {"legacy-ci", "failed"},
+      ]
+      checks[1].summary.should eq "GitHub reported: timed_out"
+      checks[5].summary.should eq "Broke"
+    end
+  end
+
+  it "comments on a pull request and reports a commit status" do
+    answer = ->(method : String, resource : String) do
+      method == "POST" && resource.in?("/repos/acme/platform/issues/7/comments", "/repos/acme/platform/statuses/#{"c" * 40}") ? {201, "{}"} : {500, %({"message":"unexpected #{resource}"})}
+    end
+    with_github(answer) do |api, stub|
+      api.comment("t", "acme/platform", 7, "Landed.")
+      api.set_status("t", "acme/platform", "c" * 40, "success", "Approved in Vintage", "https://vintage.example.com/acme/reviews/1", "vintage/review")
+      stub.requests.size.should eq 2
+    end
+  end
+
   it "lists the installation's repositories from the object answer" do
     answer = ->(_method : String, _resource : String) do
       {200, {"total_count" => 1, "repositories" => [{"id" => 7, "name" => "platform", "full_name" => "acme/platform",
