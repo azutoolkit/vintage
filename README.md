@@ -200,14 +200,16 @@ Things to know:
 - The app is created private (`"public": false`): only the account that owns it can install it. One Vintage
   serves the organizations that account can install on; to serve several unrelated organizations, make the app
   public in its GitHub settings.
-- An app registered by hand works too: set the `GITHUB_*` variables listed in `.env.example`. They win over the
-  stored values, and `/setup` then only shows the install step.
+- An app registered by hand works too: set the `GITHUB_*` variables listed in `.env.example` (in the bundle:
+  `deploy/.env`). They win over the stored values, and `/setup` then only shows the install step.
+  [docs/first-installation.md](docs/first-installation.md), "The app by hand", lists what to enter on GitHub.
 - Setup cannot be run twice. To replace the app, delete the `github.*` rows from `settings` (or change the
   `GITHUB_*` variables) and restart.
 - Webhooks arrive at `POST /webhooks/github`. Each is checked against the webhook secret (`X-Hub-Signature-256`),
   stored in `webhook_deliveries` and handled once, by the worker.
 - **Where GitHub cannot reach Vintage** (`APP_URL` is `localhost`, a private address or a name without a public
-  suffix) the app is created with its webhook switched off, and the worker asks GitHub instead, every 30 seconds:
+  suffix) the app is created without a webhook (GitHub refuses one it cannot reach, switched off or not), and the
+  worker asks GitHub instead, every 30 seconds:
   it fetches the repositories that have an open review or a change in the landing queue, gives a review a revision
   when its branch moved, reads what CI says about the commits being tested for landing, and adopts pull requests
   where a repository mirrors them. With webhooks on, the same round runs every 10 minutes and catches a missed

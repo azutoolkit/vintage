@@ -4,7 +4,6 @@ describe Vintage::GitHub::Manifest do
   it "describes an app that sends everything back to this Vintage" do
     manifest = JSON.parse(Vintage::GitHub::Manifest.document("Vintage (acme)"))
     base = Vintage::GitHub::Manifest.app_url
-    manifest["hook_attributes"]["url"].should eq "#{base}/webhooks/github"
     manifest["redirect_url"].should eq "#{base}/setup/github/callback"
     manifest["callback_urls"].as_a.map(&.as_s).should eq ["#{base}/auth/github/callback"]
     manifest["setup_url"].should eq "#{base}/setup/installed"
@@ -24,17 +23,21 @@ describe Vintage::GitHub::Manifest do
     end
   end
 
-  it "switches the webhook off and asks for no events where GitHub could not deliver them" do
+  # GitHub refuses a manifest that names a webhook address it cannot reach, switched off or not ("Hook url is
+  # not supported because it isn't reachable over the public Internet (localhost)").
+  it "names no webhook and asks for no events where GitHub could not deliver them" do
     saved = ENV["APP_URL"]?
     begin
       ENV["APP_URL"] = "http://localhost:4000"
       local = JSON.parse(Vintage::GitHub::Manifest.document("Vintage (acme)"))
-      local["hook_attributes"]["active"].as_bool.should be_false
+      local["hook_attributes"]?.should be_nil
       local["default_events"]?.should be_nil
+      local.to_json.should_not contain "webhooks/github"
       local["default_permissions"]["pull_requests"].should eq "write"
 
       ENV["APP_URL"] = "https://vintage.example.com"
       remote = JSON.parse(Vintage::GitHub::Manifest.document("Vintage (acme)"))
+      remote["hook_attributes"]["url"].should eq "https://vintage.example.com/webhooks/github"
       remote["hook_attributes"]["active"].as_bool.should be_true
       remote["default_events"].as_a.map(&.as_s).should contain "pull_request"
     ensure

@@ -24,7 +24,7 @@ module Vintage
 
       # Whether GitHub can deliver webhooks to `APP_URL`: not to this computer's own name, a private network
       # address, or a host name without a public suffix. Where it cannot, the worker asks GitHub instead
-      # (`GitHub::Poll`) and the app is created with its webhook switched off.
+      # (`GitHub::Poll`) and the app is created without a webhook.
       def self.reachable?(url : String = app_url) : Bool
         host = URI.parse(url).hostname.try(&.downcase) || return false
         return false if host == "localhost" || host == "::1" || !host.includes?('.') && !host.includes?(':')
@@ -41,20 +41,21 @@ module Vintage
       end
 
       def self.document(name : String) : String
-        active = reachable?
+        webhook = reachable?
         JSON.build do |json|
           json.object do
             json.field "name", name
             json.field "url", app_url
-            json.field "hook_attributes", {"url" => "#{app_url}/webhooks/github", "active" => active}
+            # GitHub refuses a manifest that names a webhook address it cannot reach, switched off or not.
+            json.field "hook_attributes", {"url" => "#{app_url}/webhooks/github", "active" => true} if webhook
             json.field "redirect_url", "#{app_url}/setup/github/callback"
             json.field "callback_urls", ["#{app_url}/auth/github/callback"]
             json.field "setup_url", "#{app_url}/setup/installed"
             json.field "setup_on_update", true
             json.field "public", false
             json.field "default_permissions", PERMISSIONS
-            # GitHub takes events only with a webhook that is switched on.
-            json.field "default_events", EVENTS if active
+            # GitHub takes events only with a webhook.
+            json.field "default_events", EVENTS if webhook
           end
         end
       end

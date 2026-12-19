@@ -9,6 +9,9 @@ module Vintage
         client_secret: "GITHUB_CLIENT_SECRET", webhook_secret: "GITHUB_WEBHOOK_SECRET", private_key: "GITHUB_PRIVATE_KEY",
       }
       SECRET_FIELDS = {:client_secret, :webhook_secret, :private_key}
+      # An app created for an address GitHub cannot reach has no webhook, so no secret for one. Without it
+      # every delivery is refused (`Webhook.verified?`).
+      OPTIONAL_FIELDS = {:webhook_secret}
       # Another process learns of a finished setup within this time.
       CACHE_FOR = 30.seconds
 
@@ -60,20 +63,23 @@ module Vintage
       end
 
       private def self.from_env : Credentials?
-        values = ENV_NAMES.map { |_, name| ENV[name]?.presence }
-        build(values.to_a)
+        build { |field| ENV[ENV_NAMES[field]]?.presence }
       end
 
       private def self.from_settings : Credentials?
-        values = ENV_NAMES.keys.map { |field| Settings.get(key(field)).presence }
-        build(values.to_a)
+        build { |field| Settings.get(key(field)).presence }
       end
 
-      private def self.build(values : Array(String?)) : Credentials?
-        present = values.compact
-        return unless present.size == values.size
+      private def self.build(& : Symbol -> String?) : Credentials?
+        values = {} of Symbol => String
+        ENV_NAMES.each_key do |field|
+          value = yield field
+          return if value.nil? && !OPTIONAL_FIELDS.includes?(field)
+          values[field] = value || ""
+        end
         # A private key handed over in one environment line carries literal \n.
-        new(present[0], present[1], present[2], present[3], present[4], present[5].gsub("\\n", "\n"))
+        new(values[:app_id], values[:slug], values[:client_id], values[:client_secret], values[:webhook_secret],
+          values[:private_key].gsub("\\n", "\n"))
       end
     end
   end

@@ -27,9 +27,23 @@ describe Vintage::GitHub::Credentials do
 
   it "is not configured while a field is missing" do
     Fixtures.app
-    Setting.where(key: "github.webhook_secret").delete_all
+    Setting.where(key: "github.private_key").delete_all
     Vintage::GitHub::Credentials.reset
 
     Vintage::GitHub::Credentials.configured?.should be_false
+  end
+
+  # An app created for an address GitHub cannot reach has no webhook, and GitHub hands over no secret for it.
+  it "is configured without a webhook secret, and then takes no webhook" do
+    credentials = Vintage::GitHub::Credentials.store(Fixtures.registration("vintage-for-acme", ""))
+
+    credentials.webhook_secret.should eq ""
+    Vintage::GitHub::Credentials.configured?.should be_true
+    Vintage::GitHub::Credentials.current!.identity.id.should eq "4242"
+
+    body = %({"action":"opened"})
+    forged = Vintage::GitHub::Webhook.signature("", body)
+    Vintage::Webhooks::Receive.call(body, forged, "delivery-1", "pull_request").should eq Vintage::Webhooks::Receive::Outcome::BadSignature
+    WebhookDelivery.count.should eq 0
   end
 end

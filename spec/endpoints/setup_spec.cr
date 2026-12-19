@@ -23,7 +23,9 @@ describe "first-run setup" do
     page.status_code.should eq 200
     page.body.should contain "https://github.com/organizations/acme/settings/apps/new?state="
     page.body.should contain "name=\"manifest\""
-    page.body.should contain "/webhooks/github"
+    page.body.should contain "/setup/github/callback"
+    # The specs run on a local address, where GitHub refuses a webhook.
+    page.body.should_not contain "/webhooks/github"
     page.body.should_not contain "csrf"
   end
 

@@ -85,6 +85,40 @@ repository only.
 manifest it refuses. When the browser comes back to an error page, look at
 `docker compose -f deploy/compose.yml logs web`.
 
+### The app by hand
+
+If GitHub still refuses what `/setup` sends, register the app yourself: your organization's settings, Developer
+settings, GitHub Apps, **New GitHub App**.
+
+| Field | Value |
+| :--- | :--- |
+| Homepage URL | `http://localhost:4000` |
+| Callback URL | `http://localhost:4000/auth/github/callback` |
+| Setup URL | `http://localhost:4000/setup/installed`, with "Redirect on update" ticked |
+| Webhook | "Active" unticked |
+| Repository permissions | Contents: read and write. Metadata: read. Checks: read. Commit statuses: read and write. Pull requests: read and write |
+| Organization permissions | Members: read |
+| Where can this app be installed | Only on this account |
+
+After **Create GitHub App**, generate a client secret and a private key on the app's page. Add these lines to
+`deploy/.env` (the slug is the last part of the app's public link, `github.com/apps/<slug>`):
+
+```
+GITHUB_APP_ID=
+GITHUB_APP_SLUG=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITHUB_PRIVATE_KEY=
+```
+
+The key goes on one line, its newlines written as `\n`. This prints it that way from the file GitHub gave you:
+
+```bash
+awk 'NF { printf "%s\\n", $0 }' the-downloaded-key.pem
+```
+
+Run the `up` command again and open <http://localhost:4000/setup>: it now shows only the install step.
+
 ## 3. Sign in
 
 Choose **Sign in with GitHub**.
