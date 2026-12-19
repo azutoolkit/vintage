@@ -1,0 +1,40 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Notifications · {{ org.name }}{% endblock %}
+{% block main_class %}settings{% endblock %}
+{% block content %}
+{% set settings_section = "notifications" %}
+{% include "partials/_settings_nav.jinja" %}
+<div class="settings-main">
+  <div class="page-head">
+    <div class="col gap-4"><h1 class="h1">Notifications</h1>
+      <p class="lead">Everyone in {{ org.name }} sees what concerns them under For you. A Slack channel can get every event as well.</p>
+    </div>
+  </div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+  <section class="panel" aria-labelledby="slack-title">
+    <div class="panel-head">
+      <div class="col gap-2"><h2 class="h2" id="slack-title">Slack channel</h2>
+        <span class="muted">Reviews waiting for approval, comments, landings, changes that did not land and default branches that turn red. One message per event.</span></div>
+      <span class="row gap-6"><span class="dot {% if slack %}ok{% else %}idle{% endif %}" aria-hidden="true"></span>{% if slack %}Set{% else %}Not set{% endif %}</span>
+    </div>
+    {% if admin and error != "" %}<p class="panel-text t-hi">The last message did not go through. {{ error }}</p>{% endif %}
+    {% if admin %}
+    <form class="panel-foot col gap-8" action="{{ save }}" method="post">{{ csrf_tag | safe }}
+      <div class="field"><label for="slack-address">{% if slack %}Replace the incoming-webhook address{% else %}Incoming-webhook address{% endif %}</label>
+        <input class="input mono" id="slack-address" name="address" type="password" required maxlength="500" placeholder="https://hooks.slack.com/services/…" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <span class="muted">Make one in Slack under Apps, Incoming Webhooks, for the channel you want. It is kept sealed and not shown again.</span></div>
+      <div><button class="btn" type="submit">Save</button></div>
+    </form>
+    {% if slack %}
+    <div class="panel-foot row wrap gap-8">
+      <form action="{{ test }}" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit" data-command="Send a test message to Slack">Send a test message</button></form>
+      <form action="{{ remove }}" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit">Remove</button></form>
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="panel-foot muted">Owners of {{ org.name }} on GitHub choose the channel.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

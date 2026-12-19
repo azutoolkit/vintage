@@ -122,18 +122,19 @@ module Vintage
       Recipients.readers(repository, people.uniq.reject { |id| id == actor }).each do |github_user_id|
         Live.person(event.organization_id, github_user_id) if store(event, github_user_id, repository, review)
       end
-      store(event, Notification::CHANNEL, repository, review)
+      # The channel's row is what makes an event reach the channel once.
+      posted = store(event, Notification::CHANNEL, repository, review)
+      Background.notify_slack(posted) if posted && Slack.set?(event.organization_id)
     end
 
-    # True when this person had not been told yet.
-    private def self.store(event : Event, github_user_id : Int64, repository : Repository, review : Review?) : Bool
+    # The new row's id, or nil when this person had been told already.
+    private def self.store(event : Event, github_user_id : Int64, repository : Repository, review : Review?) : Int64?
       now = Time.utc
-      id = VintageDB.insert.into(:notifications)
+      VintageDB.insert.into(:notifications)
         .values(organization_id: event.organization_id, github_user_id: github_user_id, kind: event.kind, key: event.key,
           line: event.line, repository_id: repository.id.not_nil!, review_id: review.try(&.id), created_at: now, updated_at: now)
         .on_conflict(:github_user_id, :key).do_nothing
         .back(:id).get(Int64)
-      !id.nil?
     end
   end
 end

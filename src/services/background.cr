@@ -55,6 +55,19 @@ module Vintage
       end
     end
 
+    # Posts one stored event to the organization's Slack channel.
+    def self.notify_slack(notification_id : Int64) : Nil
+      if inline?
+        begin
+          Notify::Slack.deliver(notification_id)
+        rescue ex : Notify::Slack::Failed
+          Log.warn { "Notification #{notification_id} was not posted to Slack: #{ex.message}" }
+        end
+      else
+        NotifySlackJob.enqueue(notification_id: notification_id)
+      end
+    end
+
     def self.derive_revision(revision_id : Int64) : Nil
       if inline?
         DeriveRevisionJob.new(revision_id).perform

@@ -16,6 +16,10 @@ module Vintage
         .commit
     end
 
+    def self.delete(key : String) : Nil
+      Setting.where(key: key).delete_all
+    end
+
     private def self.binding(key : String) : String
       "setting:#{key}"
     end
