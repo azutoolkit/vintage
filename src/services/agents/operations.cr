@@ -17,16 +17,20 @@ module Vintage
       end
 
       # Opens a review (`review` nil) or adds a revision to one of the agent's own. `answers` are the tasks
-      # the new revision is the answer to.
+      # the new revision is the answer to. With a revision, a title, intent, reason or claims that are given
+      # replace the review's: an instruction can change what the change does.
       def submit(repository : String = "", head : String = "", title : String = "", intent : String = "",
                  why : String = "", claims : Array(Reviews::Claims::Input) = [] of Reviews::Claims::Input,
                  base : String = "", review : Int32? = nil, answers : Array(Int64) = [] of Int64) : Views::Submitted
         if number = review
           target, _ = own_review!(number)
           tasks = answers.uniq.map { |id| own_task!(id, target).as(AgentTask) }
-          result = Reviews::Submit.new.revise(target, author, head)
+          described = Reviews::Submit.describes?(target, title, intent, why, claims)
+          result = Reviews::Submit.new.revise(target, author, head, title, intent, why, claims)
           tasks.each { |task| Tasks.finish(task, result.revision) }
-          submitted(result, "Added #{result.revision.label} to #{target.label}. Vintage is reading the diff.", tasks)
+          added = "Added #{result.revision.label} to #{target.label}"
+          added += ", with what you now say about it" if described
+          submitted(result, "#{added}. Vintage is reading the diff.", tasks)
         else
           raise Refused.new("`answers` needs `review`: a task is answered with a new revision of its review") unless answers.empty?
           chosen = repository!(repository)

@@ -9,19 +9,19 @@
   {
     "name": "vintage_submit_changeset",
     "title": "Submit a changeset",
-    "description": "Open a review for a branch or commit you have already pushed to GitHub, or add a revision to a review you opened. Vintage fetches the commit itself; it never takes code from this call. For a new review give `repository`, `head`, `title`, and say what the change is for: `intent` (what it does), `why` (the reason), and `claims` (specific statements a reviewer can check, each pointing at a file and line of the new code when it can). For a new revision give `review` and `head`, and list in `answers` the task ids this revision is the answer to.",
+    "description": "Open a review for a branch or commit you have already pushed to GitHub, or add a revision to a review you opened. Vintage fetches the commit itself; it never takes code from this call. For a new review give `repository`, `head`, `title`, and say what the change is for: `intent` (what it does), `why` (the reason), and `claims` (specific statements a reviewer can check, each pointing at a file and line of the new code when it can). For a new revision give `review` and `head`, and list in `answers` the task ids this revision is the answer to. When the revision changes what the change does (a rename, a different approach), give the new `title`, `intent`, `why` or `claims` too: what you give replaces what the review says, what you leave out stays.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "repository": {"type": "string", "description": "`owner/name`. Required for a new review."},
         "head": {"type": "string", "description": "The pushed branch name, or a full 40-character commit id. For a new revision it may be left out when the review follows a branch."},
-        "title": {"type": "string", "description": "One line, under 200 characters. Required for a new review."},
+        "title": {"type": "string", "description": "One line, under 200 characters. Required for a new review. With `review`: the new title, when the change is no longer what the old one says."},
         "intent": {"type": "string", "description": "What the change does, in two or three sentences a reviewer reads before the diff."},
         "why": {"type": "string", "description": "Why it is needed: the bug, the request, the measurement."},
         "claims": {
           "type": "array",
           "maxItems": 12,
-          "description": "Statements about the change that a reviewer can check.",
+          "description": "Statements about the change that a reviewer can check. With `review`: the whole new list, which replaces the old one.",
           "items": {
             "type": "object",
             "properties": {

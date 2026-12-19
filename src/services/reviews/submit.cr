@@ -59,19 +59,41 @@ module Vintage
       end
 
       # A new revision of an open review. A blank `head` means the tip of the review's branch.
-      def revise(review : Review, author : Author, head : String = "") : Result
+      # A revision may change what the change does, so it may say so: a title, intent or reason that is given
+      # replaces the review's, and so do claims. What is left blank stays as it was.
+      def revise(review : Review, author : Author, head : String = "", title : String = "", intent : String = "",
+                 why : String = "", claims : Array(Claims::Input) = [] of Claims::Input) : Result
         raise Refused.new("#{review.label} is #{review.status}; it takes no new revisions") unless review.open?
         head = head.strip.presence || review.source_ref ||
                raise Refused.new("#{review.label} follows no branch: name the commit of the new revision")
         check_head(head)
+        raise Refused.new("Keep the title under #{TITLE_MAX} characters") if title.strip.size > TITLE_MAX
         if Revision.where(review_id: review.id.not_nil!, state: Revision::PENDING).exists?
           raise Refused.new("#{review.label} already has a revision being read")
         end
 
-        result = VintageDB.transaction { Result.new(review, add(review, author, head)) }.as(Result)
+        result = VintageDB.transaction do
+          describe(review, title, intent, why, claims)
+          Result.new(review, add(review, author, head))
+        end.as(Result)
         Background.derive_revision(result.revision.id.not_nil!)
         Live.review(result.review, "revision")
         result
+      end
+
+      # Whether the review would say something else with these. `add` saves the review afterwards.
+      def self.describes?(review : Review, title : String, intent : String, why : String, claims : Array(Claims::Input)) : Bool
+        said = {title.strip[0, TITLE_MAX] => review.title, intent.strip[0, TEXT_MAX] => review.intent, why.strip[0, TEXT_MAX] => review.why}
+        !claims.empty? || said.any? { |given, kept| !given.empty? && given != kept }
+      end
+
+      private def describe(review : Review, title : String, intent : String, why : String, claims : Array(Claims::Input)) : Nil
+        title.strip.presence.try { |given| review.title = given }
+        intent.strip.presence.try { |given| review.intent = given[0, TEXT_MAX] }
+        why.strip.presence.try { |given| review.why = given[0, TEXT_MAX] }
+        return if claims.empty?
+        Claim.where(review_id: review.id.not_nil!).delete_all
+        Claims.store(review, claims)
       end
 
       private def check_head(head : String) : Nil

@@ -119,6 +119,36 @@ describe Vintage::Agents::Operations do
     world.operations.work.task.should be_nil
   end
 
+  # Seen on the first live run: an instruction renamed a method, and the review, its pull request and the
+  # commit that landed still described the old one, because a revision could not say what the change is now.
+  it "lets a revision say what the change is now, and keeps what it does not mention" do
+    world = world()
+    review = opened(world)
+    task = (instruct(world, review); world.operations.work.task.not_nil!)
+    world.workshop.commit("work", "Capital", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line Six" : "line #{n}" }.join("\n") + "\n"})
+
+    submitted = world.operations.submit(head: "work", review: 1, answers: [task.id], title: "Capitalize line six",
+      intent: "Line six reads Six, with a capital.", claims: [Vintage::Reviews::Claims::Input.new("Line six has a capital", "src/app.rb", 6)])
+
+    submitted.revision.should eq 2
+    submitted.message.should contain "what you now say about it"
+    review = Review.find!(review.id.not_nil!)
+    review.title.should eq "Capitalize line six"
+    review.intent.should eq "Line six reads Six, with a capital."
+    review.why.should eq "It read badly."
+    Claim.where(review_id: review.id.not_nil!).order(position: :asc).all.map(&.body).should eq ["Line six has a capital"]
+
+    world.workshop.commit("work", "Again", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line SIX" : "line #{n}" }.join("\n") + "\n"})
+    world.operations.submit(head: "work", review: 1).message.should_not contain "what you now say"
+    review = Review.find!(review.id.not_nil!)
+    review.title.should eq "Capitalize line six"
+    Claim.where(review_id: review.id.not_nil!).count.should eq 1
+
+    expect_raises(Vintage::Agents::Refused, /Keep the title under/) do
+      world.operations.submit(head: "work", review: 1, title: "x" * 300)
+    end
+  end
+
   it "answers a task only once, only its own, and only with a revision of the task's review" do
     world = world()
     review = opened(world)
