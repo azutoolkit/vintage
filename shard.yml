@@ -1,0 +1,47 @@
+name: vintage
+version: 0.1.0
+authors:
+  - Vintage contributors
+crystal: '>= 1.22.1'
+license: MIT
+
+targets:
+  vintage:
+    main: src/server.cr
+
+dependencies:
+  # Social sign-in (azu generate auth --social)
+  authly:
+    github: azutoolkit/authly
+    version: ~> 2.0
+
+  # The Azu and CQL releases the generated code is compiled and run against by the e2e gates
+  # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on.
+  azu:
+    github: azutoolkit/azu
+    version: ">= 1.6.1, < 2.0"
+
+  cql:
+    github: azutoolkit/cql
+    version: ">= 1.2.1, < 2.0"
+
+  # ~> 1.1, not ~> 1.0.31: the stray v1.0.32 tag is a pull-request merge ref, not a release.
+  session:
+    github: azutoolkit/session
+    version: ~> 1.1
+
+  # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh)
+  joobq:
+    github: azutoolkit/joobq
+    version: ~> 0.8
+
+  redis:
+    github: stefanwille/crystal-redis
+
+  topia:
+    github: azutoolkit/topia
+
+  pg:
+    github: will/crystal-pg
+    version: ~> 0.31.0
+

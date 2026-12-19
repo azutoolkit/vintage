@@ -1,0 +1,74 @@
+version: 2.0
+shards:
+  authly:
+    git: https://github.com/azutoolkit/authly.git
+    version: 2.0.3
+
+  azu:
+    git: https://github.com/azutoolkit/azu.git
+    version: 1.6.3
+
+  bindata:
+    git: https://github.com/spider-gazelle/bindata.git
+    version: 3.2.1
+
+  cql:
+    git: https://github.com/azutoolkit/cql.git
+    version: 1.2.5
+
+  crinja:
+    git: https://github.com/straight-shoota/crinja.git
+    version: 0.9.0
+
+  cron_parser:
+    git: https://github.com/kostya/cron_parser.git
+    version: 0.4.0
+
+  db:
+    git: https://github.com/crystal-lang/crystal-db.git
+    version: 0.15.0
+
+  ed25519:
+    git: https://github.com/spider-gazelle/ed25519.git
+    version: 1.1.0
+
+  joobq:
+    git: https://github.com/azutoolkit/joobq.git
+    version: 0.8.3
+
+  jwt:
+    git: https://github.com/crystal-community/jwt.git
+    version: 2.2.0
+
+  openssl_ext:
+    git: https://github.com/spider-gazelle/openssl_ext.git
+    version: 2.11.0
+
+  pg:
+    git: https://github.com/will/crystal-pg.git
+    version: 0.31.0
+
+  pool:
+    git: https://github.com/ysbaddaden/pool.git
+    version: 0.2.4
+
+  redis:
+    git: https://github.com/stefanwille/crystal-redis.git
+    version: 2.9.1
+
+  schema:
+    git: https://github.com/azutoolkit/schema.git
+    version: 0.2.7
+
+  session:
+    git: https://github.com/azutoolkit/session.git
+    version: 1.1.2
+
+  topia:
+    git: https://github.com/azutoolkit/topia.git
+    version: 0.1.0+git.commit.40f621ded59f00a5d8e3bed0345170df32730ccc
+
+  ulid:
+    git: https://github.com/superpaintman/ulid.git
+    version: 0.1.0
+

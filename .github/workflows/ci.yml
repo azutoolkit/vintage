@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: crystallang/crystal:1.22.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+      - name: Install shards
+        run: shards install
+      - name: Check formatting
+        run: crystal tool format --check src spec
+      - name: Run specs
+        run: crystal spec
+      - name: Build
+        run: crystal build src/server.cr -o bin/vintage

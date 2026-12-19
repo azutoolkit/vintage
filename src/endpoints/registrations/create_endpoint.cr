@@ -1,0 +1,38 @@
+require "crypto/bcrypt/password"
+require "../../services/auth_telemetry"
+
+module Vintage
+  struct Registrations::CreateEndpoint
+    include Azu::Endpoint(Registrations::CreateRequest, Azu::Response::Empty)
+    include Authentication
+
+    post "/register"
+
+    def call : Azu::Response::Empty
+      throttle_register!
+      email = create_request.email.strip.downcase
+      return email_taken if User.find_by(email: email)
+
+      begin
+        User.new(email: email, password_digest: Crypto::Bcrypt::Password.create(create_request.password).to_s).save!
+      rescue ex
+        raise ex unless User.find_by(email: email) # another request registered the same email first
+        return email_taken
+      end
+
+      AzuAuthTelemetry.record("sign-up", "accepted")
+      Session.session.flash["notice"] = "Account created: sign in"
+      redirect to: "/login", status: 303
+    rescue ex : Azu::Response::RateLimitError
+      AzuAuthTelemetry.record("sign-up", "throttled")
+      raise ex
+    end
+
+    # Saying so reveals which emails are registered; that is accepted here for a usable form.
+    private def email_taken : Azu::Response::Empty
+      AzuAuthTelemetry.record("sign-up", "rejected")
+      Session.session.flash["error"] = "That email is already registered"
+      redirect to: "/register", status: 303
+    end
+  end
+end

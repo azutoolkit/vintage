@@ -1,0 +1,106 @@
+# Working in vintage
+
+`vintage` is an Azu web application written in Crystal, created with the Azu CLI (`azu`).
+The module is `Vintage` and the entry point is `src/vintage.cr`. This file is for AI coding agents and
+for people who are new to the project: it says how to find out what is here, how to run things, and which
+rules the code follows.
+
+## Start here
+
+```bash
+azu context --json    # this project: versions, database, models, routes, jobs, env names (reads files only)
+azu commands --json   # every azu command with its options (the CLI described as data)
+azu doctor --json     # is this machine ready: Crystal, shards, database, env, port
+```
+
+## Running azu without a terminal
+
+- Add `--json` and you get exactly one JSON document on stdout; log lines go to stderr.
+- Exit codes: `0` done, `1` it ran and failed, `2` the call was wrong (unknown option, bad value) and nothing changed.
+- A destructive command (`db:drop`, `db:reset`, `db:rollback`, `session:clear`) asks first. Without a terminal it
+  ends with exit code 2 instead: pass `--yes` when the change is intended, and `--dry-run` first where it exists.
+- `azu <command> --help` prints the options and never runs the command.
+- `azu dev`, `azu console` and `azu joobq` are interactive screens for a person. Do not start them from a script.
+
+## Everyday commands
+
+```bash
+shards install                         # dependencies
+azu db:setup                           # create the database and run the migrations
+azu db:status --json                   # which migrations are applied
+azu db:migrate                         # run pending migrations
+azu db:seed                            # run src/db/seed.cr and src/db/seeds/, once each
+azu routes --json                      # the routes, exact (compiles the app)
+azu test                               # crystal spec (azu test --filter NAME runs matching examples)
+azu test --json                        # the counts and the failing examples as one JSON document
+crystal tool format --check src spec   # formatting, as CI checks it
+shards build                           # compile to bin/vintage
+```
+
+## Generating code
+
+Prefer the generators to hand-written boilerplate: they keep names, files, schema and templates in step.
+
+```bash
+azu generate scaffold Post title:string body:text published:bool --dry-run   # lists the files, writes nothing
+azu generate scaffold Post title:string body:text published:bool --yes       # writes them
+azu undo --dry-run                                                           # what the last generate would revert
+azu undo                                                                     # revert it (files edited since are kept)
+```
+
+`azu commands --json` lists the generator types (`generators`) and the field types (`field_types`). Fields are
+`name:type`, with `user:references` for a foreign key. After a generator that adds a table, run `azu db:migrate`.
+
+## Documentation for the installed versions
+
+After `shards install` the documentation of each library, at the version this project uses, is on disk.
+Read it there instead of answering from memory: these libraries change between releases.
+
+| Library | Start at | For |
+| --- | --- | --- |
+| Azu | `lib/azu/docs/SUMMARY.md` | endpoints, request contracts, responses, templates, channels, handlers |
+| CQL | `lib/cql/docs/SUMMARY.md` | models, queries, migrations, schema |
+| JoobQ | `lib/joobq/docs/SUMMARY.md` | background jobs, queues, the worker (when the project has jobs) |
+
+`lib/` is installed code: read it, never edit it.
+
+## Where things are
+
+| Path | Holds |
+| --- | --- |
+| `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
+| `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
+| `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
+| `src/pages/` and `public/templates/` | Response pages and their Jinja templates |
+| `src/services/` | Business logic the endpoints call |
+| `src/models/` | CQL models (`CQL::ActiveRecord::Model`) |
+| `src/db/schema.cr`, `src/db/migrations/` | Table declarations and timestamped migrations |
+| `src/db/seed.cr`, `src/db/seeds/` | Seed data |
+| `src/jobs/`, `src/channels/` | Background jobs (JoobQ) and WebSocket channels |
+| `spec/` | Specs, mirroring `src/` |
+
+## Rules the code follows
+
+- An endpoint is `Azu::Endpoint(Request, Response)` with exactly one response type. An action that writes
+  answers with a redirect and status 303 (`Azu::Response::Empty`); an action that renders returns its page.
+  Never a union of response types.
+- Input goes through a request struct and its `validate` rules before a service sees it.
+- Names follow `Vintage::<Plural>::<Action><Layer>` and the file path follows the name.
+- Templates autoescape. Use `| safe` only on HTML this application built itself (the CSRF tag), never on a
+  value that came from a user. Every form carries the CSRF field.
+- Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
+  in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
+- A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`
+  regenerates `src/db/schema.cr` from the database, so do not edit that file by hand. Do not edit a migration that
+  has been applied.
+- SQL values are bound as parameters through CQL; never interpolate input into SQL.
+
+## Before you say it is done
+
+```bash
+crystal tool format --check src spec
+azu test
+shards build
+```
+
+All three must pass. If a command fails, report its output; do not skip or delete the failing spec.

@@ -1,0 +1,7 @@
+require "spec"
+
+# CQL reads CRYSTAL_ENV when its configuration is first created (src/initializers/cql_config.cr),
+# so it has to be set before the application is required.
+ENV["CRYSTAL_ENV"] = "test"
+
+require "../src/vintage"

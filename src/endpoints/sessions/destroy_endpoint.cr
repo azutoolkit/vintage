@@ -1,0 +1,15 @@
+require "../../services/auth_telemetry"
+
+module Vintage
+  struct Sessions::DestroyEndpoint
+    include Azu::Endpoint(Sessions::DestroyRequest, Azu::Response::Empty)
+
+    delete "/logout"
+
+    def call : Azu::Response::Empty
+      Session.session.delete
+      AzuAuthTelemetry.record("sign-out", "accepted")
+      redirect to: "/login", status: 303
+    end
+  end
+end

@@ -1,0 +1,20 @@
+require "json"
+
+module Vintage::Health
+  struct HealthPage
+    include Azu::Response::Negotiable
+    include Azu::Templates::Renderable
+    include JSON::Serializable
+
+    getter status : String
+    getter version : String
+    getter timestamp : Time
+
+    def initialize(@status : String, @version : String, @timestamp : Time)
+    end
+
+    def render_json : String
+      to_json
+    end
+  end
+end

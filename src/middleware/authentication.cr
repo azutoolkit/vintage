@@ -1,0 +1,39 @@
+require "crypto/bcrypt/password"
+
+module Vintage
+  # What the account endpoints share: who is signed in, and how credentials are checked.
+  module Authentication
+    # Checked when the email is unknown too, so the response time does not tell which emails exist.
+    UNKNOWN_USER_DIGEST = Crypto::Bcrypt::Password.create(Random::Secure.hex(16)).to_s
+
+    private def current_user : User?
+      Session.session.current_session.user_id.try { |id| User.find?(id) }
+    end
+
+    private def authenticate(email : String, password : String) : User?
+      return if password.bytesize > 72 # bcrypt refuses longer passwords; the contracts reject them first
+      user = User.find_by(email: email.strip.downcase)
+      verified = Crypto::Bcrypt::Password.new(user.try(&.password_digest) || UNKNOWN_USER_DIGEST).verify(password)
+      user if verified && user
+    end
+
+    # Counts a sign-in attempt for this address and email, and for this address with any email; raises a 429 over the
+    # limit. An email alone is never counted: that would let a stranger lock the account out.
+    private def throttle_login!(email : String) : Nil
+      address = AuthThrottle.client_address(context.request)
+      AuthThrottle.address.attempt!(address) # first: a blocked address must not add (or evict) per-email keys
+      AuthThrottle.login.attempt!("#{address}|#{email}")
+    end
+
+    # Counts a sign-up attempt for this address; raises a 429 over the limit.
+    private def throttle_register! : Nil
+      AuthThrottle.register.attempt!(AuthThrottle.client_address(context.request))
+    end
+
+    private def flash_messages : Hash(String, String)
+      messages = {} of String => String
+      {"notice", "error"}.each { |kind| Session.session.flash[kind]?.try { |message| messages[kind] = message } }
+      messages
+    end
+  end
+end
