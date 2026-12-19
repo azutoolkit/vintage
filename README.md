@@ -7,8 +7,10 @@ instruction to the agent that wrote the change, and lands approved work through 
 Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
 live updates).
 
-> **Status:** the review and landing loop works end to end against local repositories and a fake GitHub in the
-> specs. It has not yet been run against a live GitHub App installation: expect fixes after the first one.
+> **Status:** the review and landing loop works end to end. It ran against the real GitHub for the first time on
+> 2026-12-19, on one computer with a throwaway repository and one agent.
+> [Before the first real organization](#before-the-first-real-organization) says what that run exercised and
+> what it did not.
 
 ## Running Vintage
 
