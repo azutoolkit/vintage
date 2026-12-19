@@ -12,6 +12,8 @@ module Vintage
       organization = organization!
       access = access(organization, user)
       review, repository = review!(organization, access)
+      # Opening a review is reading what was said about it.
+      Notify.read(organization, user.github_id, review)
 
       revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
       selected = pick(revisions, show_request.rev)

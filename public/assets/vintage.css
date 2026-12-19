@@ -129,7 +129,7 @@ button { cursor: pointer; }
 .tile { flex: none; width: 18px; height: 18px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line-2); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; text-transform: uppercase; }
 .tile.large { width: 36px; height: 36px; border-radius: 8px; font-size: 14px; }
 .nav { display: flex; gap: 2px; margin-left: 10px; }
-.nav a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); }
+.nav a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); white-space: nowrap; }
 .nav a:hover { color: var(--text); }
 .nav a[aria-current="page"] { background: var(--raised); color: var(--text); font-weight: 500; }
 .nav .count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
@@ -449,7 +449,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
   .claim .grow { flex-basis: 100%; order: 3; }
   .topbar { position: static; padding: 8px 16px; -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
   .nav { order: 3; flex: 1 1 100%; margin-left: 0; gap: 4px; }
-  .nav a { flex: 1 1 0; }
+  .nav a { flex: 1 1 auto; padding: 0 6px; gap: 5px; }
   .sep, .search > .kbd { display: none; }
   /* The label leaves the screen, not the button: a search button without a name is a mystery to a screen reader. */
   .search > .grow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -522,6 +522,13 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
 .needs.ruled { border-top: 1px solid var(--line); }
 .stop-row, .land-row { align-items: flex-start; }
+.nav .count.new { color: var(--text); font-weight: 600; }
+.note-row { align-items: flex-start; flex-wrap: nowrap; gap: 6px 12px; }
+.note-mark { flex: none; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; }
+.note-row.unread .note-mark { background: var(--wine); }
+.note-row .note-line { color: var(--muted); }
+.note-when { white-space: nowrap; }
+.note-row.unread .note-line { color: var(--text); }
 /* A live part that is only a wrapper takes no room of its own, so an empty one leaves no gap. */
 .split-main > div[data-live] { display: contents; }
 /* Where changes are on their way to the branch: three stages read left to right. */
@@ -574,3 +581,7 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 
 /* After `i`: the instruction is what Ctrl Enter sends, so that button carries the ring. */
 form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--agent); }
+/* Four entries do not fit a very narrow header with their icons. */
+@media (max-width: 350px) {
+  .nav .icon { display: none; }
+}

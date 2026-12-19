@@ -10,11 +10,13 @@ module Vintage
       data["csrf_tag"] = Crinja::Value.new(csrf_tag)
       data["section"] = Crinja::Value.new(section)
       data["inbox_count"] = Crinja::Value.new(inbox_count)
+      data["for_you_count"] = Crinja::Value.new(0)
       return data unless user
 
       data["viewer"] = Crinja::Value.new({"name" => user.handle, "initials" => user.initials})
       if organization
         data["org"] = Crinja::Value.new(entry(organization))
+        data["for_you_count"] = Crinja::Value.new(Notify.unread(organization, user.github_id))
         data["orgs"] = Crinja::Value.new(Organizations::Directory.for(user).map { |listed| entry(listed) })
       end
       data

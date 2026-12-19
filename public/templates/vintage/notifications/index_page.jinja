@@ -1,0 +1,37 @@
+{% extends "app_layout.jinja" %}
+{% block title %}For you · {{ org.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="col gap-4"><h1 class="h1">For you</h1><p class="lead">Reviews waiting for you, and what became of your own changes in {{ org.name }}.</p></div>
+  {% if unread > 0 %}<form action="{{ read }}" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit" data-command="Mark all as read">Mark all as read</button></form>{% endif %}
+</div>
+{% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+{% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+<section class="panel" aria-label="What you were told" data-events="{{ events }}" data-live="for-you-list">
+  {% if rows | length > 0 %}
+  <div class="list">
+    {% for n in rows %}
+    <a class="item note-row{% if n.unread %} unread{% endif %}" href="{{ n.href }}" data-row>
+      <span class="note-mark" aria-hidden="true"></span>
+      <span class="col gap-4 grow">
+        <span class="row wrap gap-8"><span class="chip {{ n.tone }}">{{ n.label }}</span>{% if n.unread %}<span class="sr-only">Unread.</span>{% endif %}{% if n.repository != "" %}<span class="mono muted">{{ n.repository }}</span>{% endif %}</span>
+        <span class="note-line">{{ n.line }}</span>
+      </span>
+      <span class="muted note-when">{{ n.when }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="panel-foot muted">The newest {{ shown }} are shown. They are kept for {{ kept }} days.</p>
+  {% elif github %}
+  <div class="empty">
+    <h2 class="h2">Nothing for you yet</h2>
+    <p class="lead">You are told here when a review waits for a team you are in, when someone comments on your change, and when it lands or does not.</p>
+  </div>
+  {% else %}
+  <div class="empty">
+    <h2 class="h2">Sign in with GitHub to be told</h2>
+    <p class="lead">People are told by GitHub account, and this account has none.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
