@@ -102,10 +102,21 @@ docker compose -f deploy/compose.yml logs -f web worker
 
 ### Before the first real organization
 
-Vintage has been run end to end against local repositories and a stand-in for GitHub, not yet against a live
-GitHub App. [docs/first-installation.md](docs/first-installation.md) is the first run against the real thing, on
-one computer with Docker and a throwaway repository: what to click, what should happen, and what to look at when
-it does not.
+Vintage ran against the real GitHub for the first time on 2026-12-19, following
+[docs/first-installation.md](docs/first-installation.md): one computer with Docker, a GitHub App created by
+`/setup`, a throwaway private repository with one workflow, and an agent connected over MCP. That guide lists
+what the run showed, what it changed in Vintage, and what it did not reach. In short:
+
+- **Worked against GitHub:** the app created from the manifest without a webhook, sign-in, reviews mirrored as
+  pull requests with the `vintage/review` status, approval, landing through a tested `vintage/landing/...` branch
+  (four times), a landing that failed its check and left `main` alone, a pull request opened by hand adopted as
+  a review and closed with it, an instruction to an agent answered with a new revision.
+- **Not exercised yet:** webhook delivery (the run was on `localhost`, where Vintage polls GitHub instead), two
+  reviews landing in one batch, a conflict with the default branch, a second commit on a pull request opened by
+  hand, branch protection or rulesets on the default branch, more than one organization, and anything larger
+  than a toy repository.
+
+Run the guide once on your own setup before you invite an organization: it takes about twenty minutes.
 
 ## Development
 

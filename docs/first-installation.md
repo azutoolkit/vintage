@@ -3,8 +3,9 @@
 This runs Vintage against the real GitHub on one computer with Docker: nothing is deployed and GitHub never has
 to reach your machine. Use a repository you can throw away. It takes about twenty minutes.
 
-Vintage has been tested against a stand-in for GitHub. This is where it meets the real one, so each step says
-what should happen and what to look at when it does not.
+Vintage is tested against a stand-in for GitHub. This is where it meets the real one, so each step says what
+should happen and what to look at when it does not. The guide was first run on 2026-12-19;
+[what that run showed](#what-the-first-run-showed) is at the end.
 
 ## What you need
 
@@ -181,3 +182,23 @@ Developer settings, GitHub Apps, and the throwaway repository.
 For anything that did not behave as written: the step, what you saw, and the lines the worker or the web
 process logged at that moment. Logs never contain tokens or keys, but leave `deploy/.env` out of anything you
 share.
+
+## What the first run showed
+
+Run on 2026-12-19 on macOS with Docker Desktop, behind a network that re-signs HTTPS, against a private
+repository with one workflow (`ci`, on pushes to `main` and `vintage/landing/**`) and one agent (Claude Code).
+GitHub's side of every step was read back from GitHub's API; what the pages showed was reported by the person
+at the keyboard.
+
+| Step | Result |
+| :--- | :--- |
+| 1. Build and start | Failed at first: the build could not verify GitHub's certificate behind the re-signing network. Fixed by `deploy/certs` (see the trouble under step 1). |
+| 2. Create and install the app | GitHub refused the manifest: a webhook address on `localhost` is not allowed, even switched off. Fixed: where GitHub cannot reach Vintage the app is created without a webhook, and Vintage is set up without a webhook secret. |
+| 3. Sign in | Worked. |
+| 4. Review, mirror, land | Worked with a review opened by the agent: pull request with intent, claims, block and status; green after approval; `main` moved to the tested commit, pull request closed with the landing comment, landing branch removed. Four landings. |
+| 4, a failing check | A change that did not parse failed `ci` on its landing branch; `main` stayed, the agent got a repair task, pushed a fix, and the review landed after a new approval. Fixed on the way: the pull request now says that a landing was tried and why it stopped. |
+| 5. The other direction | A pull request opened by hand became a review within half a minute; closing it closed the review. Pushing a second commit to it was not tried. |
+| 6. Connect an agent | Worked once the MCP server was added in the folder the agent runs in (see the trouble under step 6). An instruction in a thread came back as a second revision about a minute later. Fixed on the way: a revision can say what the change is now (title, intent, claims), and a push Vintage notices before the agent submits it is one revision, not two. |
+
+Not reached by this run: webhook delivery (everything above arrived by polling), two reviews in one batch, a
+conflict with `main`, a protected default branch, a second organization.
