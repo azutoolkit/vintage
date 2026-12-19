@@ -205,9 +205,10 @@ at the keyboard.
 | 6. Connect an agent | Worked once the MCP server was added in the folder the agent runs in (see the trouble under step 6). An instruction in a thread came back as a second revision about a minute later. Fixed on the way: a revision can say what the change is now (title, intent, claims), and a push Vintage notices before the agent submits it is one revision, not two. |
 
 | A conflict (later the same day) | Two reviews by the agent changed the same line and were both sent to land. The first landed; the second did not, came back from its agent as a second revision and landed after that. `main` moved once for each. |
+| Notifications (evening) | The Slack test message arrived. Three reviews, then three landings, showed under For you and in the channel. |
+| Two changes in one batch (evening) | The agent opened three reviews on three different files. The first was tested alone on `vintage/landing/8`; the other two, sent to land while it ran, went together on `vintage/landing/9`: two commits, one workflow run. `main` moved twice, the second time by both commits. Each pull request closed with its own landing comment. |
 
-Not reached by this run: webhook delivery (everything above arrived by polling), two reviews in one batch, a
-pull request merged on GitHub, a revert, a repository's own policy file, a protected default branch, a second
+Not reached by this run: webhook delivery (everything above arrived by polling), a pull request merged on GitHub, a revert, a repository's own policy file, a protected default branch, a second
 organization.
 
 ## Scenarios still to run
@@ -216,21 +217,6 @@ Each of these works in the specs and has not been tried against the real GitHub.
 guide: a throwaway repository with one workflow, landing and the pull request mirror switched on, one agent.
 After each step, look at the pull request, its `vintage/review` status, the branches and the workflow runs on
 GitHub; without webhooks a change shows up to half a minute late.
-
-### Two changes in one batch
-
-Shows that changes which touch different files are tested and landed together.
-
-1. Have the agent open three reviews, each changing a **different file**. Approve all three.
-2. Land the first. While its workflow is still running, land the other two.
-
-**Expect:** the first is tested alone. The other two share one `vintage/landing/<n>` branch with two commits
-and one workflow run; `main` moves once, by both commits; each pull request closes with its own landing
-comment.
-
-It takes three because a request to land starts testing at once: only what is waiting while something is
-being tested goes together (up to four changes, none sharing a path).
-[The landing queue](../explanation/the-landing-queue.md) explains the rule.
 
 ### Merged on GitHub instead
 
