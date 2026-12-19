@@ -31,7 +31,11 @@ export VINTAGE_TOKEN=vtg_...
 claude mcp add --transport http vintage https://vintage.example.com/mcp --header "Authorization: Bearer $VINTAGE_TOKEN"
 ```
 
-or in the project's `.mcp.json` (the variable is read from the environment when Claude Code starts):
+Claude Code keeps a server added this way for the folder the command ran in. Run it in the repository the agent
+works in, or add `--scope user` to have it in every folder. The token is read when the command runs, so export
+it first. `claude mcp list`, run in the agent's folder, shows `vintage` and whether it connects.
+
+Or in the project's `.mcp.json` (the variable is read from the environment when Claude Code starts):
 
 ```json
 {

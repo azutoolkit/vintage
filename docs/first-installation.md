@@ -161,6 +161,9 @@ Settings, Agents, **New agent**: give it the repository and copy its token (show
 [connect-an-agent.md](connect-an-agent.md) with the address `http://localhost:4000/mcp`, and ask the agent to
 make a small change and submit it for review.
 
+**If the agent says it has no Vintage tools:** the server was added in another folder, or with an empty token.
+Run `claude mcp list` in the folder the agent works in ([connect-an-agent.md](connect-an-agent.md) says more).
+
 **Expect:** the review appears in the inbox with the agent as its author, and a comment that ends with an
 instruction to the agent reaches it as a task.
 
