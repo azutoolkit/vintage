@@ -68,6 +68,7 @@ module Vintage
           approval.save!
           review.touch
           Live.review(review, "approval")
+          Notify.approved(review, revision, user)
           Landing::Queue.consider(review)
           approval
         end

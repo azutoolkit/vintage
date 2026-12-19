@@ -190,6 +190,24 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
   end
 
+  table :notifications do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :github_user_id
+    text :kind
+    text :key
+    text :line
+    bigint :repository_id, null: true
+    bigint :review_id, null: true
+    timestamp :read_at, null: true
+    timestamps
+    index [:organization_id]
+    index [:organization_id, :github_user_id, :id], name: "idx_notifications_person"
+    index [:review_id], name: "idx_notifications_review"
+    index [:github_user_id, :key], unique: true, name: "uq_notifications_person_event"
+    foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+  end
+
   table :organizations do
     primary :id, Int64
     bigint :github_id, unique: true

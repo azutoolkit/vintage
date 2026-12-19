@@ -53,6 +53,7 @@ module Vintage
         Judge.refresh(revision, organization)
         Threads::Reanchor.new.run(review, revision, repository)
         Live.review(review, "revision")
+        Notify.approval_needed(review, revision, organization)
         Landing::Queue.revised(review)
       end
 

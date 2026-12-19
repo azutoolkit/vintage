@@ -41,6 +41,7 @@ module Vintage
         line = "#{repository.default_branch} is failing: the check #{name} failed on #{sha[0, 7]}."
         return if LandingEvent.where(repository_id: repository.id.not_nil!, kind: "red", line: line).exists?
         Feed.add(repository, "red", line)
+        Notify.red(repository, sha, line)
       end
     end
   end

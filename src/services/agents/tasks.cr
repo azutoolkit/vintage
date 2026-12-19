@@ -98,6 +98,7 @@ module Vintage
         task.finished_at = Time.utc
         task.save!
         tell(task)
+        Review.find?(task.review_id).try { |review| Notify.agent_stuck(review, task) }
       end
 
       private def self.tell(task : AgentTask) : Nil

@@ -117,6 +117,7 @@ module Vintage
           @mirror.pin("landed-#{entry.id}", sha)
           Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
           Live.review(review, "landing")
+          Notify.landed(review, entry, @repository, sha)
           # What was stacked on it can go now.
           Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
         end
@@ -138,6 +139,7 @@ module Vintage
           authors && repair(review, AgentTask::CHECKS, "#{review.label} was tested on top of #{@repository.default_branch} and did not pass. #{reason} " \
                                                        "Fix it on #{review.source_ref || "its branch"}, push, and submit the new commit as a revision of #{review.label} with this task in `answers`.")
           Live.review(review, "landing")
+          Notify.did_not_land(review, entry, reason)
         end
       end
 
@@ -216,6 +218,7 @@ module Vintage
                                             "Bring #{review.source_ref || "its branch"} up to date with #{@repository.default_branch}, resolve the conflicts, push, " \
                                             "and submit the new commit as a revision of #{review.label} with this task in `answers`.")
         Live.review(review, "landing")
+        Notify.did_not_land(review, entry, reason)
       end
 
       private def repair(review : Review, kind : String, instruction : String) : Bool

@@ -15,14 +15,16 @@ module Vintage
         thread.agent_id = author.agent_id
         place(thread, revision, path, side, line) if path || line
 
-        VintageDB.transaction do
+        first = VintageDB.transaction do
           thread.comments_count = 1
           thread.save!
-          comment = comment(thread, author, text, instruct)
-          Agents::Tasks.request(review, thread, comment) if instruct
+          added = comment(thread, author, text, instruct)
+          Agents::Tasks.request(review, thread, added) if instruct
           review.touch
-        end
+          added
+        end.as(Comment)
         Live.review(review, "thread")
+        Notify.comment(review, thread, first)
         wake(review) if instruct
         thread
       end
@@ -38,6 +40,7 @@ module Vintage
           added
         end.as(Comment)
         Live.review(review, "thread")
+        Notify.comment(review, thread, comment)
         wake(review) if instruct
         comment
       end

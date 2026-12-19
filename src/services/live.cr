@@ -19,6 +19,15 @@ module Vintage
       PullRequests.touch(review, kind)
     end
 
+    def self.person_topic(organization_id : Int64, github_user_id : Int64) : String
+      "org:#{organization_id}:person:#{github_user_id}"
+    end
+
+    # What one person has been told changed (`Notify`): their "For you" count hears it.
+    def self.person(organization_id : Int64, github_user_id : Int64) : Nil
+      publish(person_topic(organization_id, github_user_id), "notification")
+    end
+
     def self.landing_topic(organization_id : Int64) : String
       "org:#{organization_id}:landing"
     end

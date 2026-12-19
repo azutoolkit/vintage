@@ -25,6 +25,10 @@ module Vintage
         @members.has_key?(slug.downcase)
       end
 
+      def members(slug : String) : Set(Int64)
+        @members[slug.downcase]? || Set(Int64).new
+      end
+
       def member?(slug : String, github_user_id : Int64) : Bool
         @members[slug.downcase]?.try(&.includes?(github_user_id)) || false
       end

@@ -1,0 +1,39 @@
+module Vintage
+  module Notify
+    # The sentence each event is told in. Plain text: the page escapes it, and a channel gets it as is.
+    module Lines
+      TITLE_MAX = 80
+
+      def self.approval_needed(review : Review, status : Policy::Status) : String
+        "#{review.label} is waiting for approval: #{title(review)}. #{status.open.map(&.sentence).join(" ")}"
+      end
+
+      def self.comment(review : Review, comment : Comment) : String
+        verb = comment.instruction ? "left an instruction" : "commented"
+        "#{comment.author_name} #{verb} on #{review.label}: #{title(review)}."
+      end
+
+      def self.did_not_land(review : Review, reason : String) : String
+        "#{review.label} did not land. #{reason}"
+      end
+
+      def self.agent_stuck(review : Review, task : AgentTask) : String
+        why = task.failure.try(&.presence)
+        "#{review.author_name} gave up on a task for #{review.label}#{why ? ": #{why}" : "."}"
+      end
+
+      def self.approved(review : Review) : String
+        "#{review.label} has its approvals: #{title(review)}."
+      end
+
+      def self.landed(review : Review, repository : Repository, sha : String) : String
+        "#{review.label} landed on #{repository.default_branch} as #{sha[0, 7]}: #{title(review)}."
+      end
+
+      private def self.title(review : Review) : String
+        text = review.title.strip.rchop('.')
+        text.size > TITLE_MAX ? "#{text[0, TITLE_MAX - 1]}…" : text
+      end
+    end
+  end
+end

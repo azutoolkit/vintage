@@ -438,6 +438,8 @@ describe "a default branch that starts failing" do
     Review.count.should eq 1
 
     Vintage::Hosts.current = ReadersHost.new(Vintage::Hosts.current.as(Vintage::Hosts::Local), ["ana"])
+    # ana was told that her change landed, so her access is remembered: GitHub is asked again.
+    Azu.cache.clear
     reader = Web.signed_in_as(scene.ana)
     Web.post(reader, "/acme/landing/platform/reverts", {"sha" => landed}).location.should eq "/acme/landing/platform"
     Web.get(reader, "/acme/landing/platform").body.should contain "Reverting needs write access to acme/platform on GitHub."
