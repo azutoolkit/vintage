@@ -39,6 +39,9 @@ module Vintage
         Live.review(review, "proof")
         if state == Proof::UNPROVED
           Agents::Tasks.repair(review, AgentTask::PROOF, Words.repair(review, reason))
+        elsif state == Proof::PROVED
+          # The proof may be what the policy was still waiting for.
+          Revision.find?(proof.revision_id).try { |revision| Notify.approved(review, revision) }
         end
         Landing::Queue.consider(review)
       end

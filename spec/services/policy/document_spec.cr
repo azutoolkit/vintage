@@ -53,6 +53,15 @@ describe Vintage::Policy::Document do
     problems("rules:\n  - name: a\n    when: {path: [x]}\n    require: {team: x}\n").join.should contain "“path”"
     problems("rulez: []\n").join.should contain "“rulez”"
     problems("rules:\n  - name: a\n    require: {teams: x}\n").join.should contain "“teams”"
+    problems("rules:\n  - name: a\n    require: {proof: yes please}\n").join.should contain "“proof” of rule “a” must be true or false"
+  end
+
+  it "reads a rule that asks for a proof" do
+    rule = Vintage::Policy::Document.parse("rules:\n  - name: logic\n    when: {tags: [internal_logic]}\n    require: {proof: true}\n").rules.first
+    rule.proof.should be_true
+    rule.approvals.should eq 1
+    Vintage::Policy::Describe.then(rule).should eq "1 approval from a member with write access, and a proved revision"
+    Vintage::Policy::Document.parse("rules:\n  - name: a\n    require: {team: x}\n").rules.first.proof.should be_false
   end
 
   it "refuses rules that could not mean anything" do

@@ -154,9 +154,46 @@ describe Vintage::Policy::Status do
     status.satisfied?.should be_false
   end
 
+  it "asks for a proof when a matching rule does, from either policy, and never waives it" do
+    files = [file("src/app.rb", ["internal_logic"])]
+    proved = "rules:\n  - name: prove-logic\n    when: {tags: [internal_logic]}\n    require: {approvals: 0, proof: true}\n"
+    asked = evaluate(proved, files)
+    asked.proof_rule.should eq "prove-logic"
+    asked.needs.should be_empty
+    asked.waived_by.should be_nil
+    asked.none?.should be_false
+
+    evaluate("rules: []\n", files, proved).proof_rule.should eq "prove-logic"
+    evaluate("rules: []\n", files).proof?.should be_false
+    evaluate(proved, [file("README.md", ["comments_docs"])]).proof?.should be_false
+  end
+
+  it "is satisfied only once a required proof is proved, and says what it waits for" do
+    asked = Vintage::Policy::Requirements.new(needs, proof_rule: "prove-logic")
+    approvals = [approval(1, "mchen"), approval(3, "jonas")]
+    none = Vintage::Policy::Status.for(asked, approvals, teams)
+    none.satisfied?.should be_false
+    none.waiting_for.should eq "a proof"
+    none.anyone_only?.should be_false
+    none.sentences.last.should eq "Needs a proof, because rule “prove-logic” asks for one. The change declares none."
+
+    testing = Vintage::Policy::Status::Proven.new(Proof::TESTING, nil)
+    Vintage::Policy::Status.for(asked, [approval(3, "jonas")], teams, proven: testing).waiting_for.should eq "@sec-team, a proof"
+    failed = Vintage::Policy::Status::Proven.new(Proof::UNPROVED, "The tests pass without the change, so they do not show what it fixes.")
+    Vintage::Policy::Status.for(asked, approvals, teams, proven: failed).proof_line.not_nil!.sentence.should end_with "do not show what it fixes."
+
+    proved = Vintage::Policy::Status.for(asked, approvals, teams, proven: Vintage::Policy::Status::Proven.new(Proof::PROVED, "The tests fail without the change and pass with it."))
+    proved.satisfied?.should be_true
+    proved.sentences.last.should eq "Proved. The tests fail without the change and pass with it."
+    # Without a rule asking, a proof changes nothing.
+    Vintage::Policy::Status.for(requirements, approvals, teams).satisfied?.should be_true
+  end
+
   it "survives being stored" do
     read = Vintage::Policy::Requirements.read(requirements.to_json).not_nil!
     read.needs.should eq needs
+    read.proof?.should be_false
+    Vintage::Policy::Requirements.read(Vintage::Policy::Requirements.new(needs, proof_rule: "p").to_json).not_nil!.proof_rule.should eq "p"
     Vintage::Policy::Requirements.read("{nope").should be_nil
     Vintage::Policy::Requirements.read(nil).should be_nil
   end

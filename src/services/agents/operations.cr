@@ -186,7 +186,7 @@ module Vintage
         status = target.try { |revision| Reviews::Standing.of(organization, revision) }
         return Views::PolicyInfo.new("unknown", false, ["The latest revision has not been read yet."]) unless status
         return Views::PolicyInfo.new("waived", true, [] of String) if status.waived?
-        Views::PolicyInfo.new(status.satisfied? ? "satisfied" : "waiting", status.satisfied?, status.lines.map(&.sentence))
+        Views::PolicyInfo.new(status.satisfied? ? "satisfied" : "waiting", status.satisfied?, status.sentences)
       end
 
       private def landing(review : Review, repository : Repository) : Views::LandingInfo

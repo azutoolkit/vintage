@@ -181,13 +181,14 @@ module Vintage
         @revisions[review.id.not_nil!]? || [] of Revision
       end
 
-      # When the policy was first met on `revision`: its arrival when nobody had to approve, else the approval
-      # that met it. Nil when it is not met yet.
+      # When the approvals the policy asks for were first all given on `revision`: its arrival when nobody had to
+      # approve, else the approval that completed them. Nil when they are not all given yet. A proof is not an
+      # approval, so it is not waited for here.
       private def approved_at(review : Review, revision : Revision) : Time?
         requirements = Policy::Requirements.read(revision.requirements)
         return nil unless requirements
-        return revision.created_at if requirements.none?
-        replay(review, revision, requirements) { |status| status.satisfied? }
+        return revision.created_at if requirements.needs.empty?
+        replay(review, revision, requirements) { |status| status.lines.all?(&.met?) }
       end
 
       private def met_at(review : Review, revision : Revision, requirements : Policy::Requirements, index : Int32) : Time?

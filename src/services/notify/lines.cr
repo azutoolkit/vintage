@@ -22,8 +22,8 @@ module Vintage
         "#{review.author_name} gave up on a task for #{review.label}#{why ? ": #{why}" : "."}"
       end
 
-      def self.approved(review : Review) : String
-        "#{review.label} has its approvals: #{title(review)}."
+      def self.approved(review : Review, proved : Bool = false) : String
+        "#{review.label} has its approvals#{proved ? " and its proof" : ""}: #{title(review)}."
       end
 
       def self.landed(review : Review, repository : Repository, sha : String) : String

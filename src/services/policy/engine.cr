@@ -4,10 +4,10 @@ module Vintage
     #
     # Every rule that names a team and matches adds that team. Without a team, the first matching rule of the
     # organization says how many approvals from anyone with write access are needed; when no rule asks for
-    # anything, the default does. A repository's policy can add teams and raise counts. It cannot remove a
-    # team or lower a count the organization asks for.
+    # anything, the default does. A repository's policy can add teams, raise counts and ask for a proof. It
+    # cannot remove a team, lower a count or drop a proof the organization asks for.
     module Engine
-      VERSION = 1
+      VERSION = 2
 
       # One changed file as the rules see it.
       record Subject, path : String, tags : Array(String), weight : Int32 = 0
@@ -28,9 +28,11 @@ module Vintage
         teams = {} of String => Need
         anyone = nil
         waived = nil
+        proof = nil
 
         organization.rules.each do |rule|
           next unless because = match(rule, files)
+          proof ||= rule.name if rule.proof
           if rule.team
             add(teams, need(rule, Need::ORGANIZATION, because))
           elsif anyone.nil?
@@ -41,6 +43,7 @@ module Vintage
 
         (repository.try(&.rules) || [] of Rule).each do |rule|
           next unless because = match(rule, files)
+          proof ||= rule.name if rule.proof
           found = need(rule, Need::REPOSITORY, because)
           if rule.team
             add(teams, found)
@@ -55,11 +58,11 @@ module Vintage
           waived = "default" if count == 0
         end
         anyone = nil if anyone.try(&.approvals) == 0
-        waived = nil unless anyone.nil? && teams.empty?
+        waived = nil unless anyone.nil? && teams.empty? && proof.nil?
 
         needs = teams.values
         anyone.try { |found| needs << found }
-        Requirements.new(needs, problems, waived)
+        Requirements.new(needs, problems, waived, proof)
       end
 
       # Why `rule` applies to the change, or nil when it does not.

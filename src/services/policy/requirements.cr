@@ -22,8 +22,15 @@ module Vintage
       getter problems : Array(String)
       # The rule that said nobody has to approve, when one did.
       getter waived_by : String?
+      # The first matching rule that asks for a proved revision. Revisions stored before proofs read as none.
+      getter proof_rule : String? = nil
 
-      def initialize(@needs : Array(Need) = [] of Need, @problems : Array(String) = [] of String, @waived_by : String? = nil)
+      def initialize(@needs : Array(Need) = [] of Need, @problems : Array(String) = [] of String, @waived_by : String? = nil,
+                     @proof_rule : String? = nil)
+      end
+
+      def proof? : Bool
+        !proof_rule.nil?
       end
 
       def self.read(json : String?) : Requirements?
@@ -34,7 +41,7 @@ module Vintage
 
       # True when the policy asks for nothing: the change is approved as it stands.
       def none? : Bool
-        needs.empty?
+        needs.empty? && !proof?
       end
 
       def teams : Array(String)

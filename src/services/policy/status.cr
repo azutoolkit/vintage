@@ -34,8 +34,35 @@ module Vintage
       end
     end
 
-    # How far a revision is from what the policy asks, given the approvals it has.
+    # How far a revision is from what the policy asks, given the approvals it has and its proof.
     class Status
+      # Where the revision's proof stands: `state` is a `Proof` state, nil when the revision has none.
+      record Proven, state : String?, reason : String? do
+        def self.none : Proven
+          new(nil, nil)
+        end
+
+        def proved? : Bool
+          state == ::Proof::PROVED
+        end
+      end
+
+      # The policy's ask for a proof, when it makes one.
+      record ProofLine, rule : String, proven : Proven do
+        def met? : Bool
+          proven.proved?
+        end
+
+        def sentence : String
+          return "Proved. #{proven.reason}" if met?
+          because = "because rule “#{rule}” asks for one"
+          case proven.state
+          when nil                                 then "Needs a proof, #{because}. The change declares none."
+          when ::Proof::BUILDING, ::Proof::TESTING then "Needs a proof, #{because}. It is being proved."
+          else                                          "Needs a proof, #{because}. #{proven.reason}"
+          end
+        end
+      end
       # One requirement with the approvals that count for it.
       record Line, need : Need, approvers : Array(String), unknown_team : Bool do
         def have : Int32
@@ -73,7 +100,23 @@ module Vintage
       # Every approval of the revision, whether a rule counts it or not.
       getter approvals : Array(Approval)
 
-      def initialize(@requirements : Requirements, @lines : Array(Line), @approvals : Array(Approval) = [] of Approval)
+      getter proven : Proven
+
+      def initialize(@requirements : Requirements, @lines : Array(Line), @approvals : Array(Approval) = [] of Approval,
+                     @proven : Proven = Proven.none)
+      end
+
+      def proof_line : ProofLine?
+        requirements.proof_rule.try { |rule| ProofLine.new(rule, proven) }
+      end
+
+      def proof_met? : Bool
+        proof_line.try(&.met?) != false
+      end
+
+      # Every requirement in words: the approvals, then the proof.
+      def sentences : Array(String)
+        lines.map(&.sentence) + (proof_line.try { |line| [line.sentence] } || [] of String)
       end
 
       def approved_by?(github_user_id : Int64?) : Bool
@@ -83,7 +126,7 @@ module Vintage
       # `excluded` are people whose approval does not count for a team: the supervisor of the agent that wrote
       # the change, unless the rule says `supervisor_counts`.
       def self.for(requirements : Requirements, approvals : Array(Approval), teams : Teams,
-                   excluded : Set(Int64) = Set(Int64).new) : Status
+                   excluded : Set(Int64) = Set(Int64).new, proven : Proven = Proven.none) : Status
         lines = requirements.needs.map do |need|
           counted = approvals.select do |approval|
             if team = need.team
@@ -95,11 +138,11 @@ module Vintage
           end
           Line.new(need, counted.map(&.login), need.team.try { |team| !teams.known?(team) } || false)
         end
-        new(requirements, lines, approvals)
+        new(requirements, lines, approvals, proven)
       end
 
       def satisfied? : Bool
-        lines.all?(&.met?)
+        lines.all?(&.met?) && proof_met?
       end
 
       # True when nobody has to approve at all.
@@ -113,16 +156,17 @@ module Vintage
 
       # Only approvals from anyone with write access are missing: the kind a batch approval may give.
       def anyone_only? : Bool
-        !satisfied? && open.all?(&.need.team.nil?)
+        !satisfied? && proof_met? && open.all?(&.need.team.nil?)
       end
 
-      # "@sec-team" or "1 approval": what the inbox shows a review is waiting for.
+      # "@sec-team", "1 approval" or "a proof": what the inbox shows a review is waiting for.
       def waiting_for : String
         missing = open
-        teams = missing.compact_map(&.need.team).map { |team| "@#{team}" }
-        return teams.join(", ") unless teams.empty?
+        parts = missing.compact_map(&.need.team).map { |team| "@#{team}" }
         count = missing.sum(&.missing)
-        "#{count} approval#{count == 1 ? "" : "s"}"
+        parts << "#{count} approval#{count == 1 ? "" : "s"}" if parts.empty? && count > 0
+        parts << "a proof" unless proof_met?
+        parts.join(", ")
       end
     end
   end

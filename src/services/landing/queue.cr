@@ -17,7 +17,16 @@ module Vintage
         status = Reviews::Standing.of(organization, target)
         return "#{review.label} cannot be judged yet." unless status
         return nil if status.satisfied?
-        "#{review.label} cannot land yet. #{status.open.map(&.sentence).join(" ")}"
+        missing = status.open.map(&.sentence)
+        status.proof_line.try { |line| missing << line.sentence unless line.met? }
+        "#{review.label} cannot land yet. #{missing.join(" ")}"
+      end
+
+      # What a requested landing waits for: "its approvals", "its proof" or both.
+      def self.awaited(organization : Organization, review : Review) : String
+        status = target(review).try { |revision| Reviews::Standing.of(organization, revision) }
+        return "its approvals" unless status && !status.proof_met?
+        status.open.empty? ? "its proof" : "its approvals and its proof"
       end
 
       def self.off(repository : Repository) : String
@@ -44,7 +53,7 @@ module Vintage
           place <= 1 ? "#{review.label} is next to land." : "#{review.label} is queued to land, number #{place} in line."
         else
           Live.review(review, "landing")
-          "#{review.label} lands as soon as it has its approvals."
+          "#{review.label} lands as soon as it has #{awaited(organization, review)}."
         end
       end
 

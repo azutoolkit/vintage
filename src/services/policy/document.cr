@@ -12,9 +12,9 @@ module Vintage
     end
 
     # One rule: when a change matches `paths`, `tags` and `only_tags`, it needs `approvals` approvals, from
-    # `team` when one is named and otherwise from anyone with write access.
+    # `team` when one is named and otherwise from anyone with write access, and with `proof` a proved revision.
     record Rule, name : String, paths : Array(String), tags : Array(String), only_tags : Array(String),
-      team : String?, approvals : Int32, supervisor_counts : Bool do
+      team : String?, approvals : Int32, supervisor_counts : Bool, proof : Bool = false do
       def unconditional? : Bool
         paths.empty? && tags.empty? && only_tags.empty?
       end
@@ -32,6 +32,7 @@ module Vintage
     #         require:
     #           team: sec-team
     #           approvals: 1
+    #           proof: true
     #
     # Parsing is strict: an unknown key or tag is an error, so a typo cannot quietly loosen a rule.
     class Document
@@ -127,8 +128,8 @@ module Vintage
           keys(map, %w[name when require], label)
 
           paths, tags, only = conditions(map[YAML::Any.new("when")]?, label)
-          team, approvals, supervisor = requirement(map[YAML::Any.new("require")]?, label)
-          Rule.new(name, paths, tags, only, team, approvals, supervisor)
+          team, approvals, supervisor, proof = requirement(map[YAML::Any.new("require")]?, label)
+          Rule.new(name, paths, tags, only, team, approvals, supervisor, proof)
         end
 
         private def conditions(node : YAML::Any?, label : String) : {Array(String), Array(String), Array(String)}
@@ -154,12 +155,12 @@ module Vintage
           found
         end
 
-        private def requirement(node : YAML::Any?, label : String) : {String?, Int32, Bool}
+        private def requirement(node : YAML::Any?, label : String) : {String?, Int32, Bool, Bool}
           unless map = node.try(&.as_h?)
             problem "#{label} needs a “require” mapping"
-            return {nil, 1, false}
+            return {nil, 1, false, false}
           end
-          keys(map, %w[team approvals supervisor_counts], "“require” of #{label}")
+          keys(map, %w[team approvals supervisor_counts proof], "“require” of #{label}")
           team = nil
           if raw = map[YAML::Any.new("team")]?
             team = raw.as_s?.try(&.lchop('@'))
@@ -169,13 +170,14 @@ module Vintage
             end
           end
           approvals = count(map[YAML::Any.new("approvals")]?, label, team ? 1 : 0)
-          supervisor = false
-          if raw = map[YAML::Any.new("supervisor_counts")]?
-            flag = raw.as_bool?
-            problem "“supervisor_counts” of #{label} must be true or false" if flag.nil?
-            supervisor = flag || false
-          end
-          {team, approvals, supervisor}
+          {team, approvals, flag(map, "supervisor_counts", label), flag(map, "proof", label)}
+        end
+
+        private def flag(map : Hash(YAML::Any, YAML::Any), key : String, label : String) : Bool
+          return false unless raw = map[YAML::Any.new(key)]?
+          flag = raw.as_bool?
+          problem "“#{key}” of #{label} must be true or false" if flag.nil?
+          flag || false
         end
 
         private def count(node : YAML::Any?, label : String, least : Int32) : Int32

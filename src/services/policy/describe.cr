@@ -30,7 +30,9 @@ module Vintage
       end
 
       def self.then(rule : Rule) : String
-        approvals(rule.team, rule.approvals) + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
+        text = approvals(rule.team, rule.approvals)
+        text += rule.approvals == 0 ? ", but a proved revision" : ", and a proved revision" if rule.proof
+        text + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
       end
 
       def self.approvals(team : String?, count : Int32) : String

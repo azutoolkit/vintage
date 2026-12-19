@@ -5,10 +5,10 @@ private EXPECT = Vintage::Hosts::Local::EXPECT_FILE
 private record Bench, organization : Organization, ana : User, repository : Repository, workshop : Vintage::Hosts::Workshop
 
 # A repository whose main greets with a typo: src/greet.rb says "helo".
-private def bench(ci : Bool = true) : Bench
+private def bench(ci : Bool = true, others : Array(User) = [] of User) : Bench
   Vintage::Hosts.current = Vintage::Hosts::Local.new(File.join(SCRATCH, "origin"), ci: ci)
   ana = Fixtures.user("ana")
-  organization = Fixtures.organization("acme", members: [ana], repositories: ["platform"])
+  organization = Fixtures.organization("acme", members: [ana] + others, repositories: ["platform"])
   repository = Fixtures.repository(organization, "platform")
   workshop = Fixtures.seeded(repository)
   workshop.commit("main", "Greet", {"src/greet.rb" => "puts \"helo\"\n"})
@@ -125,6 +125,34 @@ describe Vintage::Proofs do
     ended = Proof.find!(first.id.not_nil!)
     ended.state.should eq Proof::CANCELLED
     Proof.where(review_id: review.id.not_nil!, state: Proof::TESTING).count.should eq 1
+  end
+
+  it "keeps a change out of the landing queue until the proof its policy asks for is proved" do
+    ben = Fixtures.user("ben")
+    bench = bench(ci: false, others: [ben])
+    bench.organization.policy = "rules:\n  - name: prove-it\n    require: {proof: true}\n"
+    bench.organization.save!
+    bench.repository.landing_enabled = true
+    bench.repository.save!
+
+    proof = prove(bench, {"src/greet.rb" => "puts \"hello\"\n", EXPECT => "expect src/greet.rb contains hello\n"})
+    review = Review.find!(proof.review_id)
+    revision = Revision.find!(proof.revision_id)
+    Vintage::Reviews::Approve.give(review, revision, ben)
+    Vintage::Reviews::Standing.of(bench.organization, revision).not_nil!.waiting_for.should eq "a proof"
+    Vintage::Landing::Queue.request(bench.organization, review, bench.repository, "ben")
+      .should eq "V-1 lands as soon as it has its proof."
+    LandingEntry.count.should eq 0
+    Vintage::Landing::Standing.of(Review.find!(review.id.not_nil!), bench.repository).sentence
+      .should eq "Lands as soon as it has its proof, asked by ben."
+
+    Vintage::Landing::Checks.record(bench.repository, proof.with_sha.not_nil!, "ci", Check::PASSED)
+    Vintage::Landing::Checks.record(bench.repository, proof.without_sha.not_nil!, "ci", Check::FAILED)
+    Vintage::Proofs.step(bench.repository)
+
+    Vintage::Reviews::Standing.of(bench.organization, revision).not_nil!.satisfied?.should be_true
+    LandingEntry.where(review_id: review.id.not_nil!).count.should eq 1
+    Notification.where(kind: Vintage::Notify::APPROVED).first!.line.should contain "has its approvals and its proof"
   end
 
   it "refuses a declaration that cannot be proved" do

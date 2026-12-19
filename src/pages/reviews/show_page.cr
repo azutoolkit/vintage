@@ -62,19 +62,22 @@ module Vintage
                "You are reading #{selected.try(&.label)}. Approval goes to #{target.label}, the latest."
              elsif status.satisfied?
                status.waived? ? "" : "It has what it needs. Yours is optional."
+             elsif !status.proof_met?
+               @verdict.remaining.empty? ? "After yours it still needs a proof." : "After yours it still needs #{@verdict.remaining} and a proof."
              elsif @verdict.remaining.empty?
                "Your approval completes it."
              else
                "After yours it still needs #{@verdict.remaining}."
              end
+      waiting = status.open.empty? ? "Waiting for a proof" : "Waiting for approval"
       {
         "shown"     => true,
         "label"     => target.label,
         "revision"  => target.number,
         "state"     => state,
-        "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => "Approved", "waiting" => "Waiting for approval"}[state],
+        "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => "Approved", "waiting" => waiting}[state],
         "waived_by" => status.requirements.waived_by || "",
-        "lines"     => status.lines.map { |line| line_data(line) },
+        "lines"     => status.lines.map { |line| line_data(line) } + proof_rows(status),
         "problems"  => status.requirements.problems,
         "others"    => others(status),
         "mine"      => @verdict.mine?,
@@ -245,6 +248,19 @@ module Vintage
         "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
         "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",
       }
+    end
+
+    # The policy's ask for a proof, drawn like an approval row.
+    private def proof_rows(status : Policy::Status)
+      return [] of Hash(String, String | Bool) unless line = status.proof_line
+      short = case line.proven.state
+              when Proof::PROVED                   then "Proved"
+              when Proof::BUILDING, Proof::TESTING then "Being proved"
+              when nil                             then "None declared"
+              else                                      "Not proved"
+              end
+      [{"met" => line.met?, "sentence" => line.sentence, "who" => "A proof", "short" => short, "rule" => line.rule,
+        "source" => "", "unknown" => ""} of String => String | Bool]
     end
 
     # Said when the person supervising the review's agent approved and a team's rule does not count it.
