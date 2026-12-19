@@ -9,13 +9,15 @@ module Vintage
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
-                   @messages : Hash(String, String))
+                   @verdict : Reviews::Verdict, @messages : Hash(String, String))
     end
 
     def render_html : String
       review = @view.review
       selected = @view.selected
       base = "/#{@organization.slug}/reviews/#{review.number}"
+      stepper = @view.stepper
+      files = @view.files.map { |shown| file_data(shown, base, selected, stepper) }
       view data: Shell.with(@shell, {
         "base"       => base,
         "messages"   => @messages,
@@ -30,9 +32,71 @@ module Vintage
         "error"      => @view.error || "",
         "outdated"   => outdated,
         "refresh"    => selected.try(&.pending?) == true,
-        "files"      => @view.files.map { |shown| file_data(shown, base, selected) },
+        "files"      => files,
+        "groups"     => groups(files),
+        "risk"       => risk_data(selected),
+        "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
+        "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
+        "approval"   => approval_data(base, selected),
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
       })
+    end
+
+    # The approval panel: what the latest revision needs, who gave it, and what the viewer can do.
+    private def approval_data(base : String, selected : Revision?)
+      target = @verdict.target
+      status = @verdict.status
+      return {"shown" => false} unless target && status
+
+      elsewhere = selected.try(&.id) != target.id
+      state = status.waived? ? "waived" : (status.satisfied? ? "met" : "waiting")
+      note = if @verdict.mine?
+               "You approved #{target.label}."
+             elsif refusal = @verdict.refusal
+               refusal
+             elsif elsewhere
+               "You are reading #{selected.try(&.label)}. Approval goes to #{target.label}, the latest."
+             elsif status.satisfied?
+               status.waived? ? "" : "It has what it needs. Yours is optional."
+             elsif @verdict.remaining.empty?
+               "Your approval completes it."
+             else
+               "After yours it still needs #{@verdict.remaining}."
+             end
+      {
+        "shown"     => true,
+        "label"     => target.label,
+        "revision"  => target.number,
+        "state"     => state,
+        "headline"  => {"waived" => "No approval needed", "met" => "Approved", "waiting" => "Waiting for approval"}[state],
+        "waived_by" => status.requirements.waived_by || "",
+        "lines"     => status.lines.map { |line| line_data(line) },
+        "problems"  => status.requirements.problems,
+        "others"    => others(status),
+        "mine"      => @verdict.mine?,
+        "can"       => @verdict.can_approve? && !elsewhere,
+        "note"      => note,
+        "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
+      }
+    end
+
+    private def line_data(line : Policy::Status::Line)
+      need = line.need
+      {
+        "met"      => line.met?,
+        "sentence" => line.sentence,
+        "who"      => need.team ? "@#{need.team}" : "Anyone with write access",
+        "short"    => line.met? ? line.approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ") : "#{line.have} of #{need.approvals}",
+        "rule"     => need.rule,
+        "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
+        "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",
+      }
+    end
+
+    # People whose approval no rule counts: shown so it is not lost.
+    private def others(status : Policy::Status) : String
+      counted = status.lines.flat_map(&.approvers).to_set
+      status.approvals.map(&.login).reject { |login| counted.includes?(login) }.map { |login| "@#{login}" }.join(", ")
     end
 
     private def review_data(review : Review)
@@ -100,7 +164,41 @@ module Vintage
       newest.label
     end
 
-    private def file_data(shown : Reviews::Workspace::Shown, base : String, selected : Revision?)
+    # The risk of the revision on screen, as the classifier stored it. Nothing while it is still being read.
+    private def risk_data(selected : Revision?)
+      return {"key" => "", "label" => "", "note" => ""} unless selected && selected.ready? && selected.risk
+      risk = Semantic::Risk.from(selected.risk)
+      {"key" => risk.key, "label" => "#{risk.label} risk", "note" => selected.note || ""}
+    end
+
+    # The file list, under one heading per risk.
+    private def groups(files)
+      {"high" => "Read closely", "medium" => "Logic", "low" => "Mechanical"}.compact_map do |key, title|
+        members = files.select { |file| file["risk"] == key }
+        members.empty? ? nil : {"title" => title, "key" => key, "files" => members}
+      end
+    end
+
+    private def claim_data(checked : Reviews::Claims::Checked, base : String, selected : Revision?)
+      claim = checked.claim
+      anchor = checked.anchor
+      where = claim.path.try { |path| claim.line ? "#{File.basename(path)}:#{claim.line}" : File.basename(path) } || ""
+      {
+        "body"    => claim.body,
+        "where"   => where,
+        "path"    => claim.path || "",
+        "in_diff" => !anchor.nil?,
+        "href"    => anchor && selected ? "#{base}?rev=#{selected.number}##{anchor}" : "",
+      }
+    end
+
+    # What a file's change is, in two words: its mechanical tag, or its riskiest one.
+    private def kind(shown : Reviews::Workspace::Shown) : String
+      tag = shown.tags.first? || return ""
+      tag == Semantic::Tag::LOGIC ? "" : Semantic::Tag.label(tag)
+    end
+
+    private def file_data(shown : Reviews::Workspace::Shown, base : String, selected : Revision?, stepper : Reviews::DiffHtml::Stepper)
       change = shown.change
       slash = change.path.rindex('/')
       {
@@ -117,7 +215,10 @@ module Vintage
         "empty"     => change.hunks.empty?,
         "drawn"     => shown.drawn,
         "alone"     => shown.id && selected ? "#{base}?rev=#{selected.number}&file=#{shown.id}" : "",
-        "html"      => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor) : "",
+        "html"      => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper) : "",
+        "risk"      => shown.risk.key,
+        "collapsed" => shown.collapsed,
+        "kind"      => kind(shown),
       }
     end
   end

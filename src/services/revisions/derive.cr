@@ -47,7 +47,16 @@ module Vintage
 
         files, truncated = changes(mirror, base, head)
         mirror.pin("reviews/#{review.id}/v#{revision.number}", head)
+        revision.repository_policy = repository_policy(mirror, base)
         store(revision, review, base, head, files, truncated)
+        Judge.refresh(revision, organization)
+      end
+
+      # The repository's own rules as they were before this change: a change cannot loosen what judges it.
+      private def repository_policy(mirror : Git::Mirror, base : String) : String?
+        mirror.file(base, Policy::REPOSITORY_FILE)
+      rescue Git::TooLarge
+        Policy::Document::TOO_LARGE
       end
 
       private def fetch(mirror : Git::Mirror, remote : Git::Remote, repository : Repository) : Nil
@@ -92,9 +101,16 @@ module Vintage
       private def store(revision : Revision, review : Review, base : String, head : String,
                         files : Array(Diff::FileChange), truncated : Bool) : Nil
         id = revision.id.not_nil!
+        kept = files.first(MAX_FILES)
+        results = Semantic::Classifier.classify(kept)
         VintageDB.transaction do
           RevisionFile.where(revision_id: id).delete_all
-          files.first(MAX_FILES).each_with_index { |file, position| RevisionFile.from(id, position, file).save! }
+          kept.each_with_index do |file, position|
+            record = RevisionFile.from(id, position, file)
+            record.classified(results[position])
+            record.save!
+          end
+          Classify.apply(revision, Classify.summary(kept, results))
           revision.head_sha = head
           revision.base_sha = base
           revision.files_count = files.size

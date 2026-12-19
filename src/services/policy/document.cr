@@ -1,0 +1,217 @@
+require "yaml"
+
+module Vintage
+  module Policy
+    # A policy that cannot be used, with every reason found.
+    class Invalid < Exception
+      getter problems : Array(String)
+
+      def initialize(@problems : Array(String))
+        super(@problems.join("; "))
+      end
+    end
+
+    # One rule: when a change matches `paths`, `tags` and `only_tags`, it needs `approvals` approvals, from
+    # `team` when one is named and otherwise from anyone with write access.
+    record Rule, name : String, paths : Array(String), tags : Array(String), only_tags : Array(String),
+      team : String?, approvals : Int32, supervisor_counts : Bool do
+      def unconditional? : Bool
+        paths.empty? && tags.empty? && only_tags.empty?
+      end
+    end
+
+    # A parsed policy: the organization's default, or a repository's `.vintage/policy.yml`.
+    #
+    #     default:
+    #       approvals: 1
+    #     rules:
+    #       - name: auth-logic
+    #         when:
+    #           paths: ["**/auth/**"]
+    #           tags: [security_sensitive, internal_logic]
+    #         require:
+    #           team: sec-team
+    #           approvals: 1
+    #
+    # Parsing is strict: an unknown key or tag is an error, so a typo cannot quietly loosen a rule.
+    class Document
+      MAX_BYTES     = 32_768
+      MAX_RULES     =     50
+      MAX_PATHS     =     20
+      MAX_APPROVALS =     10
+      NAME          = /\A[a-z0-9][a-z0-9_-]{0,39}\z/
+      TEAM          = /\A[a-z0-9][a-z0-9._-]{0,99}\z/i
+      # Stored in place of a repository policy that was too large to read.
+      TOO_LARGE = "# vintage: this policy file is too large to read"
+
+      getter rules : Array(Rule)
+      getter default_approvals : Int32
+
+      def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1)
+      end
+
+      def self.empty : Document
+        new
+      end
+
+      # The document in `text`. Blank text is the empty policy. Raises `Invalid`.
+      def self.parse(text : String?) : Document
+        return empty if text.nil? || text.strip.empty?
+        raise Invalid.new(["it is larger than #{MAX_BYTES // 1024} KB"]) if text.bytesize > MAX_BYTES || text == TOO_LARGE
+        Reader.new(YAML.parse(text)).document
+      rescue ex : YAML::ParseException
+        raise Invalid.new(["it is not valid YAML (line #{ex.line_number}: #{ex.message.to_s.split(" at line").first})"])
+      end
+
+      def self.valid?(text : String?) : Bool
+        parse(text)
+        true
+      rescue Invalid
+        false
+      end
+
+      # Reads the YAML tree, collecting every problem before giving up.
+      private class Reader
+        @problems = [] of String
+
+        def initialize(@root : YAML::Any)
+        end
+
+        def document : Document
+          rules = [] of Rule
+          default = 1
+          if list = @root.as_a?
+            rules = rules(list)
+          elsif map = @root.as_h?
+            keys(map, %w[default rules], "the policy")
+            default = default(map[YAML::Any.new("default")]?)
+            rules = rules(map[YAML::Any.new("rules")]?.try(&.as_a?) || [] of YAML::Any)
+            problem "“rules” must be a list" if (found = map[YAML::Any.new("rules")]?) && !found.as_a? && !found.raw.nil?
+          elsif !@root.raw.nil?
+            problem "it must be a list of rules, or a mapping with “rules”"
+          end
+          raise Invalid.new(@problems) unless @problems.empty?
+          Document.new(rules, default)
+        end
+
+        private def default(node : YAML::Any?) : Int32
+          return 1 unless node
+          unless map = node.as_h?
+            problem "“default” must be a mapping with “approvals”"
+            return 1
+          end
+          keys(map, %w[approvals], "“default”")
+          count(map[YAML::Any.new("approvals")]?, "“default”", 0)
+        end
+
+        private def rules(list : Array(YAML::Any)) : Array(Rule)
+          problem "it has more than #{MAX_RULES} rules" if list.size > MAX_RULES
+          seen = Set(String).new
+          found = [] of Rule
+          list.first(MAX_RULES).each_with_index do |node, index|
+            next unless rule = rule(node, index + 1)
+            problem "two rules are named “#{rule.name}”" unless seen.add?(rule.name)
+            found << rule
+          end
+          found
+        end
+
+        private def rule(node : YAML::Any, position : Int32) : Rule?
+          unless map = node.as_h?
+            problem "rule #{position} must be a mapping"
+            return
+          end
+          name = map[YAML::Any.new("name")]?.try(&.as_s?) || ""
+          label = name.empty? ? "rule #{position}" : "rule “#{name[0, 40]}”"
+          problem "#{label} needs a “name” of lower-case letters, digits, “-” and “_”" unless name.matches?(NAME)
+          keys(map, %w[name when require], label)
+
+          paths, tags, only = conditions(map[YAML::Any.new("when")]?, label)
+          team, approvals, supervisor = requirement(map[YAML::Any.new("require")]?, label)
+          Rule.new(name, paths, tags, only, team, approvals, supervisor)
+        end
+
+        private def conditions(node : YAML::Any?, label : String) : {Array(String), Array(String), Array(String)}
+          none = [] of String
+          return {none, none, none} unless node
+          unless map = node.as_h?
+            problem "“when” of #{label} must be a mapping"
+            return {none, none, none}
+          end
+          keys(map, %w[paths tags only_tags], "“when” of #{label}")
+          paths = strings(map[YAML::Any.new("paths")]?, "paths", label)
+          problem "#{label} lists more than #{MAX_PATHS} paths" if paths.size > MAX_PATHS
+          paths.each { |path| problem "#{label} has a path pattern that cannot be used: “#{path[0, 60]}”" unless Glob.valid?(path) }
+          {paths, tags(map[YAML::Any.new("tags")]?, "tags", label), tags(map[YAML::Any.new("only_tags")]?, "only_tags", label)}
+        end
+
+        private def tags(node : YAML::Any?, key : String, label : String) : Array(String)
+          found = strings(node, key, label)
+          found.each do |tag|
+            next if Semantic::Tag::ALL.includes?(tag)
+            problem "#{label} names a tag that does not exist: “#{tag[0, 40]}”. The tags are #{Semantic::Tag::ALL.join(", ")}"
+          end
+          found
+        end
+
+        private def requirement(node : YAML::Any?, label : String) : {String?, Int32, Bool}
+          unless map = node.try(&.as_h?)
+            problem "#{label} needs a “require” mapping"
+            return {nil, 1, false}
+          end
+          keys(map, %w[team approvals supervisor_counts], "“require” of #{label}")
+          team = nil
+          if raw = map[YAML::Any.new("team")]?
+            team = raw.as_s?.try(&.lchop('@'))
+            unless team && team.matches?(TEAM)
+              problem "“team” of #{label} must be a team's slug on GitHub, like sec-team"
+              team = nil
+            end
+          end
+          approvals = count(map[YAML::Any.new("approvals")]?, label, team ? 1 : 0)
+          supervisor = false
+          if raw = map[YAML::Any.new("supervisor_counts")]?
+            flag = raw.as_bool?
+            problem "“supervisor_counts” of #{label} must be true or false" if flag.nil?
+            supervisor = flag || false
+          end
+          {team, approvals, supervisor}
+        end
+
+        private def count(node : YAML::Any?, label : String, least : Int32) : Int32
+          return 1 unless node
+          number = node.as_i?
+          unless number && least <= number <= MAX_APPROVALS
+            problem "“approvals” of #{label} must be a number from #{least} to #{MAX_APPROVALS}"
+            return 1
+          end
+          number
+        end
+
+        private def strings(node : YAML::Any?, key : String, label : String) : Array(String)
+          return [] of String unless node
+          if single = node.as_s?
+            return [single]
+          end
+          list = node.as_a?.try(&.compact_map(&.as_s?))
+          unless list && list.size == node.as_a.size
+            problem "“#{key}” of #{label} must be a list of text"
+            return [] of String
+          end
+          list
+        end
+
+        private def keys(map : Hash(YAML::Any, YAML::Any), known : Array(String), where : String) : Nil
+          map.each_key do |key|
+            name = key.as_s? || key.raw.to_s
+            problem "#{where} has a key Vintage does not know: “#{name[0, 40]}”" unless known.includes?(name)
+          end
+        end
+
+        private def problem(text : String) : Nil
+          @problems << text if @problems.size < 20
+        end
+      end
+    end
+  end
+end

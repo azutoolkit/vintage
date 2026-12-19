@@ -1,0 +1,107 @@
+module Vintage
+  module Policy
+    # Decides what a change needs from the organization's policy and the repository's own.
+    #
+    # Every rule that names a team and matches adds that team. Without a team, the first matching rule of the
+    # organization says how many approvals from anyone with write access are needed; when no rule asks for
+    # anything, the default does. A repository's policy can add teams and raise counts. It cannot remove a
+    # team or lower a count the organization asks for.
+    module Engine
+      VERSION = 1
+
+      # One changed file as the rules see it.
+      record Subject, path : String, tags : Array(String), weight : Int32 = 0
+
+      PHRASES = {
+        Semantic::Tag::SECURITY   => "security-sensitive code changed in",
+        Semantic::Tag::API        => "the public API changed in",
+        Semantic::Tag::LOGIC      => "logic changed in",
+        Semantic::Tag::TESTS      => "tests changed in",
+        Semantic::Tag::MOVED      => "code moved in",
+        Semantic::Tag::GENERATED  => "generated files changed in",
+        Semantic::Tag::FORMATTING => "formatting changed in",
+        Semantic::Tag::COMMENTS   => "comments or docs changed in",
+      }
+
+      def self.evaluate(organization : Document, repository : Document?, files : Array(Subject),
+                        problems : Array(String) = [] of String) : Requirements
+        teams = {} of String => Need
+        anyone = nil
+        waived = nil
+
+        organization.rules.each do |rule|
+          next unless because = match(rule, files)
+          if rule.team
+            add(teams, need(rule, Need::ORGANIZATION, because))
+          elsif anyone.nil?
+            anyone = need(rule, Need::ORGANIZATION, because)
+            waived = rule.name if rule.approvals == 0
+          end
+        end
+
+        (repository.try(&.rules) || [] of Rule).each do |rule|
+          next unless because = match(rule, files)
+          found = need(rule, Need::REPOSITORY, because)
+          if rule.team
+            add(teams, found)
+          elsif rule.approvals > (anyone.try(&.approvals) || 0)
+            anyone = found
+          end
+        end
+
+        if anyone.nil? && teams.empty?
+          count = organization.default_approvals
+          anyone = Need.new("default", Need::BUILT_IN, nil, count, true, "") if count > 0
+          waived = "default" if count == 0
+        end
+        anyone = nil if anyone.try(&.approvals) == 0
+        waived = nil unless anyone.nil? && teams.empty?
+
+        needs = teams.values
+        anyone.try { |found| needs << found }
+        Requirements.new(needs, problems, waived)
+      end
+
+      # Why `rule` applies to the change, or nil when it does not.
+      def self.match(rule : Rule, files : Array(Subject)) : String?
+        return if files.empty?
+        return "every change needs it" if rule.unconditional?
+        return unless rule.only_tags.empty? || files.all? { |file| !file.tags.empty? && (file.tags - rule.only_tags).empty? }
+
+        patterns = rule.paths.map { |path| Glob.regex(path) }
+        matched = files.select do |file|
+          (patterns.empty? || patterns.any?(&.matches?(file.path))) &&
+            (rule.tags.empty? || rule.tags.any? { |tag| file.tags.includes?(tag) })
+        end
+        return if matched.empty?
+        because(rule, matched)
+      end
+
+      private def self.because(rule : Rule, matched : Array(Subject)) : String
+        wanted = rule.tags.empty? ? rule.only_tags : rule.tags
+        tag = Semantic::Tag::ALL.find { |known| wanted.includes?(known) && matched.any?(&.tags.includes?(known)) }
+        among = tag ? matched.select(&.tags.includes?(tag)) : matched
+        top = among.max_by(&.weight)
+        rest = matched.size - 1
+        more = rest > 0 ? " and #{rest} more file#{rest == 1 ? "" : "s"}" : ""
+        tag ? "#{PHRASES[tag]} #{top.path}#{more}" : "#{top.path}#{more} changed"
+      end
+
+      private def self.need(rule : Rule, source : String, because : String) : Need
+        Need.new(rule.name, source, rule.team, rule.approvals, rule.supervisor_counts, because)
+      end
+
+      # A team asked for twice needs the larger count, under the first rule's name, and the stricter answer to
+      # whether the author's supervisor counts.
+      private def self.add(teams : Hash(String, Need), found : Need) : Nil
+        key = found.team.not_nil!.downcase
+        if existing = teams[key]?
+          teams[key] = existing.copy_with(approvals: Math.max(existing.approvals, found.approvals),
+            supervisor_counts: existing.supervisor_counts && found.supervisor_counts)
+        else
+          teams[key] = found
+        end
+      end
+    end
+  end
+end

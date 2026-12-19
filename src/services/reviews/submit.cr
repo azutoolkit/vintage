@@ -22,7 +22,7 @@ module Vintage
       # `head` is a branch name or a commit id; `base` the branch the change is for (the repository's default
       # branch when blank).
       def open(repository : Repository, author : Author, title : String, head : String, base : String = "",
-               intent : String = "", why : String = "") : Result
+               intent : String = "", why : String = "", claims : Array(Claims::Input) = [] of Claims::Input) : Result
         title = title.strip
         head = head.strip
         base = base.strip.presence || repository.default_branch
@@ -43,6 +43,7 @@ module Vintage
           review.agent_id = author.agent_id
           review.source_ref = Git.sha?(head) ? nil : head
           review.save!
+          Claims.store(review, claims)
           Result.new(review, add(review, author, head))
         end.as(Result)
         Background.derive_revision(result.revision.id.not_nil!)

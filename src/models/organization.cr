@@ -22,6 +22,8 @@ class Organization
   property state : String = Organization::ACTIVE
   property review_counter : Int32 = 0
   property synced_at : Time?
+  # The default policy as YAML (see `Vintage::Policy::Document`); nil means the built-in default.
+  property policy : String?
   property created_at : Time?
   property updated_at : Time?
 

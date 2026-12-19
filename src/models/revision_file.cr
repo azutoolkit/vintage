@@ -15,6 +15,8 @@ class RevisionFile
   property is_binary : Bool = false
   property too_large : Bool = false
   property hunks : JSON::Any?
+  property risk : String?
+  property tags : String?
 
   def initialize(@revision_id : Int64, @position : Int32, @path : String, @change : String)
   end
@@ -28,6 +30,13 @@ class RevisionFile
     record.too_large = file.too_large
     record.hunks = file.hunks.empty? ? nil : Vintage::Diff::FileChange.hunks_json(file.hunks)
     record
+  end
+
+  # Takes the classifier's result for this file: the tags of each hunk, and the file's own tags and risk.
+  def classified(result : Vintage::Semantic::Classifier::Result) : Nil
+    self.hunks = result.hunks.empty? ? nil : Vintage::Diff::FileChange.hunks_json(result.hunks)
+    self.risk = result.risk.key
+    self.tags = Vintage::Semantic::Tag.join(result.tags)
   end
 
   def to_change : Vintage::Diff::FileChange

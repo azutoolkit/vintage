@@ -32,8 +32,9 @@ module Vintage
     # `old_no` and `new_no` are the line's numbers before and after the change (nil on the side it is not on).
     record Line, kind : Kind, text : String, old_no : Int32?, new_no : Int32?
 
+    # `tags` is what the classifier found in the hunk (`Vintage::Semantic::Tag`), empty until it has run.
     record Hunk, old_start : Int32, old_count : Int32, new_start : Int32, new_count : Int32, section : String,
-      lines : Array(Line) do
+      lines : Array(Line), tags : Array(String) = [] of String do
       def additions : Int32
         lines.count(&.kind.add?)
       end
@@ -50,6 +51,7 @@ module Vintage
           json.field "ns", new_start
           json.field "nc", new_count
           json.field "s", section
+          json.field "t", tags unless tags.empty?
           json.field "l" do
             json.array do
               lines.each do |line|
@@ -67,7 +69,9 @@ module Vintage
         old_start = value["os"].as_i
         new_start = value["ns"].as_i
         signed = value["l"].as_a.map { |entry| {Kind.from_sign(entry[0].as_s), entry[1].as_s} }
-        new(old_start, value["oc"].as_i, new_start, value["nc"].as_i, value["s"].as_s, Hunk.number(signed, old_start, new_start))
+        tags = value["t"]?.try(&.as_a?).try(&.map(&.as_s)) || [] of String
+        new(old_start, value["oc"].as_i, new_start, value["nc"].as_i, value["s"].as_s,
+          Hunk.number(signed, old_start, new_start), tags)
       end
 
       def self.number(signed : Array({Kind, String}), old_start : Int32, new_start : Int32) : Array(Line)

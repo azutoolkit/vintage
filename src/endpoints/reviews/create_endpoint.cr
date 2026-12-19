@@ -15,7 +15,7 @@ module Vintage
       end
 
       result = Reviews::Submit.new.open(repository, Reviews::Author.user(user), create_request.title, create_request.head,
-        create_request.base, create_request.intent, create_request.why)
+        create_request.base, create_request.intent, create_request.why, Reviews::Claims.parse(create_request.claims))
       redirect to: "/#{organization.slug}/reviews/#{result.review.number}", status: 303
     rescue ex : Reviews::Refused
       back(organization.not_nil!, ex.message || "That review could not be opened.")

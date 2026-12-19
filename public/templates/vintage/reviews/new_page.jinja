@@ -19,6 +19,7 @@
     <div class="field"><label for="title">Title</label><input class="input" id="title" name="title" value="{{ filled.title }}" required maxlength="200" autocomplete="off"></div>
     <div class="field"><label for="intent">What changes</label><textarea class="textarea" id="intent" name="intent" rows="4" maxlength="8000" placeholder="What the code does differently after this change, in plain words."></textarea></div>
     <div class="field"><label for="why">Why</label><textarea class="textarea" id="why" name="why" rows="3" maxlength="8000" placeholder="The reason for it: the bug, the ticket, the deadline."></textarea></div>
+    <div class="field"><label for="claims">Claims <span class="muted">(optional)</span></label><textarea class="textarea mono" id="claims" name="claims" rows="3" maxlength="4000" spellcheck="false" placeholder="Signatures are compared in constant time src/auth/verify.rs:38"></textarea><span class="muted">One per line: what a reviewer should be able to confirm. End a line with <span class="mono">path:line</span> to point at the code; the review shows whether that line is in the diff.</span></div>
   </div>
   <div class="panel-foot row gap-8"><button class="btn primary" type="submit">Open review</button><a class="btn" href="/{{ org.slug }}/inbox">Cancel</a></div>
 </form>

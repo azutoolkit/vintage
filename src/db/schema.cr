@@ -1,6 +1,34 @@
 # Generated from the database by `azu db:migrate` and `azu db:rollback`: do not edit, change it with a migration.
 # URL, adapter and pool settings come from CQL.config (src/initializers/cql_config.cr).
 VintageDB = Azu::CQL.schema :vintage_db do
+  table :approvals do
+    primary :id, Int64
+    bigint :review_id
+    bigint :revision_id
+    bigint :github_user_id
+    text :login
+    bigint :user_id, null: true
+    timestamps
+    index [:review_id]
+    index [:revision_id]
+    index [:revision_id, :github_user_id], unique: true, name: "uq_approvals_revision_person"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :claims do
+    primary :id, Int64
+    bigint :review_id
+    integer :position
+    text :body
+    text :path, null: true
+    integer :line, null: true
+    timestamps
+    index [:review_id]
+    index [:review_id, :position], name: "idx_claims_review_position"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
   table :cql_schema_migrations do
     primary :id, Int32
     text :name
@@ -43,6 +71,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :state, default: "'active'::character varying"
     integer :review_counter, default: "0"
     timestamp :synced_at, null: true
+    text :policy, null: true
     timestamps
     index [:installation_id]
   end
@@ -105,6 +134,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     boolean :is_binary, default: "false"
     boolean :too_large, default: "false"
     json :hunks, null: true
+    text :risk, null: true
+    text :tags, null: true
     index [:revision_id]
     index [:revision_id, :position], name: "idx_revision_files_revision_position"
     foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
@@ -124,6 +155,14 @@ VintageDB = Azu::CQL.schema :vintage_db do
     integer :additions, default: "0"
     integer :deletions, default: "0"
     boolean :truncated, default: "false"
+    text :risk, null: true
+    text :tags, null: true
+    text :note, null: true
+    integer :risky_hunks, null: true, default: "0"
+    integer :classified, null: true, default: "0"
+    text :repository_policy, null: true
+    text :requirements, null: true
+    text :policy_digest, null: true
     timestamps
     index [:review_id]
     index [:review_id, :number], unique: true, name: "uq_revisions_review_number"

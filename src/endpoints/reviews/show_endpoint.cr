@@ -19,7 +19,8 @@ module Vintage
       from = nil unless from && selected && from.ready? && selected.ready? && from.number < selected.number
 
       view = Reviews::Workspace.new(review, repository, revisions, selected, from, show_request.file.to_i64?)
-      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, flash_messages)
+      verdict = Reviews::Verdict.new(organization, review, repository, revisions, user, access.write?(repository))
+      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, flash_messages)
     end
 
     # The revision asked for; otherwise the latest one whose diff has been read, else the latest.

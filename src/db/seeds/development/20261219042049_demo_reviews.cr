@@ -3,7 +3,7 @@
 #
 # Real Git repositories for three of the demo organization's repositories, written to the local host's
 # directory (VINTAGE_LOCAL_REPOSITORIES, data/local by default), and three reviews read from them: one with
-# two revisions, one with a renamed file, one small configuration change. Nothing here talks to GitHub.
+# two revisions and claims, one with a renamed file, one small configuration change. Nothing here talks to GitHub.
 # Safe to run again: a review whose title exists is kept.
 require "../../../vintage"
 
@@ -217,6 +217,29 @@ module DemoReviews
 
     MD
 
+  # The platform repository's own rule, added to the organization's: wire formats go past the data platform team.
+  PLATFORM_POLICY = <<-YAML
+    rules:
+      - name: wire-format
+        when:
+          paths: ["proto/**"]
+        require:
+          team: data-platform
+          approvals: 1
+
+    YAML
+
+  ONBOARDING = <<-MARKDOWN
+    # Your first week
+
+    1. Ask your lead for access to the staging enviroment.
+    2. You will recieve an invitation to the on-call rota after two weeks.
+    3. Read the runbook: https://wiki.acme.test/runbok
+
+    Questions go to #eng-help.
+
+    MARKDOWN
+
   def self.run : Nil
     root = Azu::Env.fetch(Vintage::Hosts::LOCAL, "data/local")
     host = Vintage::Hosts::Local.new(root)
@@ -227,6 +250,7 @@ module DemoReviews
     platform(host, organization)
     web(host, organization)
     infra(host, organization)
+    docs(host, organization)
     puts "Seed demo_reviews: repositories in #{root}, mirrors in #{Vintage::Git::Mirror.root}"
   end
 
@@ -238,6 +262,7 @@ module DemoReviews
     workshop.commit("main", "Session tokens: verify against the current key", {
       "Cargo.toml" => CARGO, "src/auth/mod.rs" => AUTH_MOD, "src/auth/token_verifier.rs" => VERIFIER,
       "proto/session_v2.proto" => PROTO, "README.md" => "# platform\n\nThe services behind acme's API.\n",
+      ".vintage/policy.yml" => PLATFORM_POLICY,
     }, author: "dkim", at: 9.days.ago) unless workshop.tip("main")
     workshop.commit("sec/replay-window", "Verify by key id, reject replays", {
       "src/auth/token_verifier.rs" => VERIFIER_V1,
@@ -249,7 +274,13 @@ module DemoReviews
     }, from: "main", author: "priya", at: 26.minutes.ago)
     review = submit(repository, "priya", title, "sec/replay-window",
       "Verification now picks the signing key by the token's key id and rejects tokens that are older than 30 seconds or were seen before.",
-      "Key rotation on 14 January leaves two keys live at once. Checking only the current key would reject valid sessions. The replay window closes the reuse gap in SEC-311.")
+      "Key rotation on 14 January leaves two keys live at once. Checking only the current key would reject valid sessions. The replay window closes the reuse gap in SEC-311.",
+      <<-CLAIMS)
+        The key is looked up by key id, and an unknown key id is rejected src/auth/token_verifier.rs:36
+        Signatures are compared in constant time src/auth/token_verifier.rs:38
+        Tokens older than 30 seconds, or seen before, are rejected src/auth/token_verifier.rs:49
+        No caller relies on verifying against the current key only
+        CLAIMS
 
     workshop.commit("sec/replay-window", "Compare signatures in constant time", {
       "src/auth/token_verifier.rs" => VERIFIER_V2,
@@ -299,14 +330,31 @@ module DemoReviews
     backdate(review, opened: 2.days.ago, revisions: [2.days.ago])
   end
 
+  private def self.docs(host, organization) : Nil
+    repository, workshop = prepare(host, organization, "docs") || return
+    title = "Fix typos and a dead link in the onboarding guide"
+    return if Review.exists?(organization_id: organization.id.not_nil!, title: title)
+
+    workshop.commit("main", "Onboarding guide", {"guides/onboarding.md" => ONBOARDING}, author: "mchen", at: 30.days.ago) unless workshop.tip("main")
+    workshop.commit("typos", "Onboarding: typos and the runbook link", {
+      "guides/onboarding.md" => ONBOARDING
+        .sub("enviroment", "environment").sub("recieve", "receive")
+        .sub("https://wiki.acme.test/runbok", "https://wiki.acme.test/runbook"),
+    }, from: "main", author: "mchen", at: 5.hours.ago)
+    review = submit(repository, "mchen", title, "typos",
+      "Two typos and the link to the on-call runbook are fixed in the onboarding guide.", "New joiners reported the dead link.")
+    backdate(review, opened: 5.hours.ago, revisions: [5.hours.ago])
+  end
+
   private def self.prepare(host, organization, name : String) : {Repository, Vintage::Hosts::Workshop}?
     repository = Repository.find_by(organization_id: organization.id.not_nil!, name: name) || return
     {repository, Vintage::Hosts::Workshop.for(host, repository)}
   end
 
-  private def self.submit(repository, author : String, title : String, branch : String, intent : String, why : String) : Review
+  private def self.submit(repository, author : String, title : String, branch : String, intent : String, why : String,
+                          claims : String = "") : Review
     Vintage::Reviews::Submit.new.open(repository, Vintage::Reviews::Author.new(Review::USER, author), title, branch,
-      intent: intent, why: why).review
+      intent: intent, why: why, claims: Vintage::Reviews::Claims.parse(claims)).review
   end
 
   # Spreads the reviews over the last days, so the inbox does not read "just now" on every row.

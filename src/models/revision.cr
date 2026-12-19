@@ -22,6 +22,17 @@ class Revision
   property additions : Int32 = 0
   property deletions : Int32 = 0
   property truncated : Bool = false
+  # The classifier's result: see `Vintage::Semantic`. `tags` is comma separated.
+  property risk : String?
+  property tags : String?
+  property note : String?
+  property risky_hunks : Int32 = 0
+  property classified : Int32 = 0
+  # The repository's `.vintage/policy.yml` at the base commit, the evaluated requirements as JSON
+  # (`Vintage::Policy::Requirements`) and a digest of the rules that produced them.
+  property repository_policy : String?
+  property requirements : String?
+  property policy_digest : String?
   property created_at : Time?
   property updated_at : Time?
 

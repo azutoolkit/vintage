@@ -1,0 +1,87 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Default policy · {{ org.name }}{% endblock %}
+{% block main_class %}settings{% endblock %}
+{% block content %}
+{% set settings_section = "policy" %}
+{% include "partials/_settings_nav.jinja" %}
+<div class="settings-main">
+  <div class="page-head">
+    <div class="col gap-4"><h1 class="h1">Default policy</h1>
+      <p class="lead">These rules apply to every repository in {{ org.name }}. A repository's own <span class="mono">{{ file }}</span> can add rules. It cannot remove a team this page requires.</p>
+    </div>
+  </div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+
+  <section class="panel" aria-labelledby="rules-title">
+    <div class="panel-head"><h2 class="h2" id="rules-title">Rules</h2><span class="count">{{ rules | length + 1 }}</span></div>
+    <div class="list-head" aria-hidden="true"><span class="w-160">Rule</span><span class="grow">When</span><span class="w-320">Then</span></div>
+    <div class="list rule-list">
+      {% for r in rules %}
+      <div class="item" data-row>
+        <span class="w-160 mono strong">{{ r.name }}</span>
+        <span class="grow col gap-4"><span>{{ r.when }}</span>{% if r.unknown != "" %}<span class="t-hi">{{ r.unknown }}</span>{% endif %}</span>
+        <span class="w-320 rule-then">{{ r.then }}</span>
+      </div>
+      {% endfor %}
+      <div class="item" data-row>
+        <span class="w-160 mono strong">default</span>
+        <span class="grow muted">{% if rules | length > 0 %}No rule above asked for anything{% else %}Every change{% endif %}</span>
+        <span class="w-320 rule-then">{{ default }}</span>
+      </div>
+    </div>
+    <p class="panel-foot muted">A repository's rules are read at the base commit, so a change cannot loosen the rules that judge it.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="try-title">
+    <div class="panel-head"><h2 class="h2" id="try-title">Try it on a review</h2></div>
+    {% if reviews | length > 0 %}
+    <form class="panel-foot row gap-8" action="{{ policy_path }}" method="get">
+      <label class="sr-only" for="review">Review</label>
+      <select class="select grow" id="review" name="review">
+        {% for r in reviews %}<option value="{{ r.number }}"{% if r.selected %} selected{% endif %}>{{ r.label }}</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit">Evaluate</button>
+    </form>
+    {% if trial.shown %}
+    <ul class="needs">
+      {% for n in trial.lines %}
+      <li class="need{% if n.met %} met{% endif %}"><span class="mark" aria-hidden="true"></span>
+        <span class="col gap-4 grow"><span>{{ n.sentence }}</span><span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · from <span class="mono">{{ n.source }}</span>{% endif %}</span></span></li>
+      {% endfor %}
+      {% if trial.waived %}<li class="need met"><span class="mark" aria-hidden="true"></span><span>No approval needed{% if trial.waived_by != "" %}: the rule <span class="mono">{{ trial.waived_by }}</span> asks for none{% endif %}.</span></li>{% endif %}
+    </ul>
+    {% for problem in trial.problems %}<p class="panel-text t-hi">{{ problem }}</p>{% endfor %}
+    <p class="panel-foot muted">Judged with the saved policy. <a class="link" href="{{ trial.href }}">Open {{ trial.title }}</a></p>
+    {% endif %}
+    {% else %}
+    <p class="panel-text muted">There is no open review to try the rules on yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel policy-editor" aria-labelledby="yaml-title">
+    <div class="panel-head"><h2 class="h2" id="yaml-title">{% if admin %}Edit as YAML{% else %}The rules as YAML{% endif %}</h2>
+      {% if draft %}<span class="chip inferred">Not saved</span>{% elif example %}<span class="chip quiet">Example, not in use</span>{% endif %}</div>
+    {% if problems | length > 0 %}
+    <div class="panel-foot col gap-8" role="alert"><p class="t-bad strong">{% if draft %}This draft was not saved:{% else %}The saved policy cannot be used, so the built-in default applies:{% endif %}</p>
+      <ul class="problems">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% if admin %}
+    <form class="panel-foot col gap-12" action="{{ policy_path }}" method="post">{{ csrf_tag | safe }}
+      <label class="sr-only" for="policy">Policy as YAML</label>
+      <textarea class="textarea" id="policy" name="policy" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off">{{ text }}</textarea>
+      <div class="row gap-8"><button class="btn primary" type="submit">Save policy</button>
+        {% if draft %}<button class="btn" type="submit" formaction="{{ policy_path }}/discard" formnovalidate>Discard draft</button>{% endif %}
+        <span class="muted">{% if example %}{{ org.name }} uses the built-in default today. Saving puts these rules in force.{% else %}Unknown keys and tags are refused, so a typo cannot loosen a rule.{% endif %}</span></div>
+    </form>
+    {% else %}
+    <pre class="pre panel-pre">{{ text }}</pre>
+    <p class="panel-foot muted">Only owners of {{ org.name }} on GitHub can change the policy.</p>
+    {% endif %}
+    <div class="panel-foot col gap-8">
+      <p class="muted">Tags come from the diff itself:</p>
+      <p class="row wrap gap-8">{% for tag in tags %}<span class="chip quiet mono" title="{{ tag.label }}">{{ tag.name }}</span>{% endfor %}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

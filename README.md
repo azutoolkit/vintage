@@ -165,6 +165,74 @@ counted per organization and shown as `V-12`. Every state of the change is a rev
   keeps its first 3,000 files and says so when there were more. A page draws about 4,000 lines; the files after
   that open one at a time.
 
+### Risk and what to read first
+
+When a revision is read, every hunk gets tags and the revision gets a risk: high, medium or low. The review
+page orders files by it ("Read closely", "Logic", "Mechanical"), folds the mechanical ones, and `]` / `[` step
+through the risky hunks. The inbox is grouped the same way.
+
+| Tag | Means |
+| --- | --- |
+| `security_sensitive` | the path or the changed lines touch authentication, tokens, keys, crypto, permissions or secrets |
+| `public_api_change` | an exported declaration changed, or the file is a contract (`.proto`, GraphQL, OpenAPI, `.d.ts`) |
+| `internal_logic` | code changed and nothing above applies |
+| `test_only`, `moved`, `generated`, `formatting_only`, `comments_only` | mechanical: tests, code moved unchanged, lock files and build output, whitespace, comments and docs |
+
+The classifier is a set of rules over paths and lines, not a parser. It errs towards the riskier tag, so expect
+a false "security-sensitive" now and then and no false "mechanical". Exported declarations are recognised in
+Rust, JavaScript and TypeScript, Go, Python, PHP and the JVM-style languages; in Ruby and Crystal, where nothing
+in a line says "public", a change counts as logic.
+
+### Claims
+
+Whoever opens a review can state what the change does, one claim per line (at most 12). A line may end with
+`path:line` to point at the code. Vintage checks one thing: that the line is part of the revision's diff. A claim shows
+"In the diff" with a link to the line, or "Not in the diff". It does not judge whether the claim is true;
+that stays with the reader.
+
+### Policy and approvals
+
+A policy says who has to approve which kind of change. The organization's default is under Settings, Default
+policy: every member can read it and try it on an open review, owners edit it as YAML.
+
+```yaml
+default:
+  approvals: 1              # from anyone with write access, when no rule below asks for something
+
+rules:
+  - name: auth-logic
+    when:
+      paths: ["**/auth/**"]                      # any of these paths ...
+      tags: [security_sensitive, internal_logic] # ... with any of these tags, in the same file
+    require:
+      team: sec-team        # a GitHub team of the organization
+      approvals: 1
+  - name: docs
+    when:
+      only_tags: [comments_only, formatting_only] # every file carries only these tags
+    require:
+      approvals: 0          # nothing needed
+```
+
+- The file is read strictly: an unknown key, tag or a malformed name is an error that names the rule, and a
+  policy with errors is not saved (the draft is kept for 30 minutes so it can be fixed).
+- Every matching rule with a team adds that team. Of the rules without a team, the first that matches decides
+  how many approvals from anyone with write access are needed. `default` applies when no rule asked for anything.
+- A repository can add its own rules in `.vintage/policy.yml`. They are read **at the commit the change
+  started from**, not from the change itself, so a change cannot loosen the rules that judge it. Repository
+  rules can add teams and raise counts; they cannot remove a team or lower a count. A repository file that
+  cannot be used is left out, and the review says so.
+- An approval belongs to one revision. A new revision needs approving again. Approving needs write access to
+  the repository on GitHub, and the person who opened the review cannot approve it.
+- One approval counts for every team its giver is in. A team GitHub does not know is shown as such and can
+  never be satisfied, so fix the policy rather than wait.
+- From the inbox, "Approve all" covers only low-risk reviews that need nothing but an approval from anyone, and
+  each is checked again when the button is pressed.
+- Changing the organization's policy re-judges open reviews the next time each is opened.
+
+`require.supervisor_counts` is accepted and stored for agent-authored changes; it has no effect until agents
+exist.
+
 ### Git mirrors
 
 Code is read from Git, never through the GitHub API. Each repository has one bare mirror under `VINTAGE_MIRRORS`

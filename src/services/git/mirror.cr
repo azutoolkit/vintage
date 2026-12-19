@@ -83,6 +83,14 @@ module Vintage
         git(["update-ref", "--end-of-options", "refs/vintage/#{name}", sha])
       end
 
+      # The text of the regular file at `path` in commit `sha`; nil when there is none. Raises `TooLarge` past `limit`.
+      def file(sha : String, path : String, limit : Int32 = 65_536) : String?
+        return unless Git.sha?(sha) && !path.empty? && !path.starts_with?('-') && !path.includes?('\0')
+        entry = git(["ls-tree", "-z", "--end-of-options", sha, "--", path]).split('\0').first?
+        return unless entry && entry.matches?(/\A100(644|755) blob [0-9a-f]{40,64}\t/)
+        git(["cat-file", "blob", entry.split('\t').first.split(' ').last], limit: limit)
+      end
+
       # What changed between two commits: `--raw` and `--numstat` records, NUL-separated (see `Diff::Listing`).
       def diff_listing(base : String, head : String, paths : Array(String) = [] of String) : String
         git(diff_args(["--raw", "--numstat", "-z"], base, head, paths))

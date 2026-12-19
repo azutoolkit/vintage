@@ -162,6 +162,21 @@
     }
     if (key === "g") { prefix = "g"; prefixTimer = setTimeout(function () { prefix = ""; }, 1200); return; }
     if (e.key === "?") { e.preventDefault(); open("shortcuts"); return; }
+    if (key === "]" || key === "[") {
+      // Step through the hunks the page marks as the ones to read: the one after, or before, the top of the view.
+      var stops = [].slice.call(doc.querySelectorAll("[data-risk]"));
+      if (!stops.length) return;
+      var line = 72, next = null;
+      if (key === "]") { next = stops.filter(function (s) { return s.getBoundingClientRect().top > line + 4; })[0]; }
+      else { next = stops.filter(function (s) { return s.getBoundingClientRect().top < line - 4; }).pop(); }
+      if (next) {
+        e.preventDefault();
+        var file = next.closest("details"); if (file) file.open = true;
+        next.scrollIntoView({ block: "start" }); next.focus({ preventScroll: true });
+        history.replaceState(null, "", "#" + next.id);
+      }
+      return;
+    }
     if (key === "j") { e.preventDefault(); move(1); return; }
     if (key === "k") { e.preventDefault(); move(-1); return; }
     var single = $('[data-key="' + (key === '"' || key === "\\" ? "" : key) + '"]');

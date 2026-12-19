@@ -159,6 +159,8 @@ button { cursor: pointer; }
 a.item:hover { background: var(--raised); }
 .item[aria-current="true"], .item.is-current { background: var(--raised); }
 .item-title { font-size: 14px; font-weight: 500; }
+.group-head { display: flex; align-items: baseline; gap: 8px; padding: 14px 20px 6px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+.w-96 { flex: 0 1 96px; }
 .count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .empty { padding: 28px 20px; display: flex; flex-direction: column; gap: 4px; }
 .empty .h2 { font-size: 16px; }
@@ -192,6 +194,9 @@ a.item:hover { background: var(--raised); }
 /* Tags and status */
 .chip { padding: 1px 8px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 12px; }
 .chip.ok { border-color: var(--ok); color: var(--ok); }
+.chip.hi { border-color: var(--hi); color: var(--hi); }
+.chip.quiet { color: var(--muted); }
+.chip.waiting { border-color: var(--line-2); color: var(--muted); }
 .chip.inferred { border-style: dashed; border-color: var(--med); color: var(--med); }
 .agent-tag { padding: 1px 7px; border-radius: 999px; background: var(--agent-bg); color: var(--agent); font-size: 12px; font-weight: 500; }
 .dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
@@ -275,12 +280,44 @@ a.item:hover { background: var(--raised); }
 .review-tabs { display: none; }
 .brief, .review-rail > .panel { scroll-margin-top: 60px; }
 .review-rail { display: flex; flex-direction: column; gap: 12px; }
+.review-rail > .panel { flex: none; }
 .note > .btn { flex: none; align-self: center; }
 .note { align-items: center; }
 .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 40px; padding: 20px 24px; }
 .brief-text { font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .brief-why { font-size: 14px; line-height: 1.55; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
-.file { scroll-margin-top: 60px; }
+.file, .hunk-head[id] { scroll-margin-top: 60px; }
+.hunk-head .section { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.hunk-step { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.hunk-step .kbd { min-width: 20px; text-align: center; color: var(--text); }
+.hunk-head:target, .hunk-head:focus-visible { box-shadow: inset 2px 0 0 var(--focus); outline: none; }
+.files-group { margin: 12px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 500; }
+.files-title + .files-group { margin-top: 0; }
+.claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.claim .chip { flex: none; }
+
+/* approval: what a revision still needs, and the button that gives it */
+.needs { margin: 0; padding: 4px 0; list-style: none; }
+.need { display: flex; gap: 12px; padding: 10px 20px; }
+.need + .need { border-top: 1px solid var(--line); }
+.need.plain { padding: 0; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.need.plain + .need.plain { border-top: 0; }
+.need.plain .mark { margin-top: 0; align-self: center; }
+.need .mark { flex: 0 0 10px; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; border: 2px solid var(--faint); }
+.need.met .mark { border-color: var(--ok); background: var(--ok); }
+.panel-text { margin: 0; padding: 10px 20px 0; }
+.panel-text:last-of-type { padding-bottom: 12px; }
+.btn.wide { width: 100%; justify-content: center; }
+.approve-bar { display: none; }
+.rule-list .item { align-items: flex-start; }
+.rule-then { color: var(--text); }
+.policy-editor .textarea { min-height: 340px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; white-space: pre; overflow: auto; font-variant-ligatures: none; }
+.problems { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+.w-140 { flex: 0 1 140px; }
+.group-head form { margin-left: auto; }
+.file:not([open]) .file-head { color: var(--muted); }
 .file-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 44px; padding: 8px 16px; cursor: pointer; list-style: none; }
 .file-head::-webkit-details-marker { display: none; }
 .file-head:hover { background: var(--raised); }
@@ -302,7 +339,7 @@ a.item:hover { background: var(--raised); }
 @media (max-width: 1180px) {
   .review { grid-template-columns: 220px minmax(0, 1fr); }
   .review-rail { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-  .review-rail > * { flex: 1 1 280px; }
+  .review-rail > .panel { flex: 1 1 280px; }
 }
 @media (max-width: 820px) {
   .review { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 48px; }
@@ -313,8 +350,13 @@ a.item:hover { background: var(--raised); }
   .review-tabs a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; }
   .review-tabs a:first-child { color: var(--text); border-bottom-color: var(--text); }
   .brief-grid { padding: 16px; gap: 16px; }
+  .approve-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); font-size: 13px; }
+  .approve-bar form { flex: none; }
 }
 @media (max-width: 640px) {
+  .claims { padding: 14px 16px 16px; }
+  .claim { gap: 4px 10px; padding-bottom: 6px; }
+  .claim .grow { flex-basis: 100%; order: 3; }
   .topbar { position: static; padding: 8px 16px; -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
   .nav { order: 3; flex: 1 1 100%; margin-left: 0; gap: 4px; }
   .nav a { flex: 1 1 0; }
@@ -352,3 +394,4 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .keys dt, .keys dd { margin: 0; padding: 6px 20px; }
 .keys dd { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
 .keys .keys-head, .keys .keys-head + dd { padding-top: 12px; padding-bottom: 4px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--muted); }
+.panel-pre { margin: 12px 20px; }

@@ -9,6 +9,7 @@
     <h1 class="h1">{{ review.title }}</h1>
     <p class="row gap-12 muted">
       {% if review.agent %}<span class="agent-tag">{{ review.author }}</span>{% else %}<span class="strong">{{ review.author }}</span>{% endif %}
+      {% if risk.key != "" %}<span class="risk {{ risk.key }}" title="{{ risk.note }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ risk.label }}</span>{% endif %}
       <span>opened {{ review.opened_at | time_ago }}</span>
       {% if review.source != "" %}<span class="mono">{{ review.source }} → {{ review.target }}</span>{% else %}<span>for <span class="mono">{{ review.target }}</span></span>{% endif %}
       {% if not review.open %}<span class="chip">{{ review.status | capitalize }}</span>{% endif %}
@@ -19,6 +20,7 @@
 <nav class="review-tabs" aria-label="On this page">
   <a href="#intent">Intent</a>
   {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
+  {% if approval.shown %}<a href="#approval">Approval</a>{% endif %}
   <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
   <a href="#details">Details</a>
 </nav>
@@ -26,12 +28,15 @@
   <nav class="review-files" aria-label="Changed files">
     {% if files | length > 0 %}
     <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
-    {% for f in files %}
+    {% for g in groups %}
+    {% if groups | length > 1 %}<h3 class="files-group"><span class="risk {{ g.key }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ g.title }}</span></h3>{% endif %}
+    {% for f in g.files %}
     <a class="file-link" href="#{{ f.anchor }}">
       <span class="mono name">{{ f.name }}</span>
       <span class="mono counts">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>
       {% if f.dir != "" %}<span class="mono dir">{{ f.dir }}</span>{% endif %}
     </a>
+    {% endfor %}
     {% endfor %}
     {% endif %}
   </nav>
@@ -52,6 +57,37 @@
       </div>
       {% else %}
       <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
+      {% endif %}
+      {% if claims | length > 0 %}
+      <div class="claims">
+        <h2 class="cap">Claims by {{ review.author }}, checked against {% if revision %}{{ revision.label }}{% else %}the diff{% endif %}</h2>
+        <ol class="claim-list">
+          {% for c in claims %}
+          <li class="claim">
+            {% if c.in_diff %}<span class="chip ok" title="The line this claim points at is part of this revision's diff.">In the diff</span>
+            {% else %}<span class="chip inferred" title="{% if c.where != "" %}{{ c.where }} is not part of this revision's diff.{% else %}This claim points at no line.{% endif %} Check it yourself.">Not in the diff</span>{% endif %}
+            <span class="grow">{{ c.body }}</span>
+            {% if c.href != "" %}<a class="link mono" href="{{ c.href }}">{{ c.where }}</a>{% elif c.where != "" %}<span class="mono muted">{{ c.where }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
+      {% if approval.shown and approval.lines | length > 0 %}
+      <div class="claims">
+        <h2 class="cap">What {{ approval.label }} needs before it can land</h2>
+        <ul class="claim-list">
+          {% for n in approval.lines %}
+          <li class="need plain{% if n.met %} met{% endif %}">
+            <span class="mark" aria-hidden="true"></span>
+            <span class="col gap-4 grow"><span>{{ n.sentence }}</span>
+              {% if n.unknown != "" %}<span class="t-hi">{{ n.unknown }}</span>{% endif %}</span>
+            <span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · <span class="mono">{{ n.source }}</span>{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% for problem in approval.problems %}<p class="t-hi">{{ problem }}</p>{% endfor %}
+      </div>
       {% endif %}
     </section>
 
@@ -75,13 +111,16 @@
     <section class="panel"><div class="empty"><h2 class="h2">No files changed</h2><p class="lead">{{ revision.label }} has the same content as <span class="mono">{{ review.target }}</span>.</p></div></section>
     {% endif %}
 
+    {% if stepper.total > 0 %}
+    <p class="note stepbar"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
+    {% endif %}
     {% if files | length > 0 %}
     <div class="file-stack" id="files">
     {% for f in files %}
-    <details class="panel file" id="{{ f.anchor }}" open>
-      <summary class="file-head">
+    <details class="panel file" id="{{ f.anchor }}"{% if not f.collapsed %} open{% endif %}>
+      <summary class="file-head" data-row>
         <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
-        <span class="file-meta">{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span></span>
+        <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span></span>
       </summary>
       {% if f.binary %}<p class="file-note">Binary file. There are no lines to show.</p>
       {% elif f.too_large %}<p class="file-note">This file's change is too large to show here: {{ f.additions + f.deletions }} changed lines.</p>
@@ -96,6 +135,36 @@
   </div>
 
   <aside class="review-rail" aria-label="About this review">
+    {% if approval.shown %}
+    <section class="panel approval" id="approval" aria-labelledby="approval-title">
+      <div class="panel-head"><h2 class="h2" id="approval-title">Approval</h2>
+        <span class="chip {% if approval.state == "waiting" %}waiting{% else %}ok{% endif %}">{{ approval.headline }}</span></div>
+      {% if approval.lines | length > 0 %}
+      <ul class="needs">
+        {% for n in approval.lines %}
+        <li class="need{% if n.met %} met{% endif %}" title="{{ n.sentence }}">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="grow">{{ n.who }}</span>
+          <span class="muted">{{ n.short }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif approval.waived_by != "" %}
+      <p class="panel-text muted">The rule <span class="mono">{{ approval.waived_by }}</span> asks for no approval of a change like this.</p>
+      {% endif %}
+      {% if approval.others != "" %}<p class="panel-text muted">Also approved by {{ approval.others }}.</p>{% endif %}
+      <div class="panel-foot col gap-8">
+        {% if approval.can %}
+        <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
+          <button class="btn primary wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button></form>
+        {% elif approval.mine %}
+        <form action="{{ base }}/approvals/withdraw" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
+          <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
+        {% endif %}
+        {% if approval.note != "" %}<p class="muted">{{ approval.note }}{% if approval.target != "" %} <a class="link" href="{{ approval.target }}">Open {{ approval.label }}</a>{% endif %}</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
     <section class="panel" id="revisions" aria-labelledby="revisions-title">
       <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
       <div class="list">
@@ -136,4 +205,10 @@
     </section>
   </aside>
 </div>
+{% if approval.shown and approval.can %}
+<div class="approve-bar">
+  <span class="grow muted">{{ approval.note }}</span>
+  <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit">Approve {{ approval.label }}</button></form>
+</div>
+{% endif %}
 {% endblock %}

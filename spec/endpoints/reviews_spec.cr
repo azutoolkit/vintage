@@ -234,3 +234,143 @@ describe "inbox" do
     Web.get(client, "/acme/inbox?repository=nothing-here").body.should contain "No open reviews in nothing-here"
   end
 end
+
+private def risky_review(repository, user, workshop, claims = "")
+  workshop.commit("risky", "Change", {
+    "src/auth/login.rb" => "def login\n  check(password)\nend\n",
+    "src/app.rb"        => "line 1\nline two\n",
+    "docs/notes.md"     => "notes, rewritten\n",
+    "spec/app_spec.rb"  => "it { }\n",
+  }, from: "main")
+  Vintage::Reviews::Submit.new.open(repository, Fixtures.author(user), "Check passwords at login", "risky",
+    intent: "Login checks the password.", claims: Vintage::Reviews::Claims.parse(claims)).review
+end
+
+describe "risk on the review page" do
+  it "rates the revision, puts the riskiest files first and closes the mechanical ones" do
+    mchen, organization, repository, workshop = setup
+    review = risky_review(repository, mchen, workshop)
+
+    revision = Revision.find_by!(review_id: review.id.not_nil!)
+    revision.risk.should eq "high"
+    revision.tags.should eq "security_sensitive,internal_logic,test_only,comments_only"
+    revision.note.should eq "Security-sensitive change in login.rb"
+    revision.risky_hunks.should eq 1
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    body.should contain "High risk"
+    body.should contain %(<span class="chip hi">Security sensitive</span>)
+    body.should contain "Read closely"
+    body.should contain "Mechanical"
+    login = body.index!(%(<span class="strong">login.rb</span>))
+    app = body.index!(%(<span class="strong">app.rb</span>))
+    notes = body.index!(%(<span class="strong">notes.md</span>))
+    (login < app < notes).should be_true
+    body.scan(/<details class="panel file" id="f\d+" open>/).size.should eq 2
+    body.scan(/<details class="panel file" id="f\d+">/).size.should eq 2
+    body.should contain "Tests only"
+  end
+
+  it "steps through the risky hunks without JavaScript" do
+    mchen, organization, repository, workshop = setup
+    review = risky_review(repository, mchen, workshop)
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    body.should contain "1 risky hunk</span> to read closely"
+    body.should contain %(href="#risk-1")
+    body.should contain %(id="risk-1" data-risk)
+    body.should contain "Risky hunk 1 of 1"
+    body.should_not contain %(id="risk-2")
+  end
+
+  it "leaves a mechanical change open and offers nothing to step through" do
+    mchen, organization, repository, workshop = setup
+    workshop.commit("docs", "Docs", {"docs/notes.md" => "notes, rewritten\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Reword the notes", "docs").review
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    body.should contain "Low risk"
+    body.should contain "Comments and docs only"
+    body.scan(/<details class="panel file" id="f\d+" open>/).size.should eq 1
+    body.should_not contain "data-risk"
+    body.should_not contain "to read closely"
+    Revision.find_by!(review_id: review.id.not_nil!).note.should eq "Comments and docs only · 1 file"
+  end
+
+  it "shows which claims point into the diff" do
+    mchen, organization, repository, workshop = setup
+    review = risky_review(repository, mchen, workshop,
+      "Login checks the password src/auth/login.rb:2\n<b>Nothing</b> else changes\n- The app stays the same src/app.rb:900\nNotes updated notes.md:1")
+    file = RevisionFile.find_by!(path: "src/auth/login.rb")
+    notes = RevisionFile.find_by!(path: "docs/notes.md")
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    body.should contain "Claims by mchen, checked against v1"
+    body.should contain %(href="/acme/reviews/#{review.number}?rev=1#f#{file.id}-R2">login.rb:2</a>)
+    body.should contain %(#f#{notes.id}-R1">notes.md:1</a>)
+    body.should contain "&lt;b&gt;Nothing&lt;/b&gt; else changes"
+    body.should contain %(<span class="mono muted">app.rb:900</span>)
+    body.scan("In the diff</span>").size.should eq 2
+    body.scan("Not in the diff</span>").size.should eq 2
+  end
+
+  it "classifies what changed between two revisions" do
+    mchen, organization, repository, workshop = setup
+    review = risky_review(repository, mchen, workshop)
+    workshop.commit("risky", "Explain", {"src/app.rb" => "# why\nline 1\nline two\n"})
+    Vintage::Reviews::Submit.new.revise(Review.find!(review.id), Fixtures.author(mchen))
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}?from=1&rev=2").body
+    body.should contain "Changed since v1"
+    body.should contain %(<span class="chip quiet">Comments and docs only</span>)
+    body.should_not contain "data-risk"
+    body.should_not contain "login.rb</span>"
+  end
+
+  it "classifies a revision again when the rules are newer than its tags" do
+    mchen, organization, repository, workshop = setup
+    review = risky_review(repository, mchen, workshop)
+    Revision.where(review_id: review.id.not_nil!).update_all(risk: nil, tags: nil, note: nil, risky_hunks: 0, classified: 0)
+    RevisionFile.where(path: "src/auth/login.rb").update_all(risk: nil, tags: nil)
+    client = Web.signed_in_as(mchen)
+
+    Web.get(client, "/acme/inbox").body.should contain "Security-sensitive change in login.rb"
+    revision = Revision.find_by!(review_id: review.id.not_nil!)
+    revision.risk.should eq "high"
+    revision.classified.should eq Vintage::Semantic::VERSION
+    RevisionFile.find_by!(path: "src/auth/login.rb").risk.should eq "high"
+  end
+end
+
+describe "inbox by risk" do
+  it "puts the riskiest review first, whatever was touched last" do
+    mchen, organization, repository, workshop = setup
+    risky_review(repository, mchen, workshop)
+    workshop.commit("docs", "Docs", {"docs/notes.md" => "notes, rewritten\n"}, from: "main")
+    Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Reword the notes", "docs")
+    open_review(repository, mchen, workshop, title: "Spell out five")
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/inbox").body
+    high = body.index!("Security and high-risk logic")
+    risky = body.index!("Check passwords at login")
+    medium = body.index!("Quick intent check")
+    logic = body.index!("Spell out five")
+    low = body.index!(%(id="group-low"))
+    docs = body.index!("Reword the notes")
+    (high < risky < medium < logic < low < docs).should be_true
+    body.should contain %(<span class="risk high">)
+    body.should contain "Logic changed in app.rb"
+  end
+
+  it "lists a review that has not been read under its own heading" do
+    mchen, organization, repository, workshop = setup
+    Vintage::Background.inline = false
+    Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Waiting for Git", "nowhere")
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/inbox").body
+    body.should contain "Not read yet"
+    body.should contain "Reading from Git"
+  ensure
+    Vintage::Background.inline = true
+  end
+end

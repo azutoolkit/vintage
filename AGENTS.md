@@ -78,6 +78,9 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/db/seed.cr`, `src/db/seeds/` | Seed data |
 | `src/jobs/`, `src/channels/` | Background jobs (JoobQ) and WebSocket channels |
 | `src/services/git/`, `src/services/diff/`, `src/services/hosts/` | Git mirrors and commands, the diff parser, where repositories come from (GitHub App or local directories) |
+| `src/services/semantic/` | The classifier: tags per hunk and a risk per file and revision (`Semantic::VERSION` changes when its answers do) |
+| `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
+| `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews; deriving, classifying and judging a revision |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `spec/` | Specs, mirroring `src/` |
 
@@ -98,6 +101,12 @@ Read it there instead of answering from memory: these libraries change between r
   outside passes `Git.branch?` / `Git.sha?` before it reaches Git.
 - Everything below `/:org` goes through `Tenancy`: the organization policy first, then `Repositories::Access` for
   the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
+- What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's
+  `.vintage/policy.yml` **at the base commit**, and stored on the revision (`Revisions::Judge`). A repository rule may
+  add a team or raise a count, never loosen. Whether someone may approve is `Reviews::Approve.refusal`, asked by every
+  endpoint that writes an approval; an approval belongs to one revision.
+- A new tag goes into `Semantic::Tag::ALL`, its label, the engine's `because` wording and `Policy::Describe::WORDS`.
+  When the classifier or the engine would answer differently for the same input, raise its `VERSION`.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`
@@ -125,3 +134,6 @@ shards build
 ```
 
 All three must pass. If a command fails, report its output; do not skip or delete the failing spec.
+
+The specs need PostgreSQL and Redis running. `spec/support/web.cr` has one test client for the whole run:
+`Web.signed_in_as(user)` signs that same client in as someone else, so call it again to act as an earlier person.

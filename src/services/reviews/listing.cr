@@ -1,11 +1,24 @@
 module Vintage
   module Reviews
-    # The open reviews of an organization that one person can read, newest activity first, each with its
-    # repository and its latest revision.
+    # The open reviews of an organization that one person can read, riskiest first and then by latest
+    # activity, each with its repository, its latest revision and the latest revision that has been read.
     class Listing
       LIMIT = 300
+      # Revisions classified by older rules that one request brings up to date.
+      REFRESH = 25
 
-      record Row, review : Review, repository : Repository, revision : Revision?
+      # `rated` is the latest revision whose diff has been read: the one the risk comes from.
+      record Row, review : Review, repository : Repository, revision : Revision?, rated : Revision? do
+        # nil while no revision of the review has been read.
+        def risk : Semantic::Risk?
+          rated.try { |revision| revision.risk ? Semantic::Risk.from(revision.risk) : nil }
+        end
+
+        # The revision an approval would go to: the latest one once it has been read.
+        def target : Revision?
+          rated if rated && (revision.try(&.id) == rated.try(&.id) || revision.try(&.failed?))
+        end
+      end
 
       def initialize(@organization : Organization, @access : Repositories::Access)
       end
@@ -20,10 +33,19 @@ module Vintage
         pairs = pairs.select { |_, repository| repository.name == repository_name } if repository_name
         ids = pairs.map { |review, _| review.id.not_nil! }
         latest = {} of Int64 => Revision
+        rated = {} of Int64 => Revision
         unless ids.empty?
-          Revision.where(review_id: ids).order(number: :asc).all.each { |revision| latest[revision.review_id] = revision }
+          Revision.where(review_id: ids).order(number: :asc).all.each do |revision|
+            latest[revision.review_id] = revision
+            rated[revision.review_id] = revision if revision.ready?
+          end
         end
-        pairs.map { |review, repository| Row.new(review, repository, latest[review.id.not_nil!]?) }
+        rated.each_value.select { |revision| revision.classified < Semantic::VERSION }.first(REFRESH).each do |revision|
+          Revisions::Classify.refresh(revision)
+        end
+        rows = pairs.map { |review, repository| Row.new(review, repository, latest[review.id.not_nil!]?, rated[review.id.not_nil!]?) }
+        # Stable: within one risk the order stays "latest activity first".
+        rows.sort_by! { |row| -(row.risk.try(&.value) || -1) }
       end
 
       # The repositories that have an open review the viewer can read, by name.

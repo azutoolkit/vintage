@@ -1,0 +1,70 @@
+module Vintage
+  module Policy
+    # Rules in words, for the settings page.
+    module Describe
+      WORDS = {
+        Semantic::Tag::SECURITY   => "security-sensitive",
+        Semantic::Tag::API        => "public API",
+        Semantic::Tag::LOGIC      => "logic",
+        Semantic::Tag::TESTS      => "test",
+        Semantic::Tag::MOVED      => "moved-code",
+        Semantic::Tag::GENERATED  => "generated-file",
+        Semantic::Tag::FORMATTING => "formatting",
+        Semantic::Tag::COMMENTS   => "comment and docs",
+      }
+
+      def self.when(rule : Rule) : String
+        return "Every change" if rule.unconditional?
+        parts = [] of String
+        paths = rule.paths.join(", ")
+        if !rule.tags.empty? && !rule.paths.empty?
+          parts << "#{words(rule.tags)} changes in files matching #{paths}"
+        elsif !rule.tags.empty?
+          parts << "any #{words(rule.tags)} change"
+        elsif !rule.paths.empty?
+          parts << "any file matching #{paths}"
+        end
+        parts << "every file has only #{words(rule.only_tags)} changes" unless rule.only_tags.empty?
+        text = parts.join(", and ")
+        "#{text[0].upcase}#{text[1..]}"
+      end
+
+      def self.then(rule : Rule) : String
+        approvals(rule.team, rule.approvals) + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
+      end
+
+      def self.approvals(team : String?, count : Int32) : String
+        return "No approval needed" if count == 0
+        "#{count} approval#{count == 1 ? "" : "s"} from #{team ? "@#{team}" : "a member with write access"}"
+      end
+
+      private def self.words(tags : Array(String)) : String
+        names = Semantic::Tag.sorted(tags).map { |tag| WORDS[tag]? || tag }
+        names.size > 1 ? "#{names[0..-2].join(", ")} or #{names.last}" : names.first? || ""
+      end
+    end
+
+    # The policy an owner starts from on an organization that has none.
+    EXAMPLE = <<-YAML
+      # One approval from a member with write access, unless a rule below asks for more.
+      default:
+        approvals: 1
+
+      rules:
+        - name: auth-logic
+          when:
+            paths: ["**/auth/**"]
+            tags: [security_sensitive, internal_logic]
+          require:
+            team: sec-team
+            approvals: 1
+
+        - name: public-api
+          when:
+            tags: [public_api_change]
+          require:
+            team: api-owners
+            approvals: 1
+      YAML
+  end
+end

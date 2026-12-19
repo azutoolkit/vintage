@@ -4,7 +4,9 @@ module Vintage
     include Azu::Templates::Renderable
 
     def initialize(@shell : Shell::Data, @organization : Organization, @repositories : Int64,
-                   @rows : Array(Reviews::Listing::Row), @filterable : Array(Repository), @filter : String?)
+                   @rows : Array(Reviews::Listing::Row), @filterable : Array(Repository), @filter : String?,
+                   @standing : Hash(Int64, Policy::Status) = {} of Int64 => Policy::Status,
+                   @batch : Array(String) = [] of String, @messages : Hash(String, String) = {} of String => String)
     end
 
     def render_html : String
@@ -12,15 +14,51 @@ module Vintage
         "repository_count" => @repositories,
         "suspended"        => @organization.state == Organization::SUSPENDED,
         "reviews"          => @rows.map { |row| row(row) },
+        "groups"           => groups,
         "filterable"       => @filterable.map { |repository| {"name" => repository.name, "selected" => repository.name == @filter} },
         "filter"           => @filter || "",
+        "messages"         => @messages,
+        "batch"            => {"count" => @batch.size, "reviews" => @batch.join(",")},
       })
+    end
+
+    GROUPS = {"high" => "Security and high-risk logic", "medium" => "Quick intent check", "low" => "Mechanical",
+              "" => "Not read yet", "approved" => "Approved"}
+
+    # The rows under one heading per risk, riskiest first; what is already approved comes last.
+    private def groups
+      GROUPS.compact_map do |key, title|
+        members = @rows.select { |row| group(row) == key }
+        members.empty? ? nil : {"key" => key, "title" => title, "reviews" => members.map { |member| row(member) }}
+      end
+    end
+
+    private def group(row : Reviews::Listing::Row) : String
+      status(row).try(&.satisfied?) ? "approved" : (row.risk.try(&.key) || "")
+    end
+
+    private def status(row : Reviews::Listing::Row) : Policy::Status?
+      row.target.try { |target| @standing[target.id.not_nil!]? }
+    end
+
+    # What the row says about approval, and whether that is good news.
+    private def approval(row : Reviews::Listing::Row) : {String, Bool}
+      return {"", false} unless status = status(row)
+      return {status.waived? ? "None needed" : "Approved", true} if status.satisfied?
+      {"Needs #{status.waiting_for}", false}
     end
 
     private def row(row : Reviews::Listing::Row)
       review = row.review
       revision = row.revision
+      risk = row.risk
+      approval, approved = approval(row)
       {
+        "approval"   => approval,
+        "approved"   => approved,
+        "risk"       => risk.try(&.key) || "",
+        "risk_label" => risk.try(&.label) || "",
+        "note"       => row.rated.try(&.note) || "",
         "href"       => "/#{@organization.slug}/reviews/#{review.number}",
         "label"      => review.label,
         "title"      => review.title,

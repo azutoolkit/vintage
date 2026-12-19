@@ -1,0 +1,72 @@
+module Vintage
+  module Reviews
+    # Where revisions stand against the policy: what each needs and which approvals count.
+    module Standing
+      # The status of each revision, by its id. Revisions that are not ready have none.
+      def self.for(organization : Organization, revisions : Array(Revision)) : Hash(Int64, Policy::Status)
+        ready = revisions.select(&.ready?)
+        result = {} of Int64 => Policy::Status
+        return result if ready.empty?
+
+        teams = Policy::Teams.for(organization)
+        approvals = Approval.where(revision_id: ready.map(&.id.not_nil!)).order(created_at: :asc).all.group_by(&.revision_id)
+        ready.each do |revision|
+          id = revision.id.not_nil!
+          requirements = Revisions::Judge.refresh(revision, organization)
+          result[id] = Policy::Status.for(requirements, approvals[id]? || [] of Approval, teams)
+        end
+        result
+      end
+
+      def self.of(organization : Organization, revision : Revision) : Policy::Status?
+        self.for(organization, [revision])[revision.id.not_nil!]?
+      end
+
+      # The revision an approval is given to: the latest one, unless reading it failed. nil while it is being read.
+      def self.target(revisions : Array(Revision)) : Revision?
+        candidate = revisions.reverse.find { |revision| !revision.failed? }
+        candidate if candidate && candidate.ready?
+      end
+    end
+
+    # Giving and taking back approvals.
+    module Approve
+      # Why `user` cannot approve `review` now, or nil when they can. `target` is `Standing.target`.
+      def self.refusal(review : Review, repository : Repository, target : Revision?, user : User, can_write : Bool) : String?
+        return "This review is #{review.status}; there is nothing to approve." unless review.open?
+        return "Nothing can be approved until the latest revision has been read." unless target
+        return "Sign in with GitHub to approve: approvals are counted by GitHub account." unless user.github_id
+        return "You opened this review. Someone else approves it." if review.author_user_id == user.id
+        return "Approving needs write access to #{repository.full_name} on GitHub." unless can_write
+        nil
+      end
+
+      # A revision may be approved in a batch when all of it is mechanical and it waits only for approvals
+      # that anyone with write access can give.
+      def self.batchable?(revision : Revision, status : Policy::Status) : Bool
+        Semantic::Risk.from(revision.risk).low? && !revision.risk.nil? && status.anyone_only?
+      end
+
+      def self.by(revision : Revision, user : User) : Approval?
+        user.github_id.try { |id| Approval.find_by(revision_id: revision.id.not_nil!, github_user_id: id) }
+      end
+
+      # Records the approval; giving it twice changes nothing.
+      def self.give(review : Review, revision : Revision, user : User) : Approval
+        by(revision, user) || begin
+          approval = Approval.new(review.id.not_nil!, revision.id.not_nil!, user.github_id.not_nil!, user.login || "user-#{user.github_id}", user.id)
+          approval.save!
+          review.touch
+          approval
+        end
+      end
+
+      def self.withdraw(review : Review, revision : Revision, user : User) : Bool
+        return false unless approval = by(revision, user)
+        approval.delete!
+        review.touch
+        true
+      end
+    end
+  end
+end
