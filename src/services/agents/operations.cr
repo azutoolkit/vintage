@@ -43,7 +43,8 @@ module Vintage
         latest = revisions.last?
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
-          latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review))
+          latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
+          review.pull_number.try { |pull| PullRequests.url(repository, pull) })
       end
 
       # The next instruction for the agent, waiting up to `wait` for one.

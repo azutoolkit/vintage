@@ -72,7 +72,7 @@ module Vintage
         "label"     => target.label,
         "revision"  => target.number,
         "state"     => state,
-        "headline"  => {"waived" => "No approval needed", "met" => "Approved", "waiting" => "Waiting for approval"}[state],
+        "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => "Approved", "waiting" => "Waiting for approval"}[state],
         "waived_by" => status.requirements.waived_by || "",
         "lines"     => status.lines.map { |line| line_data(line) },
         "problems"  => status.requirements.problems,
@@ -279,6 +279,12 @@ module Vintage
         "opened_at"   => review.created_at,
         "inbox"       => "/#{@organization.slug}/inbox",
         "repo_filter" => "/#{@organization.slug}/inbox?repository=#{URI.encode_www_form(repository.name)}",
+        "closed_by"   => review.closed_by || "",
+        "can_close"   => @verdict.can_close?,
+        "can_reopen"  => @verdict.can_reopen?,
+        "pull"        => review.pull_number || 0,
+        "pull_url"    => review.pull_number.try { |number| PullRequests.url(repository, number) } || "",
+        "pull_error"  => PullRequests.enabled?(repository) ? (review.pull_error || "") : "",
       }
     end
 

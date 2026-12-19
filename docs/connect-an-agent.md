@@ -90,6 +90,10 @@ A call that cannot be done as asked is answered as a tool result with `isError: 
 act on ("V-12 cannot land yet. Needs 1 approval from @api-owners, because …"). Only a malformed request or an
 unknown tool is a JSON-RPC error.
 
+Where a repository mirrors its reviews as GitHub pull requests, the feedback carries `pull_request_url`. It is
+there to link to: the review, its threads and its approvals are in Vintage, and an agent keeps working through
+these tools, not through the pull request.
+
 Vintage reads code from Git, never from the agent: `head` is a branch or commit the agent already pushed with the
 access it has. A branch that was never pushed shows up in the feedback as a revision in state `failed`, with why.
 

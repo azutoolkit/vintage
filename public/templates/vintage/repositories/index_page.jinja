@@ -24,7 +24,7 @@
       {% for r in repositories %}
       <div class="item repo-row" data-row>
         <span class="col gap-4 grow"><span class="mono strong">{{ r.full_name }}</span><span class="muted">{{ r.meta }}</span></span>
-        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}</span>
+        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}{% if r.pulls and not r.archived %}<span class="muted">Mirrored as pull requests</span>{% endif %}</span>
         {% if admin %}
         {% if r.archived %}<span class="w-80"></span>{% else %}
         <details class="reveal repo-form">
@@ -40,6 +40,12 @@
               <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false" placeholder="unit&#10;lint">{{ r.required }}</textarea>
               <span class="muted">One name per line, as GitHub shows them. Leave it empty to wait for every check that reports.</span></div>
             <div><button class="btn primary" type="submit">Save</button></div>
+          </form>
+          <form class="col gap-12 reveal-body reveal-more" action="{{ r.pulls_action }}" method="post">
+            {{ csrf_tag | safe }}
+            <label class="check"><input type="checkbox" name="mirror" value="on"{% if r.pulls %} checked{% endif %}><span>Mirror reviews as pull requests on GitHub</span></label>
+            <span class="muted">A review gets a pull request that carries its status, and a pull request opened on GitHub becomes a review. Comments stay in Vintage.</span>
+            <div><button class="btn" type="submit">Save</button></div>
           </form>
         </details>
         {% endif %}

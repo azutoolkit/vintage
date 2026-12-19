@@ -11,6 +11,12 @@ module Vintage
       # What the person with this GitHub login may do in `repository`.
       abstract def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
 
+      # A token for GitHub's API on behalf of `organization`, or nil where no GitHub stands behind this host:
+      # pull requests are mirrored, and checks asked for, only with one.
+      def api_token(organization : Organization) : String?
+        nil
+      end
+
       # Called when a commit was pushed to a landing branch for testing. GitHub starts CI by itself.
       def speculated(repository : Repository, mirror : Git::Mirror, sha : String) : Nil
       end
@@ -39,6 +45,10 @@ module Vintage
 
       def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
         @api.permission(token(organization), repository.full_name, login)
+      end
+
+      def api_token(organization : Organization) : String?
+        token(organization)
       end
 
       private def token(organization : Organization) : String

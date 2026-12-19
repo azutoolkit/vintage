@@ -41,6 +41,31 @@ module Vintage
     record Member, id : Int64, login : String, avatar_url : String?, admin : Bool = false
     record Team, id : Int64, slug : String, name : String
 
+    # A pull request as GitHub describes it, in its API answers and in its `pull_request` webhook.
+    record PullRequest, number : Int32, state : String, merged : Bool, draft : Bool, title : String, body : String,
+      head_ref : String, head_sha : String, head_repository : String?, base_ref : String, author : String,
+      html_url : String do
+      def self.from_json(data : JSON::Any) : PullRequest
+        new(
+          number: data["number"].as_i, state: data["state"].as_s,
+          merged: data["merged"]?.try(&.as_bool?) || !data["merged_at"]?.try(&.as_s?).nil?,
+          draft: data["draft"]?.try(&.as_bool?) || false,
+          title: data["title"].as_s, body: data["body"]?.try(&.as_s?) || "",
+          head_ref: data.dig("head", "ref").as_s, head_sha: data.dig("head", "sha").as_s,
+          head_repository: data.dig?("head", "repo", "full_name").try(&.as_s?),
+          base_ref: data.dig("base", "ref").as_s, author: data.dig?("user", "login").try(&.as_s?) || "ghost",
+          html_url: data["html_url"]?.try(&.as_s?) || "")
+      end
+
+      def open? : Bool
+        state == "open"
+      end
+    end
+
+    # What CI says about one commit: a check run or a commit status, in Vintage's words
+    # (`passed`, `failed`, `pending`).
+    record CommitCheck, name : String, state : String, summary : String? = nil
+
     enum Permission
       None
       Read
@@ -78,6 +103,18 @@ module Vintage
       abstract def team_members(token : String, org : String, team_slug : String) : Array(Member)
       # What `login` may do in the repository `full_name` (`owner/name`).
       abstract def permission(token : String, full_name : String, login : String) : Permission
+      # Opens a pull request from the branch `head` into `base`.
+      abstract def create_pull(token : String, full_name : String, title : String, head : String, base : String, body : String) : PullRequest
+      # Changes what is given; `state` is `open` or `closed`.
+      abstract def update_pull(token : String, full_name : String, number : Int32, title : String? = nil, body : String? = nil, state : String? = nil) : PullRequest
+      abstract def pull(token : String, full_name : String, number : Int32) : PullRequest
+      abstract def open_pulls(token : String, full_name : String) : Array(PullRequest)
+      # A comment on a pull request (GitHub files it under the issue of the same number).
+      abstract def comment(token : String, full_name : String, number : Int32, body : String) : Nil
+      # A commit status: `state` is `pending`, `success`, `failure` or `error`.
+      abstract def set_status(token : String, full_name : String, sha : String, state : String, description : String, target_url : String, context : String) : Nil
+      # Every check run and commit status of a commit.
+      abstract def commit_checks(token : String, full_name : String, sha : String) : Array(CommitCheck)
     end
 
     class_property api : Api { HttpApi.new }

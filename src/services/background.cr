@@ -29,6 +29,32 @@ module Vintage
       end
     end
 
+    # Brings a review's GitHub pull request in step with the review.
+    def self.mirror_pull(review_id : Int64) : Nil
+      if inline?
+        begin
+          PullRequests::Publish.new.run(review_id)
+        rescue ex : GitHub::Error | Git::Error | PullRequests::Publish::Busy
+          Log.warn { "The pull request of review #{review_id} was not written: #{ex.message}" }
+        end
+      else
+        MirrorPullRequestJob.enqueue(review_id: review_id)
+      end
+    end
+
+    # Reads a repository's open pull requests from GitHub and adopts what Vintage has not seen.
+    def self.sync_pulls(repository_id : Int64) : Nil
+      if inline?
+        begin
+          Repository.find?(repository_id).try { |repository| PullRequests::Adopt.new.catch_up(repository) }
+        rescue ex : GitHub::Error
+          Log.warn { "The pull requests of repository #{repository_id} were not read: #{ex.message}" }
+        end
+      else
+        SyncPullRequestsJob.enqueue(repository_id: repository_id)
+      end
+    end
+
     def self.derive_revision(revision_id : Int64) : Nil
       if inline?
         DeriveRevisionJob.new(revision_id).perform

@@ -1,0 +1,210 @@
+require "../../spec_helper"
+
+private record Yard, organization : Organization, ana : User, ben : User, repository : Repository,
+  workshop : Vintage::Hosts::Workshop
+
+private def github : FakeGitHub
+  Vintage::GitHub.api.as(FakeGitHub)
+end
+
+# acme/platform on a host with an installation token. `mirror: false` leaves the switch off.
+private def yard(mirror : Bool = true, landing : Bool = false) : Yard
+  Vintage::Hosts.current = TokenHost.new(Vintage::Hosts::Local.new(File.join(SCRATCH, "origin")))
+  Fixtures.app
+  ana = Fixtures.user("ana")
+  ben = Fixtures.user("ben")
+  organization = Fixtures.organization("acme", members: [ana, ben], repositories: ["platform"])
+  repository = Fixtures.repository(organization, "platform")
+  repository.pull_requests = mirror
+  repository.landing_enabled = landing
+  repository.save!
+  workshop = Vintage::Hosts::Workshop.for(Vintage::Hosts::Local.new(File.join(SCRATCH, "origin")), repository)
+  workshop.commit("main", "Start", {"README.md" => "# App\n", "src/app.rb" => "line 1\nline 2\n"})
+  Yard.new(organization, ana, ben, repository, workshop)
+end
+
+private def opened(yard : Yard, branch : String = "greeting", title : String = "Greet people") : Review
+  yard.workshop.commit(branch, title, {"src/#{branch}.rb" => "puts :hello\n"}, from: "main")
+  Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ana), title, branch,
+    intent: "Say hello at boot.", why: "People asked.").review
+end
+
+private def fresh(review : Review) : Review
+  Review.find!(review.id.not_nil!)
+end
+
+private def pull(yard : Yard, number : Int32 = 1) : Vintage::GitHub::PullRequest
+  github.pulls["acme/platform"].find! { |pull| pull.number == number }
+end
+
+private def approve(yard : Yard, review : Review) : Nil
+  Vintage::Reviews::Approve.give(review, Vintage::Landing::Queue.target(review).not_nil!, yard.ben)
+end
+
+describe Vintage::PullRequests::Publish do
+  it "opens a pull request for a new review, with its intent, a status block and a pending status" do
+    yard = yard()
+    review = opened(yard)
+
+    saved = fresh(review)
+    saved.pull_number.should eq 1
+    saved.pull_state.should eq "open"
+    saved.pull_error.should be_nil
+    saved.origin.should eq Review::VINTAGE
+
+    pull = pull(yard)
+    pull.title.should eq "Greet people"
+    pull.head_ref.should eq "greeting"
+    pull.base_ref.should eq "main"
+    pull.body.should start_with "Say hello at boot.\n\n**Why:** People asked."
+    pull.body.should contain Vintage::PullRequests::Body::START
+    pull.body.should contain "V-1 in Vintage"
+    pull.body.should contain "/acme/reviews/1"
+
+    sha, state, description, context = github.statuses.last
+    sha.should eq yard.workshop.tip("greeting")
+    state.should eq "pending"
+    context.should eq "vintage/review"
+    description.should_not be_empty
+  end
+
+  it "calls GitHub again only when what the pull request says has changed" do
+    yard = yard()
+    review = opened(yard)
+    before = github.calls.size
+
+    Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+    Vintage::Live.review(fresh(review), "review")
+
+    github.calls.size.should eq before
+  end
+
+  it "reports success and says approved once the review has its approvals" do
+    yard = yard()
+    review = opened(yard)
+
+    approve(yard, review)
+
+    github.statuses.last[1].should eq "success"
+    github.statuses.last[2].should eq "Approved in Vintage"
+    pull(yard).body.should contain "Approved in Vintage."
+    pull(yard).state.should eq "open"
+  end
+
+  it "keeps what the author wrote on GitHub around its own block when the review started there" do
+    yard = yard()
+    tip = yard.workshop.commit("fix", "Fix", {"src/fix.rb" => "1\n"}, from: "main")
+    github.open_pull("acme/platform", "Fix the thing", "fix", tip, body: "My own words.\n\n- [ ] a checklist")
+    Vintage::PullRequests::Adopt.new(github, Vintage::Hosts.current).catch_up(yard.repository)
+
+    body = pull(yard).body
+    body.should start_with "My own words.\n\n- [ ] a checklist"
+    body.scan(Vintage::PullRequests::Body::START).size.should eq 1
+
+    approve(yard, Review.find_by!(pull_number: 1))
+    again = pull(yard).body
+    again.should start_with "My own words.\n\n- [ ] a checklist"
+    again.scan(Vintage::PullRequests::Body::START).size.should eq 1
+    again.should contain "Approved in Vintage."
+    pull(yard).title.should eq "Fix the thing"
+  end
+
+  it "closes the pull request with the landed commit when the review lands" do
+    yard = yard(landing: true)
+    review = opened(yard)
+    approve(yard, review)
+
+    Vintage::Landing::Queue.request(yard.organization, fresh(review), yard.repository, "ben")
+    Vintage::Background.land(yard.repository.id.not_nil!)
+
+    fresh(review).status.should eq Review::LANDED
+    landed = yard.workshop.tip("main").not_nil!
+    pull(yard).state.should eq "closed"
+    fresh(review).pull_state.should eq "closed"
+    github.comments.size.should eq 1
+    github.comments.last[2].should contain "Landed on `main` as `#{landed[0, 7]}`"
+    pull(yard).body.should contain "Landed on `main` as `#{landed[0, 7]}`"
+    github.statuses.last[1].should eq "success"
+  end
+
+  it "closes the pull request when the review is closed, and opens it again with the review" do
+    yard = yard()
+    review = opened(yard)
+
+    Vintage::Reviews::Close.run(fresh(review), "ana")
+    pull(yard).state.should eq "closed"
+    github.comments.last[2].should eq "The review was closed by `ana`."
+
+    Vintage::Reviews::Close.reopen(fresh(review))
+    pull(yard).state.should eq "open"
+    fresh(review).pull_state.should eq "open"
+    github.comments.size.should eq 1
+  end
+
+  it "pushes a branch of its own for a review of a bare commit, and removes it when the review ends" do
+    yard = yard()
+    tip = yard.workshop.commit("scratch", "Loose", {"src/loose.rb" => "1\n"}, from: "main")
+    yard.workshop.delete_branch("scratch")
+    yard.workshop.commit("keep", "Keep the commit reachable", {"src/loose.rb" => "1\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ana), "A bare commit", yard.workshop.tip("keep").not_nil!).review
+
+    saved = fresh(review)
+    saved.pull_branch.should eq "vintage/review/1"
+    pull(yard).head_ref.should eq "vintage/review/1"
+    yard.workshop.tip("vintage/review/1").should eq yard.workshop.tip("keep")
+
+    Vintage::Reviews::Close.run(saved, "ana")
+    yard.workshop.tip("vintage/review/1").should be_nil
+  end
+
+  it "adopts the open pull request of the same branch instead of failing" do
+    yard = yard()
+    tip = yard.workshop.commit("greeting", "Greet", {"src/greeting.rb" => "puts :hello\n"}, from: "main")
+    yard.repository.pull_requests = false
+    yard.repository.save!
+    review = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ana), "Greet people", "greeting").review
+    github.open_pull("acme/platform", "By hand", "greeting", tip, body: "Opened by hand.")
+    yard.repository.pull_requests = true
+    yard.repository.save!
+
+    Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+
+    fresh(review).pull_number.should eq 1
+    github.pulls["acme/platform"].size.should eq 1
+    pull(yard).body.should start_with "Opened by hand."
+    pull(yard).body.should contain "V-1 in Vintage"
+  end
+
+  it "stores what GitHub refused, shows nothing else, and clears it when a later try succeeds" do
+    yard = yard()
+    github.failure = Vintage::GitHub::Error.new(403, "GitHub answered 403: Resource not accessible by integration")
+    review = opened(yard)
+
+    fresh(review).pull_number.should be_nil
+    fresh(review).pull_error.should eq "GitHub answered 403: Resource not accessible by integration"
+
+    github.failure = nil
+    Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+    fresh(review).pull_number.should eq 1
+    fresh(review).pull_error.should be_nil
+  end
+
+  it "does not notify the people a policy sentence names" do
+    Vintage::PullRequests::Body.quiet("One approval from @acme/payments or @dkim.").should eq "One approval from `@acme/payments` or `@dkim`."
+    Vintage::PullRequests::Body.quiet("Mail ana@example.test, see `@dkim`.").should eq "Mail ana@example.test, see `@dkim`."
+  end
+
+  it "writes nothing for a repository whose switch is off, or on a host without GitHub" do
+    yard = yard(mirror: false)
+    review = opened(yard)
+    fresh(review).pull_number.should be_nil
+    github.calls.should be_empty
+
+    yard.repository.pull_requests = true
+    yard.repository.save!
+    Vintage::Hosts.current = Vintage::Hosts::Local.new(File.join(SCRATCH, "origin"))
+    Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+    fresh(review).pull_number.should be_nil
+    github.calls.should be_empty
+  end
+end

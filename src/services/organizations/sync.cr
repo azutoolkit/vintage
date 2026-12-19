@@ -13,7 +13,16 @@ module Vintage
       def run(installation_id : Int64) : Organization
         app = GitHub::Credentials.current!.identity
         snapshot = read(app, installation_id)
-        VintageDB.transaction { write(snapshot) }.as(Organization)
+        organization = VintageDB.transaction { write(snapshot) }.as(Organization)
+        catch_up(organization)
+        organization
+      end
+
+      # Pull requests opened while no webhook reached Vintage become reviews now, where a repository mirrors them.
+      private def catch_up(organization : Organization) : Nil
+        Repository.where(organization_id: organization.id.not_nil!, pull_requests: true, state: Repository::ACTIVE).all.each do |repository|
+          Background.sync_pulls(repository.id.not_nil!)
+        end
       end
 
       private def read(app : GitHub::AppIdentity, installation_id : Int64) : Snapshot

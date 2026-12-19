@@ -31,6 +31,8 @@ module Vintage
           push(delivery)
         when "check_run", "status"
           check(delivery)
+        when "pull_request"
+          pull_request(delivery)
         when "ping"
           WebhookDelivery::PROCESSED
         else
@@ -69,6 +71,18 @@ module Vintage
           revise(review, author, commit)
         end
         revised > 0 ? WebhookDelivery::PROCESSED : WebhookDelivery::IGNORED
+      end
+
+      # A pull request was opened, pushed to, renamed, closed or merged on GitHub.
+      private def pull_request(delivery : WebhookDelivery) : String
+        payload = JSON.parse(delivery.payload)
+        github_id = payload.dig?("repository", "id").try(&.as_i64?)
+        repository = github_id.try { |id| Repository.find_by(github_id: id, state: Repository::ACTIVE) }
+        data = payload["pull_request"]?
+        return WebhookDelivery::IGNORED unless repository && data
+        sender = payload.dig?("sender", "login").try(&.as_s?) || "someone on GitHub"
+        changed = PullRequests::Adopt.new(@api).event(repository, delivery.action || "", GitHub::PullRequest.from_json(data), sender)
+        changed ? WebhookDelivery::PROCESSED : WebhookDelivery::IGNORED
       end
 
       # A check run or a commit status: what CI says about one commit.

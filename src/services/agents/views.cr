@@ -48,7 +48,8 @@ module Vintage
 
       record Feedback, review : String, number : Int32, title : String, status : String, repository : String,
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
-        policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo) do
+        policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
+        pull_request_url : String? = nil do
         include JSON::Serializable
       end
 

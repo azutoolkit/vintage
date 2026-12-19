@@ -510,6 +510,7 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 /* An open form drops to its own line: the columns above it stay where they were. */
 .repo-row:has(> .repo-form[open]) > .w-260 { margin-right: 98px; }
 .repo-form > .reveal-body { max-width: 560px; padding: 14px 0 6px; }
+.repo-form > .reveal-more { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .plain-list { margin: 0; padding: 4px 20px 16px 38px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
 .need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
 .needs.ruled { border-top: 1px solid var(--line); }

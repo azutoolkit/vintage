@@ -10,11 +10,13 @@ module Vintage
     # - contents (write): fetch code into the mirror, push landing and bisect branches, move the default branch
     # - metadata (read): list the installation's repositories
     # - checks (read), statuses (write): read CI results on a landing branch, report Vintage's own state
+    # - pull requests (write): mirror a review as a pull request, and read the ones opened on GitHub
     # - members (read, organization): members and teams, who decide what a person may review and approve
     module Manifest
-      PERMISSIONS = {"contents" => "write", "metadata" => "read", "checks" => "read", "statuses" => "write", "members" => "read"}
+      PERMISSIONS = {"contents" => "write", "metadata" => "read", "checks" => "read", "statuses" => "write",
+                     "pull_requests" => "write", "members" => "read"}
       # `installation` and `installation_repositories` are sent to every app and cannot be listed here.
-      EVENTS = %w[check_run check_suite status push repository membership organization team]
+      EVENTS = %w[check_run check_suite status push pull_request repository membership organization team]
 
       def self.app_url : String
         ENV.fetch("APP_URL", "http://localhost:4000").rstrip('/')

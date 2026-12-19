@@ -373,6 +373,32 @@ through Vintage instead of a merge button.
 
 The worker runs the queue; each repository is stepped by one process at a time.
 
+### Pull requests
+
+Off by default, per repository: Settings, Repositories, **Change**, "Mirror reviews as pull requests on GitHub"
+(owners only, since it writes to GitHub). With it on, a review and a pull request are two views of one change:
+
+- **A review gets a pull request.** Its title is the review's; its body is the intent, the why and the claims,
+  followed by a block Vintage keeps current (a link to the review, the revision, the risk, what is still needed).
+  Only that block, between `<!-- vintage:start -->` and `<!-- vintage:end -->`, is ever replaced. A review of a
+  bare commit gets a branch `vintage/review/<number>`, removed when the review ends.
+- **A commit status `vintage/review`** on the head commit: pending with what the policy still needs, success once
+  approved. A branch protection rule can require it.
+- **A pull request opened on GitHub becomes a review**, with its author (matched by GitHub login) and its
+  description as the intent. New commits add revisions; a new title is taken over; closing it closes the review;
+  merging it on GitHub marks the review landed outside Vintage and takes it out of the queue. Drafts wait until
+  they are ready. Pull requests from forks are not adopted: Vintage reads code from the repository itself.
+- **Landing closes the pull request** with a comment naming the landed commit. Vintage lands a change as one new
+  commit, so GitHub shows "closed", not "merged". Closing a review in Vintage (**Close review** on its page, for
+  its author or anyone with write access) closes the pull request too; reopening opens it again.
+- **Comments stay in Vintage.** Threads, approvals and instructions to agents are not copied to GitHub, and
+  comments made on GitHub are not read.
+
+Vintage calls GitHub only when what the pull request should say has changed. When GitHub refuses, the review says
+so in one line and the worker tries again. The app needs the **Pull requests: read and write** permission and
+the **Pull request** event: an app created by `/setup` before this existed asks its owner to accept them once
+(GitHub, the organization's settings, GitHub Apps, **Review request**), or add both by hand in the app's settings.
+
 ### Live updates
 
 An open review page and the inbox update themselves: a new comment, an approval, a resolved thread, a revision

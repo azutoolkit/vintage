@@ -10,6 +10,7 @@ module Vintage
       {"name" => "Read and write repository contents", "why" => "Mirror the code, push tested merges and its own vintage/* branches"},
       {"name" => "Read checks and commit statuses", "why" => "Know when CI passed on a speculative merge and on the default branch"},
       {"name" => "Write commit statuses", "why" => "Show the review state on a commit"},
+      {"name" => "Read and write pull requests", "why" => "Mirror a review as a pull request, where a repository asks for it"},
       {"name" => "Read organization members and teams", "why" => "Know who can approve what"},
       {"name" => "Receive webhooks", "why" => "Hear about pushes, checks and membership changes as they happen"},
     ]

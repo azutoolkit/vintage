@@ -22,6 +22,8 @@ class Repository
   property ci_mode : String = Repository::CHECKS
   # The checks that must pass, one name per line. Empty: every check that reports.
   property required_checks : String = ""
+  # Reviews are mirrored as GitHub pull requests, and pull requests opened on GitHub become reviews.
+  property pull_requests : Bool = false
   property state : String = Repository::ACTIVE
   property fetched_at : Time?
   property fetch_error : String?

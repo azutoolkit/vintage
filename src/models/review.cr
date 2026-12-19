@@ -12,6 +12,10 @@ class Review
   USER  = "user"
   AGENT = "agent"
 
+  # Where a review was opened: in Vintage, or on GitHub as a pull request Vintage adopted.
+  VINTAGE = "vintage"
+  GITHUB  = "github"
+
   property organization_id : Int64
   property repository_id : Int64
   property number : Int32
@@ -30,6 +34,16 @@ class Review
   # Set when someone asked for the review to be landed; the landing queue takes it from there.
   property land_requested_at : Time?
   property land_requested_by : String?
+  property origin : String = Review::VINTAGE
+  # The GitHub pull request this review is mirrored as (`PullRequests::Publish` keeps it in step).
+  property pull_number : Int32?
+  property pull_state : String?
+  # The branch Vintage pushed for the pull request, when the review follows no branch of its own.
+  property pull_branch : String?
+  property pull_digest : String?
+  property pull_error : String?
+  property closed_at : Time?
+  property closed_by : String?
   property created_at : Time?
   property updated_at : Time?
 
@@ -43,6 +57,10 @@ class Review
 
   def open? : Bool
     status == OPEN
+  end
+
+  def closed? : Bool
+    status == CLOSED
   end
 
   def by_agent? : Bool

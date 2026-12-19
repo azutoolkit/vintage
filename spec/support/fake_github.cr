@@ -15,6 +15,11 @@ class FakeGitHub < Vintage::GitHub::Api
   end
 
   getter installations = {} of Int64 => Org
+  # Pull requests per repository (`owner/name`), with what was said and reported on them.
+  getter pulls = {} of String => Array(Vintage::GitHub::PullRequest)
+  getter comments = [] of {String, Int32, String}
+  getter statuses = [] of {String, String, String, String}
+  getter checks = {} of String => Array(Vintage::GitHub::CommitCheck)
   getter calls = [] of String
   property registration : Vintage::GitHub::AppRegistration?
   property failure : Vintage::GitHub::Error?
@@ -96,6 +101,65 @@ class FakeGitHub < Vintage::GitHub::Api
     org = org(token)
     org.permissions[{full_name, login}]? ||
       (org.members.any? { |m| m.login == login } ? Vintage::GitHub::Permission::Read : Vintage::GitHub::Permission::None)
+  end
+
+  # A pull request someone opened on GitHub. `head_repository` differs from `full_name` for a fork.
+  def open_pull(full_name : String, title : String, head : String, sha : String, base : String = "main",
+                body : String = "", author : String = "ana", draft : Bool = false,
+                head_repository : String = full_name) : Vintage::GitHub::PullRequest
+    list = pulls[full_name] ||= [] of Vintage::GitHub::PullRequest
+    pull = Vintage::GitHub::PullRequest.new(list.size + 1, "open", false, draft, title, body, head, sha, head_repository,
+      base, author, "https://github.com/#{full_name}/pull/#{list.size + 1}")
+    list << pull
+    pull
+  end
+
+  # Replaces the stored pull request with a changed copy and returns it.
+  def change_pull(full_name : String, number : Int32, & : Vintage::GitHub::PullRequest -> Vintage::GitHub::PullRequest) : Vintage::GitHub::PullRequest
+    list = pulls[full_name]
+    index = list.index! { |pull| pull.number == number }
+    list[index] = yield list[index]
+  end
+
+  def create_pull(token : String, full_name : String, title : String, head : String, base : String, body : String) : Vintage::GitHub::PullRequest
+    record "create_pull #{full_name} #{head}"
+    if (pulls[full_name]? || [] of Vintage::GitHub::PullRequest).any? { |pull| pull.open? && pull.head_ref == head && pull.base_ref == base }
+      raise Vintage::GitHub::Error.new(422, "GitHub answered 422: A pull request already exists for #{head}")
+    end
+    open_pull(full_name, title, head, "0" * 40, base, body, author: "vintage-for-acme[bot]")
+  end
+
+  def update_pull(token : String, full_name : String, number : Int32, title : String? = nil, body : String? = nil,
+                  state : String? = nil) : Vintage::GitHub::PullRequest
+    record "update_pull #{full_name}##{number}"
+    pull(token, full_name, number)
+    change_pull(full_name, number) { |pull| pull.copy_with(title: title || pull.title, body: body || pull.body, state: state || pull.state) }
+  end
+
+  def pull(token : String, full_name : String, number : Int32) : Vintage::GitHub::PullRequest
+    record "pull #{full_name}##{number}"
+    pulls[full_name]?.try(&.find { |pull| pull.number == number }) || raise Vintage::GitHub::Error.new(404, "GitHub answered 404: Not Found")
+  end
+
+  def open_pulls(token : String, full_name : String) : Array(Vintage::GitHub::PullRequest)
+    record "open_pulls #{full_name}"
+    (pulls[full_name]? || [] of Vintage::GitHub::PullRequest).select(&.open?)
+  end
+
+  def comment(token : String, full_name : String, number : Int32, body : String) : Nil
+    record "comment #{full_name}##{number}"
+    comments << {full_name, number, body}
+  end
+
+  def set_status(token : String, full_name : String, sha : String, state : String, description : String,
+                 target_url : String, context : String) : Nil
+    record "set_status #{full_name} #{state}"
+    statuses << {sha, state, description, context}
+  end
+
+  def commit_checks(token : String, full_name : String, sha : String) : Array(Vintage::GitHub::CommitCheck)
+    record "commit_checks #{full_name}"
+    checks[sha]? || [] of Vintage::GitHub::CommitCheck
   end
 
   private def record(call : String) : Nil

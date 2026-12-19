@@ -99,3 +99,25 @@ class DenyingHost < Vintage::Hosts::Host
     @denied.includes?(login) ? Vintage::GitHub::Permission::None : @host.permission(organization, repository, login)
   end
 end
+
+# The local host with an installation token, as a repository on GitHub has: reviews can be mirrored as pull requests.
+class TokenHost < Vintage::Hosts::Host
+  def initialize(@host : Vintage::Hosts::Local)
+  end
+
+  def remote(organization : Organization, repository : Repository) : Vintage::Git::Remote
+    @host.remote(organization, repository)
+  end
+
+  def permission(organization : Organization, repository : Repository, login : String) : Vintage::GitHub::Permission
+    @host.permission(organization, repository, login)
+  end
+
+  def api_token(organization : Organization) : String?
+    "token-#{organization.installation_id}"
+  end
+
+  def speculated(repository : Repository, mirror : Vintage::Git::Mirror, sha : String) : Nil
+    @host.speculated(repository, mirror, sha)
+  end
+end

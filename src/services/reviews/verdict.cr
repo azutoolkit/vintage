@@ -11,11 +11,16 @@ module Vintage
       getter refusal : String?
       # What an approval by the viewer would leave open: "" when it would complete the review.
       getter remaining : String = ""
+      # Whether the viewer may close the review, or reopen a closed one.
+      getter? can_close : Bool = false
+      getter? can_reopen : Bool = false
 
       def initialize(organization : Organization, review : Review, repository : Repository, revisions : Array(Revision),
                      user : User, can_write : Bool)
         @target = target = Standing.target(revisions)
         @refusal = Approve.refusal(review, repository, target, user, can_write)
+        @can_close = Close.refusal(review, user, can_write).nil?
+        @can_reopen = Close.reopen_refusal(review, user, can_write).nil?
         return unless target
         @status = status = Standing.of(organization, target)
         return unless status

@@ -71,6 +71,56 @@ module Vintage
         Permission::None
       end
 
+      def create_pull(token : String, full_name : String, title : String, head : String, base : String, body : String) : PullRequest
+        data = request("POST", "#{repo(full_name)}/pulls", token, {title: title, head: head, base: base, body: body}.to_json)
+        PullRequest.from_json(data)
+      end
+
+      def update_pull(token : String, full_name : String, number : Int32, title : String? = nil, body : String? = nil, state : String? = nil) : PullRequest
+        changes = {} of String => String
+        title.try { |value| changes["title"] = value }
+        body.try { |value| changes["body"] = value }
+        state.try { |value| changes["state"] = value }
+        PullRequest.from_json(request("PATCH", "#{repo(full_name)}/pulls/#{number}", token, changes.to_json))
+      end
+
+      def pull(token : String, full_name : String, number : Int32) : PullRequest
+        PullRequest.from_json(request("GET", "#{repo(full_name)}/pulls/#{number}", token))
+      end
+
+      def open_pulls(token : String, full_name : String) : Array(PullRequest)
+        pages("#{repo(full_name)}/pulls?state=open", token).map { |row| PullRequest.from_json(row) }
+      end
+
+      def comment(token : String, full_name : String, number : Int32, body : String) : Nil
+        request("POST", "#{repo(full_name)}/issues/#{number}/comments", token, {body: body}.to_json)
+      end
+
+      def set_status(token : String, full_name : String, sha : String, state : String, description : String, target_url : String, context : String) : Nil
+        body = {state: state, description: description, target_url: target_url, context: context}.to_json
+        request("POST", "#{repo(full_name)}/statuses/#{URI.encode_path_segment(sha)}", token, body)
+      end
+
+      def commit_checks(token : String, full_name : String, sha : String) : Array(CommitCheck)
+        commit = "#{repo(full_name)}/commits/#{URI.encode_path_segment(sha)}"
+        runs = pages("#{commit}/check-runs", token, "check_runs").map do |run|
+          finished = run["status"]?.try(&.as_s?) == "completed"
+          conclusion = run["conclusion"]?.try(&.as_s?) || ""
+          state = finished ? (conclusion.in?("success", "neutral", "skipped") ? "passed" : "failed") : "pending"
+          CommitCheck.new(run["name"].as_s, state, state == "failed" ? "GitHub reported: #{conclusion}" : nil)
+        end
+        statuses = request("GET", "#{commit}/status", token)["statuses"]?.try(&.as_a?) || [] of JSON::Any
+        runs + statuses.map do |status|
+          state = {"success" => "passed", "pending" => "pending"}.fetch(status["state"]?.try(&.as_s?) || "", "failed")
+          CommitCheck.new(status["context"].as_s, state, status["description"]?.try(&.as_s?))
+        end
+      end
+
+      private def repo(full_name : String) : String
+        owner, _, name = full_name.partition('/')
+        "/repos/#{URI.encode_path_segment(owner)}/#{URI.encode_path_segment(name)}"
+      end
+
       private def app_token(app : AppIdentity) : String
         AppJwt.token(app.id, app.private_key)
       end
@@ -98,7 +148,7 @@ module Vintage
         rows
       end
 
-      private def request(method : String, path : String, token : String?) : JSON::Any
+      private def request(method : String, path : String, token : String?, body : String? = nil) : JSON::Any
         headers = HTTP::Headers{
           "Accept"               => "application/vnd.github+json",
           "X-GitHub-Api-Version" => "2022-11-28",
@@ -109,7 +159,8 @@ module Vintage
         client = HTTP::Client.new(uri)
         client.connect_timeout = TIMEOUT
         client.read_timeout = TIMEOUT
-        response = client.exec(method, uri.request_target, headers)
+        headers["Content-Type"] = "application/json" if body
+        response = client.exec(method, uri.request_target, headers, body)
         # The path only: a token is never in it, and GitHub's message never repeats one.
         raise Error.new(response.status_code, "GitHub answered #{response.status_code} to #{method} #{uri.path}: #{message(response.body)}") unless response.success?
         response.body.empty? ? JSON::Any.new(nil) : JSON.parse(response.body)

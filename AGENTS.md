@@ -86,6 +86,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
 | `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
+| `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
@@ -127,6 +128,12 @@ Read it there instead of answering from memory: these libraries change between r
   repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). The model
   for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
+- GitHub is written to only through `Vintage::GitHub::Api` (the fake in `spec/support/fake_github.cr` implements every
+  method), and a pull request only by `PullRequests::Publish`, for a repository whose `pull_requests` switch is on.
+  It is triggered by `Live.review` (kinds in `PullRequests::KINDS`), is safe to repeat (it compares a digest of what
+  the pull request should say) and announces itself with the kind `pull`, which never triggers it again. `Adopt`
+  never takes a pull request the app opened, one from a fork, or one from a `vintage/` branch. A review ends
+  through `Reviews::Close` (closed, reopened, merged elsewhere), never by setting its status.
 - A page endpoint includes `Authentication` (or `Tenancy`) and asks for the CSRF field with `csrf_tag` before it
   renders. That keeps the token the visitor already holds (`FormToken`): Azu would otherwise sign a new one for
   every page, and the forms of a page that is already open (after a live refresh, or in another tab) would be refused.

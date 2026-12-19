@@ -12,7 +12,8 @@
       {% if risk.key != "" %}<span class="risk {{ risk.key }}" title="{{ risk.note }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ risk.label }}</span>{% endif %}
       <span>opened {{ review.opened_at | time_ago }}</span>
       {% if review.source != "" %}<span class="mono">{{ review.source }} → {{ review.target }}</span>{% else %}<span>for <span class="mono">{{ review.target }}</span></span>{% endif %}
-      {% if not review.open %}<span class="chip">{{ review.status | capitalize }}</span>{% endif %}
+      {% if review.pull_url != "" %}<a class="link" href="{{ review.pull_url }}" rel="noopener" title="This review is mirrored as a pull request on GitHub">PR #{{ review.pull }}</a>{% endif %}
+      {% if not review.open %}<span class="chip">{{ review.status | capitalize }}{% if review.status == "closed" and review.closed_by != "" %} by {{ review.closed_by }}{% endif %}</span>{% endif %}
     </p>
   </div>
   {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
@@ -79,7 +80,7 @@
       {% endif %}
       {% if approval.shown and approval.lines | length > 0 %}
       <div class="claims">
-        <h2 class="cap">What {{ approval.label }} needs before it can land</h2>
+        <h2 class="cap">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% else %}What {{ approval.label }} needs before it can land{% endif %}</h2>
         <ul class="claim-list">
           {% for n in approval.lines %}
           <li class="need plain{% if n.met %} met{% endif %}">
@@ -306,7 +307,14 @@
         <dt>Compared with</dt><dd class="mono">{{ revision.base }}</dd>
         <dt>Size</dt><dd>{{ revision.files }} {% if revision.files == 1 %}file{% else %}files{% endif %}, <span class="t-ok">+{{ revision.additions }}</span> <span class="t-bad">−{{ revision.deletions }}</span></dd>
         {% endif %}
+        {% if review.pull_url != "" %}<dt>Pull request</dt><dd><a class="link" href="{{ review.pull_url }}" rel="noopener">#{{ review.pull }} on GitHub</a></dd>{% endif %}
       </dl>
+      {% if review.pull_error != "" %}<p class="panel-note t-hi" role="status">The pull request on GitHub is out of date: {{ review.pull_error }}</p>{% endif %}
+      {% if review.can_close %}
+      <form class="panel-foot col gap-8" action="{{ base }}/close" method="post">{{ csrf_tag | safe }}<div><button class="btn small" type="submit" data-command="Close this review">Close review</button></div><span class="muted">Ends the review without landing it.</span></form>
+      {% elif review.can_reopen %}
+      <form class="panel-foot" action="{{ base }}/reopen" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Reopen this review">Reopen review</button></form>
+      {% endif %}
     </section>
   </aside>
 </div>

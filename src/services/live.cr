@@ -11,10 +11,12 @@ module Vintage
       "org:#{organization_id}:inbox"
     end
 
-    # Something about `review` changed: its own page and its organization's inbox hear it.
+    # Something about `review` changed: its own page and its organization's inbox hear it, and so does its
+    # pull request on GitHub where the repository mirrors reviews.
     def self.review(review : Review, kind : String) : Nil
       publish(review_topic(review.id.not_nil!), kind)
       publish(inbox_topic(review.organization_id), kind)
+      PullRequests.touch(review, kind)
     end
 
     def self.landing_topic(organization_id : Int64) : String

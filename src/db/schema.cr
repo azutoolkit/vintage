@@ -221,6 +221,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :fetch_error, null: true
     text :ci_mode, default: "'checks'::character varying"
     text :required_checks, default: "''::character varying"
+    boolean :pull_requests, default: "false"
     timestamps
     index [:organization_id, :name], name: "idx_repositories_org_name"
     index [:organization_id]
@@ -246,6 +247,14 @@ VintageDB = Azu::CQL.schema :vintage_db do
     integer :revision_count, default: "0"
     timestamp :land_requested_at, null: true
     text :land_requested_by, null: true
+    text :origin, default: "'vintage'::character varying"
+    integer :pull_number, null: true
+    text :pull_state, null: true
+    text :pull_branch, null: true
+    text :pull_digest, null: true
+    text :pull_error, null: true
+    timestamp :closed_at, null: true
+    text :closed_by, null: true
     timestamps
     index [:organization_id, :status], name: "idx_reviews_org_status"
     index [:organization_id]
