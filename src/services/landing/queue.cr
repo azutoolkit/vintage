@@ -87,10 +87,11 @@ module Vintage
       # Takes the request back. A change already under test leaves its batch, which is tested again without it.
       def self.cancel(review : Review, repository : Repository, by : String) : Nil
         Review.where(id: review.id.not_nil!).update_all(land_requested_at: nil, land_requested_by: nil, updated_at: Time.utc)
-        LandingEntry.where(review_id: review.id.not_nil!, state: LandingEntry::LIVE).all.each do |entry|
-          finish(entry, LandingEntry::CANCELLED, "Taken out of the queue by #{by}.")
-        end
-        Feed.add(repository, "cancelled", "#{review.label} was taken out of the queue by #{by}.", review)
+        entries = LandingEntry.where(review_id: review.id.not_nil!, state: LandingEntry::LIVE).all
+        entries.each { |entry| finish(entry, LandingEntry::CANCELLED, "Taken out of the queue by #{by}.") }
+        # A request made before the approvals never reached the line.
+        line = entries.empty? ? "#{by} took back the request to land #{review.label}." : "#{review.label} was taken out of the queue by #{by}."
+        Feed.add(repository, "cancelled", line, review)
         Live.review(review, "landing")
         Background.land(repository.id.not_nil!)
       end

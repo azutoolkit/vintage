@@ -426,7 +426,22 @@ describe Vintage::Landing::Orchestrator do
     yard.main.should eq before
     Review.find!(review.id.not_nil!).land_requested_at.should be_nil
     entry(review).state.should eq LandingEntry::CANCELLED
+    feed(yard).should contain "V-1 was taken out of the queue by ben."
     yard.workshop.tip("vintage/landing/1").should be_nil
+  end
+
+  # Seen on the first live run: a request made before the approval was taken back, and the activity said the
+  # review had left a queue it was never in.
+  it "says a request was taken back, not that the review left the queue, when it was never in line" do
+    yard = yard()
+    review = change(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review).should eq "V-1 lands as soon as it has its approvals."
+
+    Vintage::Landing::Queue.cancel(Review.find!(review.id.not_nil!), yard.repository, "ben")
+
+    Review.find!(review.id.not_nil!).land_requested_at.should be_nil
+    feed(yard).should contain "ben took back the request to land V-1."
+    feed(yard).should_not contain "queue"
   end
 
   it "gives up on checks that never report" do
