@@ -64,10 +64,11 @@ stand-in for GitHub, and it ran against the real GitHub for the first time on 20
 - **Worked against GitHub:** the app created from the manifest without a webhook, sign-in, reviews mirrored as
   pull requests with the `vintage/review` status, approval, landing through a tested `vintage/landing/...` branch
   (four times), a landing that failed its check and left `main` alone, a pull request opened by hand adopted as
-  a review and closed with it, an instruction to an agent answered with a new revision.
+  a review and closed with it, an instruction to an agent answered with a new revision, a conflict between two
+  reviews repaired by the agent.
 - **Not exercised yet:** webhook delivery (the run was on `localhost`, where Vintage polls GitHub instead), two
-  reviews landing in one batch, a conflict with the default branch, a second commit on a pull request opened by
-  hand, branch protection or rulesets on the default branch, more than one organization, and anything larger
+  reviews landing in one batch, a second commit on a pull request opened by hand, a pull request merged on
+  GitHub, a revert, a repository's own policy file, branch protection or rulesets on the default branch, more than one organization, and anything larger
   than a toy repository.
 
 Run the first installation once on your own setup before you invite an organization: it takes about twenty
