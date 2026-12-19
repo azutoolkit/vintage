@@ -13,6 +13,10 @@ added=0
 
 for file in "$source_dir"/*.crt; do
   [ -f "$file" ] || continue
+  if [ ! -s "$file" ]; then
+    echo "$(basename "$file") is empty: the export found no certificate. Check the name it searched for." >&2
+    exit 1
+  fi
   found=$(grep -c -e '-----BEGIN CERTIFICATE-----' "$file" || true)
   if [ "$found" = 0 ]; then
     echo "$(basename "$file") holds no PEM certificate. A binary (DER) one converts with:" >&2

@@ -55,11 +55,18 @@ docker run --rm crystallang/crystal:1.22.1 sh -c 'openssl s_client -connect gith
 Put that authority's certificate in `deploy/certs/` as PEM text in a file ending in `.crt` (one file may hold
 several; the folder is git-ignored) and run the `up` command again. The image then trusts it while it builds
 and while it runs, so the app reaches GitHub too. On macOS the System keychain holds such a certificate, and
-this writes every one whose name contains the word you give:
+this writes every one whose name contains the word you give. Replace `Zscaler` with a word from the names the
+first command printed:
 
 ```bash
-security find-certificate -a -c "WORD" -p /Library/Keychains/System.keychain > deploy/certs/network.crt
+security find-certificate -a -c "Zscaler" -p /Library/Keychains/System.keychain > deploy/certs/network.crt
 ```
+
+```bash
+grep -c "BEGIN CERTIFICATE" deploy/certs/network.crt
+```
+
+The second command counts what was written; 0 means no certificate has that word in its name.
 
 Elsewhere, ask whoever runs the network for its root certificate, or export it from your system's certificate
 store. A binary (DER) file is refused with the command that converts it.
