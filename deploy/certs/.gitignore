@@ -1,0 +1,3 @@
+# Certificates of your own network, never committed. See ../trust-certs.sh.
+*
+!.gitignore

@@ -24,7 +24,9 @@ docker compose -f deploy/compose.yml up -d --build
 ```
 
 The first command writes `deploy/.env` (git-ignored, readable by you only) with fresh random secrets and prints
-the setup code. The second builds the image, applies the database migrations and starts the rest. Then:
+the setup code. The second builds the image, applies the database migrations and starts the rest. On a network
+that re-signs HTTPS (the build stops at "certificate signer not trusted"), put its authority's certificate in
+`deploy/certs/` first: [docs/first-installation.md](docs/first-installation.md) says how. Then:
 
 1. Put a TLS-terminating proxy in front of `127.0.0.1:4000` and point your address at it. Sessions use `Secure`
    cookies, so sign-in needs https. The proxy must pass `GET` requests that stay open (server-sent events) without

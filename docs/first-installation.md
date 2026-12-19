@@ -44,6 +44,26 @@ be pasted anywhere. The build takes a few minutes the first time.
 **Expect:** `docker compose -f deploy/compose.yml ps` shows `web` and `worker` running and `migrate` exited with
 0, and <http://localhost:4000/health> answers.
 
+**If the build stops at "certificate signer not trusted":** something on your network (a company proxy, a VPN
+or an antivirus product) re-signs HTTPS with an authority of its own. Your computer trusts it, a container does
+not. This names it:
+
+```bash
+docker run --rm crystallang/crystal:1.22.1 sh -c 'openssl s_client -connect github.com:443 -servername github.com </dev/null 2>/dev/null | grep "i:"'
+```
+
+Put that authority's certificate in `deploy/certs/` as PEM text in a file ending in `.crt` (one file may hold
+several; the folder is git-ignored) and run the `up` command again. The image then trusts it while it builds
+and while it runs, so the app reaches GitHub too. On macOS the System keychain holds such a certificate, and
+this writes every one whose name contains the word you give:
+
+```bash
+security find-certificate -a -c "WORD" -p /Library/Keychains/System.keychain > deploy/certs/network.crt
+```
+
+Elsewhere, ask whoever runs the network for its root certificate, or export it from your system's certificate
+store. A binary (DER) file is refused with the command that converts it.
+
 ## 2. Create and install the GitHub App
 
 Open <http://localhost:4000/setup>. The page says GitHub cannot send webhooks to `http://localhost:4000` and that

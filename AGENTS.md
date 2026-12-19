@@ -70,7 +70,7 @@ Read it there instead of answering from memory: these libraries change between r
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
 | `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage web`, `vintage worker`, `vintage migrate` (`src/server.cr` and `src/worker.cr` start the first two in development) |
-| `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it |
+| `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
 | `src/pages/` and `public/templates/` | Response pages and their Jinja templates |

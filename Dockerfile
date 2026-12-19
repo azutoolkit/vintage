@@ -1,5 +1,7 @@
 # Build stage: the same packages the CI job installs, then one release build.
 FROM crystallang/crystal:1.22.1 AS build
+# Certificates in deploy/certs become trusted (a network that re-signs HTTPS); none there changes nothing.
+RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev \
  && rm -rf /var/lib/apt/lists/*
@@ -17,6 +19,7 @@ RUN apt-get update \
  && useradd --system --uid 10001 --home-dir /app app \
  && mkdir -p /data/mirrors \
  && chown -R app /data
+RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 WORKDIR /app
 COPY --from=build /app/bin/vintage ./vintage
 COPY --from=build /app/public ./public
