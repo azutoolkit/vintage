@@ -101,6 +101,88 @@ module Vintage
         git(diff_args(["--patch"], base, head, paths), limit: limit)
       end
 
+      # The outcome of merging two commits without a working tree: the merged tree, or the paths that conflict.
+      record Merge, tree : String?, conflicts : Array(String) do
+        def clean? : Bool
+          !tree.nil?
+        end
+      end
+
+      # A commit on the default branch, newest first in `log`.
+      record Commit, sha : String, author : String, at : Time, subject : String
+
+      # Merges `theirs` into `ours` in memory (`git merge-tree`), with their merge base as the common ancestor.
+      # `base`, when given, is used as the ancestor instead: `merge(head, parent_of(c), base: c)` undoes `c`.
+      def merge(ours : String, theirs : String, base : String? = nil) : Merge
+        args = ["merge-tree", "--write-tree", "--name-only", "-z", "--no-messages"]
+        args << "--merge-base=#{base}" if base
+        args << "--end-of-options" << ours << theirs
+        fields = git(args, allow: [0, 1]).split('\0').reject(&.empty?)
+        tree = fields.shift? || raise Error.new("Git could not merge these commits")
+        fields.empty? ? Merge.new(tree, [] of String) : Merge.new(nil, fields.uniq)
+      end
+
+      def tree(sha : String) : String
+        git(["rev-parse", "--verify", "--quiet", "--end-of-options", "#{sha}^{tree}"]).strip
+      end
+
+      # The first parent of a commit; nil for a commit without one.
+      def parent(sha : String) : String?
+        resolve("#{sha}^")
+      end
+
+      # Writes a commit with this tree and these parents and returns its id. Nothing points at it yet.
+      def commit_tree(tree : String, parents : Array(String), message : String, author : String, email : String,
+                      at : Time = Time.utc) : String
+        stamp = at.to_rfc3339
+        env = {
+          "GIT_AUTHOR_NAME" => author, "GIT_AUTHOR_EMAIL" => email, "GIT_AUTHOR_DATE" => stamp,
+          "GIT_COMMITTER_NAME" => "Vintage", "GIT_COMMITTER_EMAIL" => "vintage@users.noreply.github.com",
+          "GIT_COMMITTER_DATE" => stamp,
+        }
+        args = ["commit-tree", tree]
+        parents.each { |parent| args << "-p" << parent }
+        git(args, env: env, input: message).strip
+      end
+
+      # Moves `branch` on the remote to `sha`, only if it still points at `expect` (nil: only if it does not
+      # exist). This is the compare-and-swap a landing ends with. False when the remote said no.
+      def push(remote : Remote, sha : String, branch : String, expect : String?) : Bool
+        raise Error.new("Not a branch name: #{branch}") unless Git.branch?(branch) && sha.matches?(SHA)
+        ref = "refs/heads/#{branch}"
+        Command.ok?(["push", "--quiet", "--force-with-lease=#{ref}:#{expect || ""}", "--end-of-options",
+                     remote.url, "#{sha}:#{ref}"], dir: path, env: remote.env)
+      end
+
+      # Points a branch Vintage owns (`vintage/...`) at `sha` on the remote, whatever it pointed at before.
+      def publish(remote : Remote, sha : String, branch : String) : Nil
+        raise Error.new("Not a branch Vintage owns: #{branch}") unless branch.starts_with?("vintage/") && Git.branch?(branch) && sha.matches?(SHA)
+        git(["push", "--quiet", "--force", "--end-of-options", remote.url, "#{sha}:refs/heads/#{branch}"], env: remote.env)
+      end
+
+      # Removes a branch Vintage owns from the remote. A branch that is already gone is fine.
+      def unpublish(remote : Remote, branch : String) : Nil
+        return unless branch.starts_with?("vintage/") && Git.branch?(branch)
+        Command.ok?(["push", "--quiet", "--end-of-options", remote.url, ":refs/heads/#{branch}"], dir: path, env: remote.env)
+      end
+
+      # The last `count` commits reachable from `sha` along first parents, newest first.
+      def log(sha : String, count : Int32 = 12) : Array(Commit)
+        return [] of Commit unless sha.matches?(SHA)
+        output = git(["log", "--first-parent", "-n", count.to_s, "--format=%H%x1f%an%x1f%ct%x1f%s", "--end-of-options", sha])
+        output.lines.compact_map do |line|
+          fields = line.split('\u001f')
+          next unless fields.size == 4 && (seconds = fields[2].to_i64?)
+          Commit.new(fields[0], fields[1], Time.unix(seconds), fields[3])
+        end
+      end
+
+      # The commits after `from` up to and including `to`, oldest first (first parents only).
+      def between(from : String, to : String) : Array(String)
+        return [] of String unless from.matches?(SHA) && to.matches?(SHA)
+        git(["rev-list", "--first-parent", "--reverse", "--end-of-options", "#{from}..#{to}"]).lines.map(&.strip).reject(&.empty?)
+      end
+
       private def diff_args(format : Array(String), base : String, head : String, paths : Array(String)) : Array(String)
         args = ["-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--full-index",
                 "--find-renames", "--find-copies", "--unified=3", "--src-prefix=a/", "--dst-prefix=b/"]
@@ -117,9 +199,9 @@ module Vintage
 
       private def git(args : Array(String), env : Hash(String, String) = {} of String => String,
                       timeout : Time::Span = Command::DEFAULT_TIMEOUT, limit : Int32 = Command::DEFAULT_LIMIT,
-                      allow : Array(Int32) = [0]) : String
+                      allow : Array(Int32) = [0], input : String? = nil) : String
         raise Error.new("This repository has not been fetched yet") unless exists?
-        Command.run(args, dir: path, env: env, timeout: timeout, limit: limit, allow: allow)
+        Command.run(args, dir: path, env: env, timeout: timeout, limit: limit, allow: allow, input: input)
       end
 
       # One fetch into a mirror at a time, across processes on the volume.

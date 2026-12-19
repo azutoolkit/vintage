@@ -437,13 +437,38 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .agent-step > .note { align-items: flex-start; } .agent-step > .note > .dot { margin-top: 5px; }
 .token { flex: 1 1 0; min-width: 0; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--well); font-size: 12px; overflow-wrap: anywhere; }
 .narrow-only { display: none; }
+
+/* Landing */
+.w-260 { flex: 0 1 260px; }
+.fit { width: fit-content; } .w-80 { flex: 0 0 80px; }
+.repo-row { align-items: flex-start; }
+.repo-form { flex: 0 0 80px; } .repo-form[open] { flex: 1 1 100%; }
+/* An open form drops to its own line: the columns above it stay where they were. */
+.repo-row:has(> .repo-form[open]) > .w-260 { margin-right: 98px; }
+.repo-form > .reveal-body { max-width: 560px; padding: 14px 0 6px; }
+.plain-list { margin: 0; padding: 4px 20px 16px 38px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
+.need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
+.needs.ruled { border-top: 1px solid var(--line); }
+.stop-row, .land-row { align-items: flex-start; }
+/* A live part that is only a wrapper takes no room of its own, so an empty one leaves no gap. */
+.split-main > div[data-live] { display: contents; }
+.place { flex: 0 0 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--raised); font-size: 12px; font-weight: 500; color: var(--muted); }
+.feed, .commits { margin: 0; padding: 4px 0 8px; list-style: none; }
+.feed-line { display: flex; gap: 16px; align-items: baseline; padding: 7px 20px; font-size: 13px; }
+.feed-line > time { flex: none; font-size: 12px; }
+.commit { display: flex; gap: 12px; padding: 9px 20px; font-size: 13px; }
+.commit > .dot { margin-top: 6px; }
+.commit-text { min-width: 0; }
+.commit-text > .muted { font-size: 12px; }
 @media (max-width: 640px) {
   /* On a phone the chosen agent comes straight after the list, and every row reads top to bottom. */
   .agents-split > .split-main { display: contents; }
   .agents-split > .split-main > .panel, .agents-split > .agent-side { flex: 1 1 100%; max-width: none; }
   .agent-tools { order: 2; }
-  .agent-row, .tool-row { flex-direction: column; align-items: stretch; gap: 4px; }
-  .agent-row > *, .tool-row > * { flex: none; }
+  .agent-row, .tool-row, .land-row, .stop-row, .repo-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .agent-row > *, .tool-row > *, .land-row > *, .stop-row > *, .repo-row > * { flex: none; }
+  .stop-row .agent-tag, .stop-row .chip, .stop-row > form, .land-row .chip { align-self: flex-start; }
+  .repo-row:has(> .repo-form[open]) > .w-260 { margin-right: 0; }
   .wide-only { display: none; }
   .narrow-only { display: inline; }
 }

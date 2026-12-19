@@ -67,6 +67,19 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
   end
 
+  table :checks do
+    primary :id, Int64
+    bigint :repository_id
+    text :sha
+    text :name
+    text :state, default: "'pending'::character varying"
+    text :summary, null: true
+    timestamps
+    index [:repository_id]
+    index [:repository_id, :sha, :name], unique: true, name: "uq_checks_commit_name"
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+  end
+
   table :claims do
     primary :id, Int64
     bigint :review_id
@@ -113,6 +126,56 @@ VintageDB = Azu::CQL.schema :vintage_db do
     timestamps
   end
 
+  table :landing_batches do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :repository_id
+    text :state, default: "'testing'::character varying"
+    text :base_sha
+    text :tip_sha
+    text :ref
+    text :failure, null: true
+    timestamp :finished_at, null: true
+    timestamps
+    index [:repository_id]
+    index [:repository_id, :state], name: "idx_landing_batches_repository_state"
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :landing_events do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :repository_id
+    bigint :review_id, null: true
+    text :kind
+    text :line
+    timestamps
+    index [:repository_id, :id], name: "idx_landing_events_repository"
+    index [:repository_id]
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :landings do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :repository_id
+    bigint :review_id
+    bigint :revision_id
+    bigint :batch_id, null: true
+    text :state, default: "'queued'::character varying"
+    text :requested_by
+    boolean :solo, default: "false"
+    text :merge_sha, null: true
+    text :landed_sha, null: true
+    text :failure, null: true
+    timestamp :finished_at, null: true
+    timestamps
+    index [:repository_id, :state], name: "idx_landings_repository_state"
+    index [:review_id], name: "idx_landings_review"
+    index [:review_id]
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
   table :memberships do
     primary :id, Int64
     bigint :organization_id
@@ -156,6 +219,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :state, default: "'active'::character varying"
     timestamp :fetched_at, null: true
     text :fetch_error, null: true
+    text :ci_mode, default: "'checks'::character varying"
+    text :required_checks, default: "''::character varying"
     timestamps
     index [:organization_id, :name], name: "idx_repositories_org_name"
     index [:organization_id]

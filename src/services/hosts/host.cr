@@ -10,6 +10,10 @@ module Vintage
       abstract def remote(organization : Organization, repository : Repository) : Git::Remote
       # What the person with this GitHub login may do in `repository`.
       abstract def permission(organization : Organization, repository : Repository, login : String) : GitHub::Permission
+
+      # Called when a commit was pushed to a landing branch for testing. GitHub starts CI by itself.
+      def speculated(repository : Repository, mirror : Git::Mirror, sha : String) : Nil
+      end
     end
 
     class GitHubApp < Host
@@ -52,9 +56,21 @@ module Vintage
     end
 
     class Local < Host
+      # Where the stand-in for CI reads its answer from, in the tested commit.
+      CI_FILE = ".vintage/local-ci"
+
       getter root : String
 
-      def initialize(@root : String)
+      def initialize(@root : String, @ci : Bool = true)
+      end
+
+      # A local repository has no CI, so this host answers in its place: a commit passes unless its
+      # `.vintage/local-ci` file says `fail`. That is enough to try landing, a failing change and a red branch.
+      def speculated(repository : Repository, mirror : Git::Mirror, sha : String) : Nil
+        return unless @ci
+        failing = mirror.file(sha, CI_FILE).try(&.includes?("fail")) || false
+        Landing::Checks.record(repository, sha, "local-ci", failing ? Check::FAILED : Check::PASSED,
+          failing ? "#{CI_FILE} says fail" : nil)
       end
 
       # `<root>/<owner>/<name>.git`

@@ -52,6 +52,7 @@ module Vintage
         Judge.refresh(revision, organization)
         Threads::Reanchor.new.run(review, revision, repository)
         Live.review(review, "revision")
+        Landing::Queue.revised(review)
       end
 
       # The repository's own rules as they were before this change: a change cannot loosen what judges it.

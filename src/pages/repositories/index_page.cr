@@ -18,12 +18,27 @@ module Vintage
       })
     end
 
-    private def row(repository : Repository) : Hash(String, String | Bool)
+    private def row(repository : Repository) : Hash(String, String | Bool | Int64)
+      names = repository.required_check_names
+      waits = if !repository.waits_for_checks?
+                "Lands without waiting for checks"
+              elsif names.empty?
+                "Waits for every check that reports"
+              else
+                "Waits for #{names.join(", ")}"
+              end
       {
+        "id"        => repository.id.not_nil!,
+        "name"      => repository.name,
         "full_name" => repository.full_name,
+        "branch"    => repository.default_branch,
         "meta"      => "#{repository.visibility} · #{repository.default_branch}#{repository.archived ? " · archived" : ""}",
         "landing"   => repository.landing_enabled,
         "archived"  => repository.archived,
+        "waits"     => waits,
+        "checks"    => repository.waits_for_checks?,
+        "required"  => repository.required_checks,
+        "action"    => "/#{@organization.slug}/settings/repositories/#{repository.name}/landing",
       }
     end
 

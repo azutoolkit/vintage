@@ -1,0 +1,294 @@
+module Vintage
+  module Landing
+    # Moves queued reviews onto a repository's default branch.
+    #
+    # One `step` at a time per repository (a PostgreSQL advisory lock). A step takes the queued reviews that do
+    # not touch the same files, squashes each onto the tip in memory, and pushes the result to
+    # `vintage/landing/<n>` so CI runs on exactly the commit that would become the default branch. When the
+    # checks pass, the default branch moves there by compare-and-swap; it never moves to a commit that was not
+    # tested. A batch that fails is taken apart and each change tested alone. A change that no longer merges,
+    # or fails alone, goes back to its author; an agent is handed the repair.
+    class Orchestrator
+      MAX_BATCH = 4
+      # A step settles a batch and starts the next; this bounds how long one step keeps the lock.
+      MAX_ROUNDS =                     6
+      LOCK       = 7_141_000_000_000_i64
+
+      def self.timeout : Time::Span
+        (Azu::Env.fetch("LANDING_CHECK_TIMEOUT_MINUTES", "60").to_i? || 60).clamp(1, 1440).minutes
+      end
+
+      # Runs a step unless another process is in one for this repository. True when it ran.
+      def self.run(repository_id : Int64) : Bool
+        repository = Repository.find?(repository_id) || return false
+        VintageDB.exec_query do |connection|
+          key = LOCK + repository_id
+          next false unless connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool)
+          begin
+            new(repository).step
+            true
+          ensure
+            connection.exec("SELECT pg_advisory_unlock($1)", key)
+          end
+        end
+      end
+
+      # The repositories with something queued or under test: the worker looks at them now and then, so a
+      # check that never reports, or a trigger that was missed, does not leave a queue standing.
+      def self.sweep : Nil
+        ids = LandingEntry.where(state: LandingEntry::LIVE).all.map(&.repository_id).uniq
+        ids.each do |id|
+          run(id)
+        rescue ex
+          Log.warn { "landing: repository #{id} could not be stepped (#{ex.message})" }
+        end
+      end
+
+      @organization : Organization
+      @mirror : Git::Mirror
+
+      def initialize(@repository : Repository, @host : Hosts::Host = Hosts.current)
+        @organization = Organization.find!(@repository.organization_id)
+        @mirror = Git::Mirror.for(@repository)
+      end
+
+      def step : Nil
+        return unless @repository.landing_enabled && @repository.state == Repository::ACTIVE
+        MAX_ROUNDS.times do
+          batch = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).order(id: :asc).first
+          break if batch.nil? && !LandingEntry.where(repository_id: id, state: LandingEntry::QUEUED).exists?
+          @mirror.fetch(remote)
+          main = @mirror.branch(@repository.default_branch)
+          unless main
+            Log.warn { "landing: #{@repository.full_name} has no branch #{@repository.default_branch}" }
+            break
+          end
+          moved = batch ? settle(batch, main) : start(main)
+          break unless moved
+        end
+      end
+
+      # Looks at the batch under test. False while it is still waiting for its checks.
+      private def settle(batch : LandingBatch, main : String) : Bool
+        entries = LandingEntry.where(batch_id: batch.id.not_nil!, state: LandingEntry::TESTING).order(id: :asc).all
+        return stale(batch, entries, "#{@repository.default_branch} moved") if main != batch.base_sha
+        return stale(batch, entries, "a change in it was taken out or updated") if entries.empty? || entries.any? { |entry| ineligible(entry) }
+
+        verdict = @repository.waits_for_checks? ? Checks.verdict(@repository, batch.tip_sha) : Checks::Verdict::Passed
+        case verdict
+        when .passed?
+          land(batch, entries)
+        when .failed?
+          failed = Checks.of(@repository, batch.tip_sha).select { |check| check.state == Check::FAILED }
+          names = failed.map(&.name)
+          said = failed.compact_map { |check| check.summary.presence.try { |summary| "#{check.name}: #{summary.rchop('.')}" } }
+          reason = "#{names.size == 1 ? "The check #{names.first}" : "The checks #{names.join(", ")}"} failed on #{short(batch.tip_sha)}."
+          reason += " #{said.join("; ")}." unless said.empty?
+          fail(batch, entries, reason)
+        else
+          started = batch.created_at || Time.utc
+          return false if Time.utc - started < Orchestrator.timeout
+          minutes = Orchestrator.timeout.total_minutes.to_i
+          fail(batch, entries, verdict.none? ? "No check reported on #{short(batch.tip_sha)} within #{minutes} minutes. CI has to run on branches named vintage/landing/*." : "The checks on #{short(batch.tip_sha)} did not finish within #{minutes} minutes.")
+        end
+        true
+      end
+
+      private def land(batch : LandingBatch, entries : Array(LandingEntry)) : Nil
+        unless @mirror.push(remote, batch.tip_sha, @repository.default_branch, expect: batch.base_sha)
+          @mirror.fetch(remote)
+          if @mirror.branch(@repository.default_branch) == batch.base_sha
+            fail(batch, entries, "#{@repository.default_branch} could not be moved: the Git host refused the push. The Vintage app must be allowed to push to it (in a branch protection rule, let the app bypass).", authors: false)
+          else
+            stale(batch, entries, "#{@repository.default_branch} moved")
+          end
+          return
+        end
+
+        close(batch, LandingBatch::LANDED)
+        @mirror.fetch(remote)
+        entries.each do |entry|
+          sha = entry.merge_sha || batch.tip_sha
+          entry.landed_sha = sha
+          Queue.finish(entry, LandingEntry::LANDED)
+          next unless review = Review.find?(entry.review_id)
+          Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
+          review.status = Review::LANDED
+          @mirror.pin("landed-#{entry.id}", sha)
+          Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
+          Live.review(review, "landing")
+          # What was stacked on it can go now.
+          Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
+        end
+      end
+
+      # The batch did not pass. Several changes are tested again one by one; a single one goes back to its author.
+      # `authors` is false when the failure says nothing about the changes themselves.
+      private def fail(batch : LandingBatch, entries : Array(LandingEntry), reason : String, authors : Bool = true) : Nil
+        close(batch, LandingBatch::FAILED, reason)
+        if authors && entries.size > 1
+          entries.each { |entry| requeue(entry, solo: true) }
+          Feed.add(@repository, "failed", "#{labels(entries)} failed together. #{reason} Each is now tested alone.")
+          return
+        end
+        entries.each do |entry|
+          Queue.finish(entry, LandingEntry::FAILED, reason)
+          next unless review = Review.find?(entry.review_id)
+          Feed.add(@repository, "failed", "#{review.label} did not land. #{reason}", review)
+          authors && repair(review, AgentTask::CHECKS, "#{review.label} was tested on top of #{@repository.default_branch} and did not pass. #{reason} " \
+                                                       "Fix it on #{review.source_ref || "its branch"}, push, and submit the new commit as a revision of #{review.label} with this task in `answers`.")
+          Live.review(review, "landing")
+        end
+      end
+
+      private def stale(batch : LandingBatch, entries : Array(LandingEntry), why : String) : Bool
+        close(batch, LandingBatch::STALE, why)
+        entries.each { |entry| requeue(entry, solo: entry.solo) }
+        Feed.add(@repository, "restarted", "#{labels(entries)} #{entries.size == 1 ? "is" : "are"} tested again: #{why}.") unless entries.empty?
+        true
+      end
+
+      # Builds the next batch from the head of the line. False when nothing could be started.
+      private def start(main : String) : Bool
+        members = [] of {LandingEntry, Review}
+        taken = Set(String).new
+        tip = main
+        LandingEntry.where(repository_id: id, state: LandingEntry::QUEUED).order(id: :asc).all.each do |entry|
+          break if members.size >= MAX_BATCH
+          review = Review.find?(entry.review_id)
+          revision = Revision.find?(entry.revision_id)
+          if why = ineligible(entry, review, revision)
+            drop(entry, review, why)
+            next
+          end
+          next unless review && revision && (head = revision.head_sha)
+
+          paths = RevisionFile.where(revision_id: revision.id.not_nil!).all.flat_map { |file| [file.path, file.old_path].compact }
+          next if !members.empty? && (entry.solo || paths.any? { |path| taken.includes?(path) })
+
+          merge = @mirror.merge(tip, head)
+          unless tree = merge.tree
+            conflict(entry, review, merge.conflicts)
+            next
+          end
+          if tree == @mirror.tree(tip)
+            Queue.finish(entry, LandingEntry::FAILED, "Nothing is left to land: #{@repository.default_branch} already has this change.")
+            Live.review(review, "landing")
+            next
+          end
+
+          commit = @mirror.commit_tree(tree, [tip], message(review, revision), review.author_name, email(review))
+          entry.merge_sha = commit
+          members << {entry, review}
+          taken.concat(paths)
+          tip = commit
+          break if entry.solo
+        end
+        return false if members.empty?
+
+        batch = LandingBatch.new(@repository.organization_id, id, main, tip, "pending")
+        batch.save!
+        batch.ref = "vintage/landing/#{batch.id}"
+        batch.save!
+        @mirror.pin("landing-#{batch.id}", tip)
+        # A second try can produce the very same commit; what CI said about the first try is not its answer.
+        Checks.forget(@repository, tip)
+        @mirror.publish(remote, tip, batch.ref) if @repository.waits_for_checks?
+        members.each do |entry, review|
+          entry.state = LandingEntry::TESTING
+          entry.batch_id = batch.id
+          entry.save!
+          Live.review(review, "landing")
+        end
+        together = members.size > 1 ? " together" : ""
+        waits = @repository.waits_for_checks? ? "Testing #{labels(members.map(&.[0]))}#{together} as #{short(tip)}." : "Landing #{labels(members.map(&.[0]))} without waiting for checks."
+        Feed.add(@repository, "testing", waits)
+        @host.speculated(@repository, @mirror, tip) if @repository.waits_for_checks?
+        true
+      end
+
+      private def conflict(entry : LandingEntry, review : Review, paths : Array(String)) : Nil
+        shown = paths.first(5).join(", ") + (paths.size > 5 ? " and #{paths.size - 5} more" : "")
+        reason = "It no longer merges into #{@repository.default_branch}: #{shown} #{paths.size == 1 ? "conflicts" : "conflict"}."
+        Queue.finish(entry, LandingEntry::CONFLICT, reason)
+        Feed.add(@repository, "conflict", "#{review.label} did not land. #{reason}", review)
+        repair(review, AgentTask::CONFLICT, "#{review.label} no longer merges into #{@repository.default_branch}: #{shown}. " \
+                                            "Bring #{review.source_ref || "its branch"} up to date with #{@repository.default_branch}, resolve the conflicts, push, " \
+                                            "and submit the new commit as a revision of #{review.label} with this task in `answers`.")
+        Live.review(review, "landing")
+      end
+
+      private def repair(review : Review, kind : String, instruction : String) : Bool
+        return false unless Agents::Tasks.repair(review, kind, instruction)
+        Feed.add(@repository, "repair", "#{review.author_name} was asked to repair #{review.label}.", review)
+        true
+      end
+
+      private def drop(entry : LandingEntry, review : Review?, why : String) : Nil
+        Queue.finish(entry, LandingEntry::CANCELLED, why)
+        return unless review
+        Feed.add(@repository, "cancelled", "#{review.label} left the queue. #{why}", review)
+        Live.review(review, "landing")
+      end
+
+      private def requeue(entry : LandingEntry, solo : Bool) : Nil
+        entry.state = LandingEntry::QUEUED
+        entry.batch_id = nil
+        entry.merge_sha = nil
+        entry.solo = solo
+        entry.save!
+        Review.find?(entry.review_id).try { |review| Live.review(review, "landing") }
+      end
+
+      private def close(batch : LandingBatch, state : String, failure : String? = nil) : Nil
+        batch.state = state
+        batch.failure = failure
+        batch.finished_at = Time.utc
+        batch.save!
+        @mirror.unpublish(remote, batch.ref) if @repository.waits_for_checks?
+      end
+
+      # Why an entry may not land any more; nil while it may.
+      private def ineligible(entry : LandingEntry) : String?
+        ineligible(entry, Review.find?(entry.review_id), Revision.find?(entry.revision_id))
+      end
+
+      private def ineligible(entry : LandingEntry, review : Review?, revision : Revision?) : String?
+        return "Its review is gone." unless review && revision
+        return "A newer revision arrived; it needs its own approvals." unless Queue.target(review).try(&.id) == revision.id
+        Queue.refusal(@organization, review, @repository)
+      end
+
+      private def message(review : Review, revision : Revision) : String
+        approvers = Approval.where(revision_id: revision.id.not_nil!).order(created_at: :asc).all.map { |approval| "@#{approval.login}" }
+        String.build do |text|
+          text << review.title << " (" << review.label << ")\n"
+          text << "\n" << review.intent.strip << "\n" unless review.intent.strip.empty?
+          text << "\nReview: " << Address.base << "/" << @organization.slug << "/reviews/" << review.number << "\n"
+          text << "Approved-by: " << approvers.join(", ") << "\n" unless approvers.empty?
+        end
+      end
+
+      private def email(review : Review) : String
+        review.by_agent? ? "#{review.author_name}@agents.vintage.invalid" : "#{review.author_name}@users.noreply.github.com"
+      end
+
+      private def labels(entries : Array(LandingEntry)) : String
+        names = entries.compact_map { |entry| Review.find?(entry.review_id).try(&.label) }
+        names.size <= 1 ? names.join : "#{names[0..-2].join(", ")} and #{names.last}"
+      end
+
+      private def short(sha : String) : String
+        sha[0, 7]
+      end
+
+      private def id : Int64
+        @repository.id.not_nil!
+      end
+
+      private def remote : Git::Remote
+        @host.remote(@organization, @repository)
+      end
+    end
+  end
+end

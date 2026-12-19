@@ -43,7 +43,7 @@ module Vintage
         latest = revisions.last?
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
-          latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review), threads(review))
+          latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review))
       end
 
       # The next instruction for the agent, waiting up to `wait` for one.
@@ -53,7 +53,8 @@ module Vintage
         task, resumed = found
         info = task_info(task, resumed)
         note = resumed ? "You already hold this task. Finish it before asking for more." : "Claimed for you."
-        Views::Work.new(info, "#{note} Answer with a new revision (`answers`), or reply in the thread with `finish_task`, or report that you cannot.")
+        ways = task.thread_id ? "Answer with a new revision (`answers`), or reply in the thread with `finish_task`, or report that you cannot." : "Answer with a new revision (`answers`), or report that you cannot."
+        Views::Work.new(info, "#{note} #{ways}")
       end
 
       def progress(task_id : Int64, message : String, failed : Bool = false) : Views::Done
@@ -88,19 +89,13 @@ module Vintage
       # Asks for the review to be landed. Vintage lands only what its policy lets through.
       def land(number : Int32) : Views::Done
         review, repository = own_review!(number)
-        raise Refused.new("#{review.label} is #{review.status}") unless review.open?
-        raise Refused.new("Landing through Vintage is off for #{repository.full_name}. An owner turns it on under Settings, Repositories.") unless repository.landing_enabled
-        return Views::Done.new(true, "#{review.label} is already waiting to land.") if review.land_requested_at
-
-        revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
-        target = Reviews::Standing.target(revisions) || raise Refused.new("The latest revision of #{review.label} has not been read yet. Try again in a moment.")
-        status = Reviews::Standing.of(organization, target) || raise Refused.new("#{review.label} cannot be judged yet")
-        unless status.satisfied?
-          raise Refused.new("#{review.label} cannot land yet. #{status.open.map(&.sentence).join(" ")}")
+        if blocker = Landing::Queue.blocker(review, repository)
+          raise Refused.new(blocker)
         end
-        Review.where(id: review.id.not_nil!).update_all(land_requested_at: Time.utc, land_requested_by: agent.name, updated_at: Time.utc)
-        Live.review(review, "landing")
-        Views::Done.new(true, "#{review.label} is waiting to land.")
+        if refusal = Landing::Queue.refusal(organization, review, repository)
+          raise Refused.new(refusal)
+        end
+        Views::Done.new(true, Landing::Queue.request(organization, review, repository, agent.name))
       end
 
       private def author : Reviews::Author
@@ -162,15 +157,11 @@ module Vintage
         Views::PolicyInfo.new(status.satisfied? ? "satisfied" : "waiting", status.satisfied?, status.lines.map(&.sentence))
       end
 
-      private def landing(review : Review) : Views::LandingInfo
-        state = if review.status == Review::LANDED
-                  "landed"
-                elsif review.land_requested_at
-                  "requested"
-                else
-                  "not_requested"
-                end
-        Views::LandingInfo.new(state, review.land_requested_by, review.land_requested_at)
+      private def landing(review : Review, repository : Repository) : Views::LandingInfo
+        standing = Landing::Standing.of(review, repository)
+        state = standing.state.in?("none", "off") ? "not_requested" : standing.state
+        checks = standing.checks.map { |check| Views::CheckInfo.new(check.name, check.state, check.summary) }
+        Views::LandingInfo.new(state, standing.sentence.presence, review.land_requested_by, review.land_requested_at, checks)
       end
 
       private def threads(review : Review) : Array(Views::ThreadInfo)

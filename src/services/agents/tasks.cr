@@ -40,6 +40,24 @@ module Vintage
         task
       end
 
+      # Hands a review that did not land back to the agent that wrote it: it conflicts with the default branch,
+      # or failed its checks there. nil when there is no agent to ask, one is already on it, or it has had its tries.
+      def self.repair(review : Review, kind : String, instruction : String) : AgentTask?
+        agent_id = review.agent_id
+        return unless review.by_agent? && agent_id && review.open?
+        return unless Agent.find?(agent_id).try(&.active?)
+        earlier = AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::REPAIRS).all
+        return if earlier.any?(&.live?) || earlier.size >= MAX_ROUNDS
+
+        task = AgentTask.new(review.organization_id, review.id.not_nil!, agent_id, instruction)
+        task.kind = kind
+        task.round = earlier.size + 1
+        task.save!
+        Live.work(agent_id)
+        tell(task)
+        task
+      end
+
       # Hands the agent its oldest waiting task, marked as picked up. Two calls never get the same task.
       def self.claim(agent_id : Int64) : AgentTask?
         id = VintageDB.exec_query do |connection|

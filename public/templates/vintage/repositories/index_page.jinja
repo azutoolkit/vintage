@@ -19,12 +19,31 @@
   {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The app is suspended on {{ org.name }}. An owner can resume it on GitHub.</span></p>{% endif %}
   <section class="panel" aria-label="Repositories">
     {% if repositories | length > 0 %}
-    <div class="list-head" aria-hidden="true"><span class="grow">Repository</span><span class="w-220">Landing</span></div>
+    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Repository</span><span class="w-260">Landing</span>{% if admin %}<span class="w-80"></span>{% endif %}</div>
     <div class="list">
       {% for r in repositories %}
-      <div class="item" data-row>
+      <div class="item repo-row" data-row>
         <span class="col gap-4 grow"><span class="mono strong">{{ r.full_name }}</span><span class="muted">{{ r.meta }}</span></span>
-        <span class="w-220 muted">{% if r.archived %}Archived, read only{% elif r.landing %}On{% else %}Off, review only{% endif %}</span>
+        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}</span>
+        {% if admin %}
+        {% if r.archived %}<span class="w-80"></span>{% else %}
+        <details class="reveal repo-form">
+          <summary class="btn small" data-command="Landing settings of {{ r.name }}">Change</summary>
+          <form class="col gap-16 reveal-body" action="{{ r.action }}" method="post">
+            {{ csrf_tag | safe }}
+            <label class="check"><input type="checkbox" name="landing" value="on"{% if r.landing %} checked{% endif %}><span>Land approved reviews onto <span class="mono">{{ r.branch }}</span> through Vintage</span></label>
+            <fieldset class="field fieldset"><legend class="label">Before a change lands</legend>
+              <label class="check"><input type="radio" name="ci" value="checks"{% if r.checks %} checked{% endif %}><span>Wait for CI on the commit it would become</span></label>
+              <label class="check"><input type="radio" name="ci" value="none"{% if not r.checks %} checked{% endif %}><span>Do not wait: this repository has no CI</span></label>
+            </fieldset>
+            <div class="field"><label for="checks-{{ r.id }}">Checks that must pass</label>
+              <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false" placeholder="unit&#10;lint">{{ r.required }}</textarea>
+              <span class="muted">One name per line, as GitHub shows them. Leave it empty to wait for every check that reports.</span></div>
+            <div><button class="btn primary" type="submit">Save</button></div>
+          </form>
+        </details>
+        {% endif %}
+        {% endif %}
       </div>
       {% endfor %}
     </div>
@@ -35,6 +54,16 @@
     </div>
     {% endif %}
   </section>
+  {% if admin and repositories | length > 0 %}
+  <section class="panel" aria-labelledby="needs-title">
+    <div class="panel-head"><h2 class="h2" id="needs-title">What landing needs on GitHub</h2></div>
+    <ul class="plain-list">
+      <li>The Vintage app must be allowed to push to the default branch. Where a branch protection rule or ruleset applies, add the app to those who may bypass it.</li>
+      <li>CI must run on branches named <span class="mono">vintage/landing/*</span>: Vintage pushes the commit that would land there and waits for its checks. In GitHub Actions that is <span class="mono">on: push: branches: ["vintage/landing/**"]</span>.</li>
+      <li>A change lands as one commit, written by its author and committed by Vintage. The default branch only ever moves to a commit that was tested.</li>
+    </ul>
+  </section>
+  {% endif %}
   {% if not admin %}<p class="muted">Only owners of {{ org.name }} on GitHub can start a sync or change which repositories Vintage sees.</p>{% endif %}
 </div>
 {% endblock %}

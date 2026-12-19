@@ -35,7 +35,14 @@ module Vintage
         include JSON::Serializable
       end
 
-      record LandingInfo, state : String, requested_by : String?, requested_at : Time? do
+      record CheckInfo, name : String, state : String, summary : String? do
+        include JSON::Serializable
+      end
+
+      # `state` is one of not_requested, requested (waiting for approvals), queued, testing, failed, conflict,
+      # landed. `detail` says it in a sentence; `checks` is what CI reported on the commit under test.
+      record LandingInfo, state : String, detail : String?, requested_by : String?, requested_at : Time?,
+        checks : Array(CheckInfo) do
         include JSON::Serializable
       end
 

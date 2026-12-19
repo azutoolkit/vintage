@@ -83,6 +83,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews; deriving, classifying and judging a revision |
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
 | `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
+| `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
@@ -119,6 +120,14 @@ Read it there instead of answering from memory: these libraries change between r
   `Agents::Refused` (said to the agent) or `Agents::Missing` (not the agent's to see). An agent reads reviews of
   the repositories it was given and changes only reviews it opened. A new tool goes into
   `src/services/mcp/tools.json`, `Mcp::Server#run`, an endpoint under `/api/v1` and `docs/connect-an-agent.md`.
+- The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
+  `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
+  repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). The model
+  for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Whatever changes a queue, a check or
+  a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
+- A page endpoint includes `Authentication` (or `Tenancy`) and asks for the CSRF field with `csrf_tag` before it
+  renders. That keeps the token the visitor already holds (`FormToken`): Azu would otherwise sign a new one for
+  every page, and the forms of a page that is already open (after a live refresh, or in another tab) would be refused.
 - A token is shown once (the flash `agent_token`) and stored as a digest. Never log one or put one in a spec.
 - The model for a thread is `ReviewThread` (table `threads`): `Thread` is Crystal's own class. A thread is opened
   through `Threads::Open`, which checks that the line is in the revision's diff.

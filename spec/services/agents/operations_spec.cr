@@ -192,12 +192,16 @@ describe Vintage::Agents::Operations do
 
     revision = Revision.find_by!(review_id: review.id.not_nil!, number: 1)
     Vintage::Reviews::Approve.give(review, revision, world.jonas)
-    world.operations.land(1).message.should eq "V-1 is waiting to land."
+    world.operations.land(1).message.should eq "V-1 is next to land."
     asked = Review.find!(review.id.not_nil!)
     asked.land_requested_at.should_not be_nil
     asked.land_requested_by.should eq "refactor-bot"
-    world.operations.feedback(1).landing.state.should eq "requested"
-    world.operations.land(1).message.should eq "V-1 is already waiting to land."
+    landing = world.operations.feedback(1).landing
+    landing.state.should eq "landed"
+    landing.detail.should match(/\ALanded on main as [0-9a-f]{7}\.\z/)
+    landing.requested_by.should eq "refactor-bot"
+    Review.find!(review.id.not_nil!).status.should eq Review::LANDED
+    expect_raises(Vintage::Agents::Refused, /V-1 has already landed/) { world.operations.land(1) }
 
     other, _token = Fixtures.agent(world.organization, world.mchen, "second-bot")
     expect_raises(Vintage::Agents::Refused, /You can change only the reviews you opened/) { Vintage::Agents::Operations.new(other).land(1) }

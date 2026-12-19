@@ -28,7 +28,8 @@ describe "organization pages" do
 
     landing = Web.get(client, "/acme/landing")
     landing.status_code.should eq 200
-    landing.body.should contain "acme/platform"
+    landing.body.should contain %(href="/acme/landing/platform")
+    landing.body.should contain "Landing is off, review only"
 
     repositories = Web.get(client, "/acme/settings/repositories")
     repositories.status_code.should eq 200

@@ -12,6 +12,10 @@ class AgentTask
 
   INSTRUCTION = "instruction"
   CONFLICT    = "conflict"
+  # Its change failed CI when it was tested for landing.
+  CHECKS = "checks"
+
+  REPAIRS = [CONFLICT, CHECKS]
 
   property organization_id : Int64
   property review_id : Int64

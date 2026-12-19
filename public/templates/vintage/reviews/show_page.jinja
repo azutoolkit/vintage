@@ -22,6 +22,7 @@
   {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
   <a href="#threads">Threads{% if threads.open > 0 %} <span class="count">{{ threads.open }}</span>{% endif %}</a>
   {% if approval.shown %}<a href="#approval">Approval</a>{% endif %}
+  {% if landing.shown %}<a href="#landing">Landing</a>{% endif %}
   <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
   <a href="#details">Details</a>
 </nav>
@@ -214,7 +215,6 @@
       {% endif %}
       {% if approval.others != "" %}<p class="panel-text muted">Also approved by {{ approval.others }}.</p>{% endif %}
       {% if approval.uncounted != "" %}<p class="panel-text muted">{{ approval.uncounted }}</p>{% endif %}
-      {% if approval.landing.by != "" %}<p class="panel-text" role="status"><span class="dot agent" aria-hidden="true"></span> Landing requested by {{ approval.landing.by }}{% if approval.landing.at %} {{ approval.landing.at | time_ago }}{% endif %}.</p>{% endif %}
       <div class="panel-foot col gap-8">
         {% if approval.can %}
         <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
@@ -224,6 +224,30 @@
           <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
         {% endif %}
         {% if approval.note != "" %}<p class="muted">{{ approval.note }}{% if approval.target != "" %} <a class="link" href="{{ approval.target }}">Open {{ approval.label }}</a>{% endif %}</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% if landing.shown %}
+    <section class="panel" id="landing" aria-labelledby="landing-title">
+      <div class="panel-head"><h2 class="h2" id="landing-title">Landing</h2>
+        <span class="chip {% if landing.state == "landed" %}ok{% elif landing.state == "failed" or landing.state == "conflict" %}hi{% else %}waiting{% endif %}">{{ landing.headline }}</span></div>
+      {% if landing.sentence != "" %}<p class="panel-text" role="status">{{ landing.sentence }}</p>{% endif %}
+      {% if landing.checks | length > 0 %}
+      <ul class="needs">
+        {% for c in landing.checks %}
+        <li class="need{% if c.state == "passed" %} met{% endif %}"{% if c.summary != "" %} title="{{ c.summary }}"{% endif %}>
+          <span class="mark{% if c.state == "failed" %} bad{% endif %}" aria-hidden="true"></span>
+          <span class="grow mono clip">{{ c.name }}</span>
+          <span class="muted">{% if c.state == "passed" %}Passed{% elif c.state == "failed" %}Failed{% else %}Running{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if landing.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
+      <div class="panel-foot row gap-8">
+        {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
+        {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
+        {% if landing.state != "none" %}<a class="link" href="{{ landing.queue }}">Open the queue</a>{% endif %}
       </div>
     </section>
     {% endif %}

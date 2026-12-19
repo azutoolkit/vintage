@@ -6,6 +6,11 @@ module Vintage
     # Checked when the email is unknown too, so the response time does not tell which emails exist.
     UNKNOWN_USER_DIGEST = Crypto::Bcrypt::Password.create(Random::Secure.hex(16)).to_s
 
+    # The CSRF field of the page being rendered (see `FormToken`).
+    private def csrf_tag : String
+      FormToken.tag(context)
+    end
+
     private def current_user : User?
       Session.session.current_session.user_id.try { |id| User.find?(id) }
     end

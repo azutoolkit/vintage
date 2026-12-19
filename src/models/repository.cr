@@ -7,6 +7,9 @@ class Repository
   ACTIVE  = "active"
   REMOVED = "removed"
 
+  CHECKS = "checks"
+  NONE   = "none"
+
   property organization_id : Int64
   property github_id : Int64
   property name : String
@@ -15,6 +18,10 @@ class Repository
   property visibility : String = "private"
   property archived : Bool = false
   property landing_enabled : Bool = false
+  # `checks`: a change lands when CI passes on the commit it would become. `none`: it lands without waiting.
+  property ci_mode : String = Repository::CHECKS
+  # The checks that must pass, one name per line. Empty: every check that reports.
+  property required_checks : String = ""
   property state : String = Repository::ACTIVE
   property fetched_at : Time?
   property fetch_error : String?
@@ -22,6 +29,14 @@ class Repository
   property updated_at : Time?
 
   def initialize(@organization_id : Int64, @github_id : Int64, @name : String, @full_name : String)
+  end
+
+  def waits_for_checks? : Bool
+    ci_mode != NONE
+  end
+
+  def required_check_names : Array(String)
+    required_checks.lines.map(&.strip).reject(&.empty?)
   end
 
   def private? : Bool

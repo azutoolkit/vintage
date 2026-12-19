@@ -9,7 +9,8 @@ module Vintage
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
-                   @verdict : Reviews::Verdict, @board : Threads::Board, @messages : Hash(String, String))
+                   @verdict : Reviews::Verdict, @board : Threads::Board, @landing : Landing::Panel,
+                   @messages : Hash(String, String))
     end
 
     def render_html : String
@@ -38,6 +39,7 @@ module Vintage
         "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
         "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
         "approval"   => approval_data(base, selected),
+        "landing"    => landing_data(base),
         "threads"    => threads_data(base, selected),
         "live"       => live_data(base, selected),
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
@@ -80,8 +82,37 @@ module Vintage
         "note"      => note,
         "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
         "uncounted" => uncounted(status),
-        "landing"   => {"by" => @view.review.land_requested_by || "", "at" => @view.review.land_requested_at},
       }
+    end
+
+    # The landing panel: where the review stands on its way to the default branch.
+    private def landing_data(base : String)
+      standing = @landing.standing
+      {
+        "shown"      => @landing.shown?,
+        "state"      => standing.state,
+        "headline"   => @landing.headline,
+        "sentence"   => standing.sentence,
+        "checks"     => standing.checks.map { |check| {"name" => check.name, "state" => check.state, "summary" => check.summary || ""} },
+        "repair"     => repair_text,
+        "can"        => @landing.can_request?,
+        "action"     => @landing.action(@view.review.label),
+        "can_cancel" => @landing.can_cancel?,
+        "queue"      => "/#{@organization.slug}/landing/#{@view.repository.name}",
+      }
+    end
+
+    # Where the agent's repair of a change that did not land stands.
+    private def repair_text : String
+      task = @landing.repair
+      return "" unless task && @landing.standing.stopped?
+      agent = @view.review.author_name
+      case task.state
+      when AgentTask::QUEUED  then waiting(agent, absence).sub("pick this up", "repair it").sub("picks this up", "repairs it")
+      when AgentTask::CLAIMED then task.progress.presence || "#{agent} is repairing it."
+      when AgentTask::DONE    then "#{agent} answered with a new revision."
+      else                         "#{agent} could not repair it: #{task.failure.presence || "no reason given"}."
+      end
     end
 
     # What the page script needs to keep itself current: where to listen, and which revisions it shows.

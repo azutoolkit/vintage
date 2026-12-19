@@ -2,24 +2,50 @@
 {% block title %}Landing · {{ org.name }}{% endblock %}
 {% block content %}
 <div class="page-head"><div class="col gap-4"><h1 class="h1">Landing</h1><p class="lead">What is on its way to each default branch, and whether that branch is healthy.</p></div></div>
-<section class="panel" aria-label="Repositories">
-  {% if repositories | length > 0 %}
-  <div class="list-head" aria-hidden="true"><span class="grow">Repository</span><span class="w-160">Lands onto</span><span class="w-220">Queue</span></div>
-  <div class="list">
-    {% for r in repositories %}
-    <div class="item" data-row>
-      <span class="grow mono strong">{{ r.full_name }}</span>
-      <span class="w-160 mono">{{ r.branch }}</span>
-      <span class="w-220 muted">{% if r.archived %}Archived on GitHub{% elif r.landing %}Nothing queued{% else %}Landing is off, review only{% endif %}</span>
+<div class="col gap-16" data-events="{{ events }}">
+  <div data-live="stopped">
+  {% if stopped | length > 0 %}
+  <section class="panel" aria-labelledby="stopped-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="stopped-title">Did not land</h2><span class="muted">Each of these was tested or merged and stopped. It goes on when its author answers.</span></div><span class="count">{{ stopped | length }}</span></div>
+    <div class="list">
+      {% for s in stopped %}
+      <a class="item stop-row" href="{{ s.href }}" data-row>
+        <span class="col gap-4 grow">
+          <span class="row gap-8"><span class="mono strong">{{ s.label }}</span><span class="item-title clip">{{ s.title }}</span></span>
+          <span class="t-hi">{{ s.why }}</span>
+          {% if s.repair != "" %}<span class="row gap-6 muted"><span class="dot agent" aria-hidden="true"></span><span>{{ s.repair }}</span></span>{% endif %}
+        </span>
+        <span class="w-160 col gap-4"><span class="mono">{{ s.repository }}</span><span class="{% if s.agent %}agent-tag fit{% else %}muted{% endif %}">{{ s.author }}</span></span>
+      </a>
+      {% endfor %}
     </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="empty">
-    <h2 class="h2">No repositories yet</h2>
-    <p class="lead">Landing queues appear once the Vintage GitHub App can see a repository of {{ org.name }}.</p>
-    <p><a class="btn" href="/{{ org.slug }}/settings/repositories">Open repositories</a></p>
-  </div>
+  </section>
   {% endif %}
-</section>
+  </div>
+  <section class="panel" aria-label="Repositories" data-live="repositories">
+    {% if repositories | length > 0 %}
+    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Repository</span><span class="w-260">Default branch</span><span class="w-220">Queue</span></div>
+    <div class="list">
+      {% for r in repositories %}
+      <a class="item land-row" href="{{ r.href }}" data-row>
+        <span class="grow mono strong">{{ r.name }}</span>
+        {% if r.on %}
+        <span class="w-260 row gap-8"><span class="dot {{ r.dot }}" aria-hidden="true"></span><span>{{ r.health }}</span></span>
+        <span class="w-220 {% if r.busy %}strong{% else %}muted{% endif %}">{{ r.line }}{% if r.stopped > 0 %}<span class="t-hi">, {{ r.stopped }} stopped</span>{% endif %}</span>
+        {% else %}
+        <span class="w-260 muted mono">{{ r.branch }}</span>
+        <span class="w-220 muted">{% if r.archived %}Archived on GitHub{% else %}Landing is off, review only{% endif %}</span>
+        {% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+      <h2 class="h2">No repositories yet</h2>
+      <p class="lead">Landing queues appear once the Vintage GitHub App can see a repository of {{ org.name }}.</p>
+      <p><a class="btn" href="/{{ org.slug }}/settings/repositories">Open repositories</a></p>
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

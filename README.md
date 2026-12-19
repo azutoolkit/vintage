@@ -7,10 +7,8 @@ instruction to the agent that wrote the change, and lands approved work through 
 Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
 live updates).
 
-> **Status:** under construction. What works today: first-run setup of the GitHub App, GitHub sign-in,
-> organizations with their repositories, members and teams synced from GitHub (webhooks and "Sync now"), and the
-> organization pages (inbox, landing, repository settings) with their empty states. Reviews, agents and landing
-> are being built in that order.
+> **Status:** the review and landing loop works end to end against local repositories and a fake GitHub in the
+> specs. It has not yet been run against a live GitHub App installation: expect fixes after the first one.
 
 ## Getting Started
 
@@ -271,7 +269,36 @@ leave in threads, and asks for its change to land. It cannot approve, and it cha
 - **Limits.** 300 calls a minute per agent (`AGENT_RATE_LIMIT`), 20 wrong tokens a minute per address; both are
   counted per web process unless `THROTTLE_STORE=redis`. A request body is at most 1 MB.
 
-Asking to land records the request on the review; the landing queue that acts on it is the next thing built.
+### Landing
+
+Where a repository has landing on (Settings, Repositories, owners), an approved review reaches the default branch
+through Vintage instead of a merge button.
+
+- **Asking.** "Land" on the review page, or `vintage_request_land` from the agent that wrote it. It needs write
+  access to the repository. Asked early, the review lands the moment it has its approvals.
+- **One commit per review.** Vintage squashes the review onto the tip of the default branch: the author is the
+  review's author, the committer is Vintage, the message carries the title, the intent, a link to the review and
+  who approved. History stays linear.
+- **Tested as it will land.** Up to four queued reviews that touch different files are stacked on the tip and
+  pushed to `vintage/landing/<n>`. CI has to run on those branches (GitHub Actions:
+  `on: push: branches: ["vintage/landing/**"]`). When the checks pass, the default branch moves to exactly that
+  commit, by a compare-and-swap push; it never moves to a commit that was not tested. If someone pushed to the
+  default branch meanwhile, the batch is built and tested again.
+- **What "the checks pass" means.** Every check that reported on the commit, or the checks named for the
+  repository when you list them. A repository can also land without waiting (`CI: none`). A batch that hears
+  nothing for `LANDING_CHECK_TIMEOUT_MINUTES` (default 60) is stopped.
+- **When it does not land.** A failed batch of several is taken apart and each change tested alone. A change
+  that fails alone, or no longer merges, stays open with the reason on its page and on the landing page. If an
+  agent wrote it, the agent gets the repair as a task (three per review at most); its answer is a new revision,
+  which needs its approvals again.
+- **A new revision or a withdrawn approval** takes the review out of the line.
+- **A failing default branch.** The landing page of a repository shows what CI said about the newest commits.
+  When the newest one fails it names the commit it started with, or lists the commits CI skipped, and "Revert"
+  opens a review that takes one back out. A revert is approved, tested and landed like any other change.
+- **On GitHub.** The Vintage app must be allowed to push to the default branch: where a branch protection rule or
+  a ruleset applies, add the app to those who may bypass it.
+
+The worker runs the queue (`bin/worker`); each repository is stepped by one process at a time.
 
 ### Live updates
 

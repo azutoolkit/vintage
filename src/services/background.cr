@@ -20,6 +20,15 @@ module Vintage
       end
     end
 
+    # Looks at a repository's landing queue: settles the batch under test and starts the next.
+    def self.land(repository_id : Int64) : Nil
+      if inline?
+        Landing::Orchestrator.run(repository_id)
+      else
+        LandRepositoryJob.enqueue(repository_id: repository_id)
+      end
+    end
+
     def self.derive_revision(revision_id : Int64) : Nil
       if inline?
         DeriveRevisionJob.new(revision_id).perform

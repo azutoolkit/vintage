@@ -29,6 +29,8 @@ module Vintage
           WebhookDelivery::PROCESSED
         when "push"
           push(delivery)
+        when "check_run", "status"
+          check(delivery)
         when "ping"
           WebhookDelivery::PROCESSED
         else
@@ -58,12 +60,45 @@ module Vintage
         return WebhookDelivery::IGNORED if payload["deleted"]?.try(&.as_bool?) || commit.matches?(/\A0+\z/)
         repository = Repository.find_by(github_id: github_id, state: Repository::ACTIVE) || return WebhookDelivery::IGNORED
 
+        # The default branch moved: whatever is being tested for landing was built on the old tip.
+        Background.land(repository.id.not_nil!) if branch == repository.default_branch && repository.landing_enabled
+
         pusher = payload.dig?("sender", "login").try(&.as_s?) || payload.dig?("pusher", "name").try(&.as_s?) || "github"
         author = Reviews::Author.new(Review::USER, pusher)
         revised = Review.where(repository_id: repository.id.not_nil!, source_ref: branch, status: Review::OPEN).all.count do |review|
           revise(review, author, commit)
         end
         revised > 0 ? WebhookDelivery::PROCESSED : WebhookDelivery::IGNORED
+      end
+
+      # A check run or a commit status: what CI says about one commit.
+      private def check(delivery : WebhookDelivery) : String
+        payload = JSON.parse(delivery.payload)
+        github_id = payload.dig?("repository", "id").try(&.as_i64?)
+        repository = github_id.try { |id| Repository.find_by(github_id: id, state: Repository::ACTIVE) }
+        return WebhookDelivery::IGNORED unless repository
+
+        if delivery.event == "status"
+          sha = payload["sha"]?.try(&.as_s?)
+          name = payload["context"]?.try(&.as_s?)
+          state = {"success" => Check::PASSED, "pending" => Check::PENDING}.fetch(payload["state"]?.try(&.as_s?) || "", Check::FAILED)
+          summary = payload["description"]?.try(&.as_s?)
+        else
+          run = payload["check_run"]?
+          sha = run.try(&.["head_sha"]?).try(&.as_s?)
+          name = run.try(&.["name"]?).try(&.as_s?)
+          finished = run.try(&.["status"]?).try(&.as_s?) == "completed"
+          conclusion = run.try(&.["conclusion"]?).try(&.as_s?) || ""
+          state = finished ? (conclusion.in?("success", "neutral", "skipped") ? Check::PASSED : Check::FAILED) : Check::PENDING
+          summary = finished && state == Check::FAILED ? "GitHub reported: #{conclusion}" : nil
+        end
+        return WebhookDelivery::IGNORED unless sha && name && sha.matches?(Git::SHA)
+
+        Landing::Checks.record(repository, sha, name, state, summary)
+        Landing::Health.noticed(repository, sha, name) if state == Check::FAILED
+        Live.landing(repository)
+        Background.land(repository.id.not_nil!) if LandingBatch.where(repository_id: repository.id.not_nil!, tip_sha: sha, state: LandingBatch::TESTING).exists?
+        WebhookDelivery::PROCESSED
       end
 
       private def revise(review : Review, author : Reviews::Author, commit : String) : Bool

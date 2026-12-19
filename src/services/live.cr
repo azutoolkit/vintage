@@ -17,6 +17,15 @@ module Vintage
       publish(inbox_topic(review.organization_id), kind)
     end
 
+    def self.landing_topic(organization_id : Int64) : String
+      "org:#{organization_id}:landing"
+    end
+
+    # A queue, a batch or the health of a default branch changed: the landing pages hear it.
+    def self.landing(repository : Repository) : Nil
+      publish(landing_topic(repository.organization_id), "landing")
+    end
+
     def self.agent_topic(agent_id : Int64) : String
       "agent:#{agent_id}:work"
     end

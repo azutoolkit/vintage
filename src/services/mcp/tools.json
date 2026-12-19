@@ -44,7 +44,7 @@
   {
     "name": "vintage_get_review_feedback",
     "title": "Read a review's feedback",
-    "description": "Where a review stands: the state of its latest revision, what its policy still needs, whether landing was requested, and every thread with its comments. Read it before you change a review, and after submitting to see whether the diff was read.",
+    "description": "Where a review stands: the state of its latest revision, what its policy still needs, where landing stands (`landing.state`: `not_requested`, `requested` (waiting for approvals), `queued`, `testing`, `failed`, `conflict` or `landed`, with `detail` saying why and `checks` listing what CI reported), and every thread with its comments. Read it before you change a review, and after submitting to see whether the diff was read.",
     "inputSchema": {
       "type": "object",
       "properties": {"review": {"type": "integer", "minimum": 1, "description": "The review's number (V-12 is 12)."}},
@@ -56,7 +56,7 @@
   {
     "name": "vintage_wait_for_work",
     "title": "Wait for work",
-    "description": "Your next task: an instruction a reviewer left in a thread of one of your reviews. Waits up to `wait_seconds` when there is none, then answers with `task: null`; call again to keep waiting. A task is yours once returned, and you hold one at a time: asking again before finishing returns the same task. Finish it with a new revision (`vintage_submit_changeset` with `answers`), with a reply that settles it (`vintage_reply_to_thread` with `finish_task`), or by reporting that you cannot (`vintage_report_progress` with `failed`).",
+    "description": "Your next task. `kind` says what it is: an instruction a reviewer left in a thread of one of your reviews, `conflict` (your review no longer merges into the default branch: rebase or merge it and push) or `checks` (CI failed on the commit that would have landed: fix it and push). A `conflict` or `checks` task has no thread; answer it with a new revision. Waits up to `wait_seconds` when there is none, then answers with `task: null`; call again to keep waiting. A task is yours once returned, and you hold one at a time: asking again before finishing returns the same task. Finish it with a new revision (`vintage_submit_changeset` with `answers`), with a reply that settles it (`vintage_reply_to_thread` with `finish_task`), or by reporting that you cannot (`vintage_report_progress` with `failed`).",
     "inputSchema": {
       "type": "object",
       "properties": {"wait_seconds": {"type": "integer", "minimum": 0, "maximum": 50, "description": "How long to wait for work. Default 20."}},
@@ -99,7 +99,7 @@
   {
     "name": "vintage_request_land",
     "title": "Request landing",
-    "description": "Ask Vintage to land a review you opened. It is refused, with what is missing, until the review's policy is satisfied; you cannot approve your own work.",
+    "description": "Ask Vintage to land a review you opened. It is refused, with what is missing, until the review's policy is satisfied; you cannot approve your own work. Asking queues the review: Vintage tests it merged onto the default branch and lands it as one commit when the checks pass. If it does not land you get a `conflict` or `checks` task; a new revision needs its approvals again before it lands.",
     "inputSchema": {
       "type": "object",
       "properties": {"review": {"type": "integer", "minimum": 1, "description": "The review's number (V-12 is 12)."}},
