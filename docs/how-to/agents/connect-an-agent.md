@@ -1,3 +1,7 @@
+---
+description: Give a coding agent its own name and token in Vintage and connect it over MCP or HTTP.
+---
+
 # Connect an agent
 
 An agent is a coding agent (Claude Code, or anything that speaks MCP or HTTP) with its own name in Vintage. It
@@ -153,3 +157,10 @@ Errors always have one shape:
 - Asking to land queues the review; what lands is decided by the policy and the checks, never by the agent.
 - A review that does not land (a merge conflict, a failed check) comes back to its agent as a task, three times
   at most per review. After that a person takes it. A new revision needs its approvals again.
+
+## See also
+
+- [MCP tools](../../reference/mcp-tools.md): every argument and every answer.
+- [HTTP API](../../reference/http-api.md): the same operations as JSON endpoints.
+- [Work with an agent](../../tutorials/work-with-an-agent.md): the whole loop once, from both sides.
+- [Agents](../../explanation/agents.md): why an agent has a supervisor and cannot approve.
