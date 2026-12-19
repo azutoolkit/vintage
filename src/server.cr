@@ -1,5 +1,4 @@
 require "./vintage"
 
-# Start your server
-# Add Handlers to your App Server
-Vintage.start Vintage.handlers
+# The web server, as `azu dev` and `azu serve` start it. A deployed Vintage runs `vintage web` (src/main.cr).
+Vintage::Processes.web

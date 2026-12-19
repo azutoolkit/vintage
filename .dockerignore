@@ -8,6 +8,8 @@
 lib
 bin
 db
+data
+deploy
 docs
 spec
 tmp

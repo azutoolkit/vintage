@@ -10,82 +10,158 @@ live updates).
 > **Status:** the review and landing loop works end to end against local repositories and a fake GitHub in the
 > specs. It has not yet been run against a live GitHub App installation: expect fixes after the first one.
 
-## Getting Started
+## Running Vintage
 
-These instructions will get a copy of this project running on your machine for development and testing purposes.
+The bundle in `deploy/` runs everything on one machine with Docker Compose: the web process, the worker,
+PostgreSQL 16, Redis 7 and a volume for the Git mirrors.
 
-## Prerequisites
+```bash
+deploy/init-env.sh https://vintage.example.com
+```
 
-This project requires [Crystal](https://crystal-lang.org/) ([installation guide](https://crystal-lang.org/docs/installation/)).
+```bash
+docker compose -f deploy/compose.yml up -d --build
+```
+
+The first command writes `deploy/.env` (git-ignored, readable by you only) with fresh random secrets and prints
+the setup code. The second builds the image, applies the database migrations and starts the rest. Then:
+
+1. Put a TLS-terminating proxy in front of `127.0.0.1:4000` and point your address at it. Sessions use `Secure`
+   cookies, so sign-in needs https. The proxy must pass `GET` requests that stay open (server-sent events) without
+   buffering them.
+2. Open `<APP_URL>/setup`, enter the setup code and create the GitHub App ("Connecting GitHub" below).
+3. Clear `VINTAGE_SETUP_CODE` in `deploy/.env` and run the `up` command again.
+
+What runs:
+
+| Service | Does | Keeps |
+| --- | --- | --- |
+| `web` | pages, the MCP server and API for agents, webhooks from GitHub | nothing |
+| `worker` | every Git and GitHub operation, reading revisions, the landing queues | nothing |
+| `migrate` | applies pending migrations and exits; `web` and `worker` wait for it | nothing |
+| `postgres` | the data | volume `database` |
+| `redis` | job queues, live updates, rate limits | volume `queue` |
+| (shared by `web` and `worker`) | Git mirrors under `/data/mirrors` | volume `mirrors` |
+
+All three Vintage services are one image and one binary: `vintage web`, `vintage worker`, `vintage migrate`.
+
+### Settings
+
+`deploy/.env.example` lists what the bundle reads; `.env.example` lists every variable the application knows.
+
+| Variable | Needed | For |
+| --- | --- | --- |
+| `APP_URL` | yes | the public address: links, the GitHub App's callback and webhook addresses, the address agents connect to |
+| `POSTGRES_PASSWORD` | yes | the bundle's database (letters and digits only) |
+| `CSRF_SECRET`, `SESSION_SECRET`, `SPARK_SECRET`, `SOCIAL_AUTH_SECRET` | yes | signing forms, sessions and sign-in; production refuses to start without them |
+| `VINTAGE_SECRETS_KEY` | yes | sealing the GitHub App's key in the database; **changing or losing it makes the stored key unreadable** |
+| `VINTAGE_SETUP_CODE` | for first-run setup | `/setup` asks for it and is closed while it is unset |
+| `VINTAGE_BIND`, `VINTAGE_PORT` | no (`127.0.0.1`, `4000`) | where the web container listens on the machine |
+| `GITHUB_URL`, `GITHUB_API_URL` | GitHub Enterprise Server | its web and API addresses |
+| `LANDING_CHECK_TIMEOUT_MINUTES` | no (60) | how long a batch under test waits for CI |
+
+With your own PostgreSQL or Redis, set `DATABASE_URL` and `REDIS_URL` on the three Vintage services instead and
+remove the two bundled ones. The web process and the worker must be given the same `APP_URL`, the same secrets
+and the same mirror volume.
+
+### Day to day
+
+```bash
+docker compose -f deploy/compose.yml ps
+```
+
+```bash
+docker compose -f deploy/compose.yml logs -f web worker
+```
+
+- **Health.** `GET /health` answers 200 when the web process is up; the image's health check calls it.
+- **Upgrade.** Pull the new source, then run the `up -d --build` command again: `migrate` runs first, and
+  `web` and `worker` restart on the new image. Migrations are reversible, but a downgrade is not automatic: back
+  up first.
+- **Back up** the database and `deploy/.env`. The mirrors need no backup: a lost mirror is fetched again from
+  GitHub (only a revision whose branch was deleted there cannot be read again).
+
+  ```bash
+  docker compose -f deploy/compose.yml exec -T postgres pg_dump -U vintage -Fc vintage > vintage.dump
+  ```
+
+- **Restore** into an empty database, then start the bundle:
+
+  ```bash
+  docker compose -f deploy/compose.yml exec -T postgres pg_restore -U vintage -d vintage --clean --if-exists < vintage.dump
+  ```
+
+- **More than one machine.** Any number of `web` and `worker` containers may run against the same PostgreSQL and
+  Redis. They all need the same mirror directory, so put `/data` on a shared filesystem. Each repository's
+  landing queue is stepped by one process at a time (a PostgreSQL advisory lock), whichever worker gets there.
+- **If Redis is lost**, queued jobs are lost with it: open reviews stay, and "Sync now", "Check for new commits"
+  and "Try again" on a review start the work again. The worker looks at every landing queue every 20 seconds.
+
+### Before the first real organization
+
+Vintage has been run end to end against local repositories and a stand-in for GitHub, not yet against a live
+GitHub App. Check these on the first installation:
+
+- [ ] `/setup` creates the app, and GitHub's redirect comes back to `<APP_URL>/setup/...`
+- [ ] Installing the app lists the organization, its repositories, members and teams (Settings, Repositories)
+- [ ] A push to a branch under review adds a revision (webhooks reach `POST <APP_URL>/webhooks/github`)
+- [ ] Sign in with GitHub works for a member and shows a non-member no organization
+- [ ] CI runs on `vintage/landing/**` branches and its result shows on the landing page
+- [ ] The app may push to the default branch where a protection rule or a ruleset applies
 
 ## Development
 
-To start your Azu server:
-
-1. Install dependencies with `shards install`
-2. Start PostgreSQL and Redis and check `DATABASE_URL` in `.env.development`
-3. Create and migrate your database with `azu db:setup`
-4. Start the development server with `azu serve`
-5. Optional: `azu db:seed` adds two demo organizations and the account `dev@vintage.test` (its password is
-   printed once; set `SEED_PASSWORD` to choose it), so the pages below `/:org` open without a GitHub App
-   It also writes three real Git repositories to `data/local` and opens three reviews from them (one with two
-   revisions), so the inbox and the review pages show a real diff. Nothing in the seed talks to GitHub
-
-Now you can visit http://localhost:4000/ from your browser.
-
-In development the server listens on `127.0.0.1` only (azu's default; `.env` does not set `HOST`). To reach it from
-another machine or from inside a container, set `HOST=0.0.0.0` in the environment (a real environment variable wins
-over `.env`); other environments listen on `0.0.0.0` by default.
-
-## Configuration
-
-- **Database**: `DATABASE_URL` in `.env.development` and `.env.test`; `src/initializers/cql_config.cr` connects with it
-- **Server**: Adjust server settings in `src/server.cr`
-- **Environment**: Use environment variables for configuration
-
-## Database
-
-This project uses [CQL](https://github.com/azutoolkit/cql) as the ORM. Database operations:
+You need [Crystal](https://crystal-lang.org/install/) 1.22.1 or newer, Git, PostgreSQL and Redis, and the
+[Azu CLI](https://github.com/azutoolkit/azu_cli) (`azu`).
 
 ```bash
-azu db:setup     # Create the database and run the migrations
-azu db:migrate   # Run migrations
-azu db:seed      # Seed with data
-azu db:reset     # Reset database
+shards install
 ```
 
-## Tests
+```bash
+azu db:setup
+```
 
-To run the test suite:
+```bash
+azu db:seed
+```
+
+```bash
+azu dev
+```
+
+```bash
+crystal run src/worker.cr
+```
+
+- `DATABASE_URL` is in `.env.development` and `.env.test`; `.env` (git-ignored) holds your secrets, and
+  `.env.example` lists every variable.
+- `azu db:seed` adds two demo organizations, repositories written to `data/local`, reviews in every state
+  (threads, agents, a landing queue) and the account `dev@vintage.test`. Its password is printed once; set
+  `SEED_PASSWORD` to choose it. Nothing in the seed talks to GitHub. The demo agents' tokens are thrown away:
+  give one a new token under Settings, Agents to connect it.
+- `azu dev` serves http://localhost:4000/ and rebuilds on change; the worker is a second process. In development
+  the server listens on `127.0.0.1` only; set `HOST=0.0.0.0` to reach it from elsewhere.
+- A schema change is a new migration (`azu generate migration ...`, then `azu db:migrate`, which also rewrites
+  `src/db/schema.cr`).
+
+Before a change is done:
+
+```bash
+crystal tool format --check src spec
+```
 
 ```bash
 crystal spec
 ```
 
-## Docker
-
-The `Dockerfile` builds a release binary and runs it as a non-root user in production mode
-(`CRYSTAL_ENV=production`), listening on `HOST` (`0.0.0.0` in the image) and `PORT` (4000). To run the app
-in development inside a container, pass `-e HOST=0.0.0.0` (azu's development default `127.0.0.1` is unreachable from the host). The secrets are not in the image: pass them in.
-
 ```bash
-docker build -t vintage .
-docker run -p 4000:4000 -e CSRF_SECRET=$(openssl rand -hex 32) -e SESSION_SECRET=$(openssl rand -hex 32) vintage
+shards build
 ```
 
-Without `CSRF_SECRET` the container exits with `CSRF_SECRET is not set`. `SESSION_SECRET` is only needed once you
-generate authentication (`azu generate auth`).
-Point `DATABASE_URL` at your database server (`-e DATABASE_URL=...`).
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Links
-
-- [Azu Framework](https://azutoolkit.org)
-- [Crystal Language](https://crystal-lang.org)
-- [CQL ORM](https://github.com/azutoolkit/cql)
+The specs need PostgreSQL and Redis; migrate the test database once with `azu db:migrate --env test`.
+`.github/workflows/ci.yml` runs the same three, then builds the image and boots the bundle.
+`AGENTS.md` has the rules the code follows.
 
 ## User interface
 
@@ -134,7 +210,7 @@ Things to know:
   stored in `webhook_deliveries` and handled once, by the worker. A development machine GitHub cannot reach
   still syncs: on install, from the redirect back to `/setup/installed`, and from **Sync now** under
   Settings, Repositories (owners only).
-- The background worker (`src/worker.cr`, JoobQ on Redis) does the syncing; run it next to the web process.
+- The worker (`vintage worker`, JoobQ on Redis) does the syncing; run it next to the web process.
 
 ## Organizations and access
 
@@ -228,9 +304,6 @@ rules:
   each is checked again when the button is pressed.
 - Changing the organization's policy re-judges open reviews the next time each is opened.
 
-`require.supervisor_counts` is accepted and stored for agent-authored changes; it has no effect until agents
-exist.
-
 ### Threads
 
 A thread is a conversation about one line of the change, or about the change as a whole. Click a line number
@@ -298,7 +371,7 @@ through Vintage instead of a merge button.
 - **On GitHub.** The Vintage app must be allowed to push to the default branch: where a branch protection rule or
   a ruleset applies, add the app to those who may bypass it.
 
-The worker runs the queue (`bin/worker`); each repository is stepped by one process at a time.
+The worker runs the queue; each repository is stepped by one process at a time.
 
 ### Live updates
 
@@ -325,3 +398,8 @@ With `VINTAGE_LOCAL_REPOSITORIES` set (`.env.development` sets `data/local`), re
 repositories at `<directory>/<owner>/<name>.git` and every member may write. This is for development, the specs
 and the demo seed; production and staging ignore the variable. Remove the line to develop against a real
 GitHub App.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Built on [Azu](https://azutoolkit.org), [CQL](https://github.com/azutoolkit/cql),
+[JoobQ](https://github.com/azutoolkit/joobq) and [Crystal](https://crystal-lang.org).

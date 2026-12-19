@@ -2,28 +2,79 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Format, specs, build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     container:
       image: crystallang/crystal:1.22.1
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vintage_test_db
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vintage_test_db"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CRYSTAL_ENV: test
+      # The service's throwaway password, not a secret: the database lives for this job only.
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/vintage_test_db
+      REDIS_URL: redis://redis:6379/0
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+          apt-get install -y --no-install-recommends git libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
       - name: Install shards
         run: shards install
       - name: Check formatting
         run: crystal tool format --check src spec
+      - name: Build
+        run: shards build
+      - name: Migrate the test database
+        run: bin/vintage migrate
       - name: Run specs
         run: crystal spec
-      - name: Build
-        run: crystal build src/server.cr -o bin/vintage
+
+  bundle:
+    name: Image and Compose bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the settings
+        run: deploy/init-env.sh http://localhost:4000 > /dev/null
+      - name: Build and start
+        run: docker compose -f deploy/compose.yml up -d --build
+      - name: The web process answers
+        run: |
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:4000/health
+          curl -fsS -o /dev/null http://127.0.0.1:4000/login
+      - name: The migrations ran, the worker is up, and both see the mirrors
+        run: |
+          test "$(docker inspect -f '{{.State.ExitCode}}' vintage-migrate-1)" = 0
+          test "$(docker compose -f deploy/compose.yml ps --status running --services | grep -c -x -e web -e worker)" = 2
+          docker compose -f deploy/compose.yml exec -T worker sh -c 'git --version && test -w /data/mirrors'
+          docker compose -f deploy/compose.yml exec -T web sh -c 'test -w /data/mirrors'
+      - name: Logs
+        if: failure()
+        run: docker compose -f deploy/compose.yml logs --no-color --tail 200

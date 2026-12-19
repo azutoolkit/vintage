@@ -10,6 +10,7 @@
   // Controls that only work with this script are rendered hidden.
   $$("[data-open], [data-theme-toggle]").forEach(function (el) { el.hidden = false; });
   $$("[data-mod-k]").forEach(function (el) { el.textContent = mac ? "⌘ K" : "Ctrl K"; });
+  $$("[data-mod-enter]").forEach(function (el) { el.textContent = mac ? "⌘ Enter" : "Ctrl Enter"; });
 
   // A filter applies as soon as it is chosen; its submit button is only needed without this script.
   $$("[data-submit-on-change]").forEach(function (el) {
@@ -280,6 +281,14 @@
   doc.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); open("palette"); return; }
     if (e.key === "Escape") { closeMenus(); if (!e.target.value) closeComposer(); return; }
+    // Ctrl or ⌘ with Enter sends the comment being written; after `i`, it sends it as an instruction to the agent.
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && e.target.tagName === "TEXTAREA" && e.target.name === "body" && e.target.form) {
+      e.preventDefault();
+      var sending = e.target.form;
+      var by = (sending.dataset.send === "instruct" && sending.querySelector('button[value="instruct"]')) || sending.querySelector('button[type="submit"]');
+      if (sending.requestSubmit) sending.requestSubmit(by); else sending.submit();
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || $("dialog[open]")) return;
     var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (prefix) {
@@ -308,6 +317,18 @@
     }
     if (key === "j") { e.preventDefault(); move(1); return; }
     if (key === "k") { e.preventDefault(); move(-1); return; }
+    if (key === "i" || key === "c") {
+      // Both open the thread form; `i` also makes the instruction to the agent what Ctrl Enter sends.
+      var instruct = $('details.thread-new button[value="instruct"]'), start = $("details.thread-new");
+      if (key === "i" && !instruct) return;
+      if (start) {
+        e.preventDefault();
+        var form = start.querySelector("form");
+        start.open = true; form.dataset.send = key === "i" ? "instruct" : "";
+        form.elements.body.focus(); start.scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
     var single = $('[data-key="' + (key === '"' || key === "\\" ? "" : key) + '"]');
     if (single && !single.disabled && single.getAttribute("aria-disabled") !== "true") { e.preventDefault(); single.click(); }
   });

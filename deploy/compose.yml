@@ -1,0 +1,96 @@
+# Vintage with its own PostgreSQL and Redis.
+#
+#   deploy/init-env.sh https://vintage.example.com   # writes deploy/.env with fresh secrets, once
+#   docker compose -f deploy/compose.yml up -d --build
+#
+# Put a TLS-terminating proxy in front of the web port: sessions use Secure cookies.
+# Operations (backup, upgrade, several machines): the README, "Running Vintage".
+name: vintage
+
+x-vintage: &vintage
+  image: vintage:${VINTAGE_VERSION:-local}
+  build:
+    context: ..
+  restart: unless-stopped
+  environment:
+    CRYSTAL_ENV: production
+    APP_URL: ${APP_URL:?Set APP_URL in deploy/.env (deploy/init-env.sh writes the file)}
+    DATABASE_URL: postgres://vintage:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}@postgres:5432/vintage
+    REDIS_URL: redis://redis:6379/0
+    THROTTLE_STORE: redis
+    CSRF_SECRET: ${CSRF_SECRET:?Set CSRF_SECRET in deploy/.env}
+    SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in deploy/.env}
+    SPARK_SECRET: ${SPARK_SECRET:?Set SPARK_SECRET in deploy/.env}
+    SOCIAL_AUTH_SECRET: ${SOCIAL_AUTH_SECRET:?Set SOCIAL_AUTH_SECRET in deploy/.env}
+    VINTAGE_SECRETS_KEY: ${VINTAGE_SECRETS_KEY:?Set VINTAGE_SECRETS_KEY in deploy/.env}
+    VINTAGE_SETUP_CODE: ${VINTAGE_SETUP_CODE:-}
+    GITHUB_URL: ${GITHUB_URL:-https://github.com}
+    GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+    LANDING_CHECK_TIMEOUT_MINUTES: ${LANDING_CHECK_TIMEOUT_MINUTES:-60}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  volumes:
+    - mirrors:/data
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vintage
+      POSTGRES_DB: vintage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vintage -d vintage"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - queue:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Applies the pending migrations and exits; web and worker start after it succeeds.
+  migrate:
+    <<: *vintage
+    command: ["migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    <<: *vintage
+    command: ["web"]
+    ports:
+      - "${VINTAGE_BIND:-127.0.0.1}:${VINTAGE_PORT:-4000}:4000"
+
+  # Every Git and GitHub operation, and the landing queues. Without it nothing syncs, derives or lands.
+  worker:
+    <<: *vintage
+    command: ["worker"]
+    healthcheck:
+      disable: true
+
+volumes:
+  database:
+  queue:
+  mirrors:

@@ -7,7 +7,7 @@ license: MIT
 
 targets:
   vintage:
-    main: src/server.cr
+    main: src/main.cr
 
 dependencies:
   # Social sign-in (azu generate auth --social)

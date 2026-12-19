@@ -248,6 +248,7 @@ a.item:hover { background: var(--raised); }
 .diff { font-family: var(--mono); font-size: 12px; line-height: 20px; }
 .diff-line { display: flex; }
 .diff-line > .n { flex: 0 0 40px; text-align: right; color: var(--faint); user-select: none; }
+.diff-line.add > .n, .diff-line.del > .n { color: var(--muted); }
 .diff-line > .s { flex: 0 0 24px; text-align: center; color: var(--faint); user-select: none; }
 .diff-line > .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; }
 .diff-line.add { background: var(--ok-bg); } .diff-line.add > .s { color: var(--ok); }
@@ -479,3 +480,6 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .fieldset > legend { padding: 0; margin-bottom: 6px; }
 .pick { display: flex; flex-direction: column; gap: 6px; padding-left: 26px; max-height: 176px; overflow: auto; }
 .btn.danger { color: var(--bad); }
+
+/* After `i`: the instruction is what Ctrl Enter sends, so that button carries the ring. */
+form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--agent); }

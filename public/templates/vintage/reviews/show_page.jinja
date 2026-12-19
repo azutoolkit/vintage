@@ -15,7 +15,7 @@
       {% if not review.open %}<span class="chip">{{ review.status | capitalize }}</span>{% endif %}
     </p>
   </div>
-  {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}" aria-label="{{ tab.name }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>{% endif %}
+  {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
 </header>
 <nav class="review-tabs" aria-label="On this page">
   <a href="#intent">Intent</a>
@@ -251,7 +251,7 @@
       </div>
     </section>
     {% endif %}
-    <section class="panel" id="thread-list" aria-labelledby="thread-list-title">
+    <section class="panel" id="thread-list" aria-label="Thread list">
       <div class="panel-head"><h2 class="h2" id="thread-list-title">Threads</h2>{% if threads.open > 0 %}<span class="count">{{ threads.open }}</span>{% endif %}</div>
       {% if threads.items | length > 0 %}
       <div class="list">

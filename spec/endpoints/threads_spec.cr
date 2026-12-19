@@ -160,7 +160,7 @@ describe "threads on a review" do
     _author, organization, _workshop, _review = setup
     client = Web.signed_in_as(person(organization, "mchen"))
 
-    Web.get(client, "/acme/reviews/1").body.should_not contain "Instruct "
+    Web.get(client, "/acme/reviews/1").body.should_not contain %(value="instruct")
     Web.post(client, "/acme/reviews/1/threads", {"revision" => "1", "body" => "Do it", "mode" => "instruct"})
     Web.get(client, "/acme/reviews/1").body.should contain "Only a review opened by an agent can be handed back to one."
     ReviewThread.count.should eq 0

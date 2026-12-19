@@ -1,0 +1,50 @@
+module Vintage
+  # What one `vintage` binary can run as: the web server, the worker, or the database migrations.
+  # `src/main.cr` chooses by its first argument; `src/server.cr` and `src/worker.cr` are the two a developer starts.
+  module Processes
+    COMMANDS = {
+      "web"     => "serve HTTP (the default)",
+      "worker"  => "run the background jobs and the landing queues",
+      "migrate" => "apply the pending database migrations, then exit",
+      "version" => "print the version",
+    }
+
+    def self.web : Nil
+      Vintage.start Vintage.handlers
+    end
+
+    def self.worker : Nil
+      Log.info { "Starting JoobQ workers for queues: #{JoobQ.queues.keys.join(", ")}" }
+      Log.info { "Default queue: #{JoobQ.config.default_queue}, retries: #{JoobQ.config.retries}" }
+      sweep_landing_queues
+      # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
+      JoobQ.forge
+    end
+
+    # The migration classes must be loaded by the caller (`require "./db/migrations/*"`). The schema file is a
+    # development artefact (`azu db:migrate` writes it), so it is left alone here.
+    def self.migrate : Nil
+      migrator = VintageDB.migrator(CQL::MigratorConfig.new(auto_sync: false))
+      pending = migrator.pending_migrations.size
+      migrator.up
+      Log.info { pending.zero? ? "The database is up to date." : "Applied #{pending} migrations." }
+    end
+
+    def self.usage : String
+      String.build do |text|
+        text << "Usage: vintage [command]\n\n"
+        COMMANDS.each { |name, does| text << "  " << name.ljust(9) << does << '\n' }
+      end
+    end
+
+    # Queues that are waiting (for checks, or after a missed trigger) are looked at now and then.
+    private def self.sweep_landing_queues : Nil
+      spawn do
+        loop do
+          sleep 20.seconds
+          Landing::Orchestrator.sweep rescue nil
+        end
+      end
+    end
+  end
+end
