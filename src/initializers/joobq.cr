@@ -18,8 +18,14 @@ end
 
 # The queues a worker (src/worker.cr, `azu jobs:worker`) runs: register the job class, then name its queue and
 # its number of workers. JoobQ.forge starts the queues listed in queue_configs.
-# JoobQ::QueueFactory.register_job_type(SendEmailJob)
-# JoobQ.config.queue_configs["default"] = {job_class_name: "SendEmailJob", workers: 2, throttle: nil}
+# A queue runs one job class.
+JoobQ::QueueFactory.register_job_type(Vintage::ProcessWebhookJob)
+JoobQ.config.queue_configs["webhooks"] = {job_class_name: "Vintage::ProcessWebhookJob", workers: 2, throttle: nil}
+JoobQ::QueueFactory.register_job_type(Vintage::SyncInstallationJob)
+JoobQ.config.queue_configs["sync"] = {job_class_name: "Vintage::SyncInstallationJob", workers: 2, throttle: nil}
+
+# Carries the request id into the job and its log lines (worker processes too).
+Azu::Jobs.install
 
 # Disable REST API for worker processes
 if ARGV.includes?("--worker")

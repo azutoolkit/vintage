@@ -1,0 +1,40 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Repositories · {{ org.name }}{% endblock %}
+{% block main_class %}settings{% endblock %}
+{% block content %}
+{% set settings_section = "repositories" %}
+{% include "partials/_settings_nav.jinja" %}
+<div class="settings-main">
+  <div class="page-head">
+    <div class="col gap-4"><h1 class="h1">Repositories</h1>
+      <p class="lead">These come from the Vintage GitHub App installed on {{ org.name }}.{% if synced_at %} Synced {{ synced_at | time_ago }}.{% else %} The first sync has not finished.{% endif %} Who can read and write each one follows GitHub.</p>
+    </div>
+    <div class="row gap-8">
+      {% if admin %}<form action="/{{ org.slug }}/settings/repositories/sync" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit" data-command="Sync with GitHub now">Sync now</button></form>{% endif %}
+      {% if installation_url %}<a class="btn" href="{{ installation_url }}" rel="noopener">Choose repositories on GitHub</a>{% endif %}
+    </div>
+  </div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+  {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The app is suspended on {{ org.name }}. An owner can resume it on GitHub.</span></p>{% endif %}
+  <section class="panel" aria-label="Repositories">
+    {% if repositories | length > 0 %}
+    <div class="list-head" aria-hidden="true"><span class="grow">Repository</span><span class="w-220">Landing</span></div>
+    <div class="list">
+      {% for r in repositories %}
+      <div class="item" data-row>
+        <span class="col gap-4 grow"><span class="mono strong">{{ r.full_name }}</span><span class="muted">{{ r.meta }}</span></span>
+        <span class="w-220 muted">{% if r.archived %}Archived, read only{% elif r.landing %}On{% else %}Off, review only{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+      <h2 class="h2">No repositories selected</h2>
+      <p class="lead">The app is installed on {{ org.name }} but cannot see a repository. An owner chooses them on GitHub, then they appear here.</p>
+    </div>
+    {% endif %}
+  </section>
+  {% if not admin %}<p class="muted">Only owners of {{ org.name }} on GitHub can start a sync or change which repositories Vintage sees.</p>{% endif %}
+</div>
+{% endblock %}

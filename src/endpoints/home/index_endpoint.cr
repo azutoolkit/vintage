@@ -7,7 +7,7 @@ module Vintage
     get "/"
 
     def call : Azu::Response::Empty
-      redirect to: current_user ? "/account" : "/login", status: 303
+      redirect to: current_user ? SocialAuth::AFTER_SIGN_IN : "/login", status: 303
     end
   end
 end

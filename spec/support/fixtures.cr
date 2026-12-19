@@ -1,0 +1,54 @@
+require "crypto/bcrypt/password"
+
+# Rows the specs need, written the way the app writes them.
+module Fixtures
+  PASSWORD = "correct horse battery"
+  DIGEST   = Crypto::Bcrypt::Password.create(PASSWORD, cost: 4).to_s
+
+  @@github_id = 5000_i64
+
+  def self.github_id : Int64
+    @@github_id += 1
+  end
+
+  # A person who signed in with GitHub before (and, for the specs, also has a local password).
+  def self.user(login : String) : User
+    user = User.new("#{login}@example.test", DIGEST)
+    user.github_id = github_id
+    user.login = login
+    user.save!
+    user
+  end
+
+  def self.local_user(email : String = "local@example.test") : User
+    user = User.new(email, DIGEST)
+    user.save!
+    user
+  end
+
+  def self.organization(login : String, members : Array(User) = [] of User, admins : Array(User) = [] of User,
+                        repositories : Array(String) = [] of String) : Organization
+    organization = Organization.new(github_id, login, Organization.slug_for(login))
+    organization.installation_id = github_id
+    organization.synced_at = Time.utc
+    organization.save!
+    id = organization.id.not_nil!
+    (members + admins).each do |user|
+      Membership.new(id, user.github_id.not_nil!, user.login.not_nil!,
+        admins.includes?(user) ? Membership::ADMIN : Membership::MEMBER).save!
+    end
+    repositories.each { |name| Repository.new(id, github_id, name, "#{login}/#{name}").save! }
+    organization
+  end
+
+  # A GitHub App as `/setup` stores it. The key is never used: the fake GitHub does not check signatures.
+  def self.app(slug : String = "vintage-for-acme", webhook_secret : String = "hook-secret") : Vintage::GitHub::Credentials
+    Vintage::GitHub::Credentials.store(registration(slug, webhook_secret))
+  end
+
+  def self.registration(slug : String = "vintage-for-acme", webhook_secret : String = "hook-secret") : Vintage::GitHub::AppRegistration
+    Vintage::GitHub::AppRegistration.new(4242_i64, slug, "Vintage for acme", "Iv1.client", "client-secret",
+      webhook_secret, "-----BEGIN RSA PRIVATE KEY-----\nnot-a-real-key\n-----END RSA PRIVATE KEY-----\n",
+      "https://github.com/apps/#{slug}", "acme")
+  end
+end

@@ -5,7 +5,9 @@
 <section class="panel" aria-labelledby="who">
   <div class="panel-head"><h2 class="h2" id="who">Signed in</h2></div>
   <div class="list">
-    <div class="item"><span class="cap grow">Email</span><span>{{ email | e }}</span></div>
+    {% if github %}<div class="item"><span class="cap grow">GitHub</span><span>{% if name %}{{ name }} · {% endif %}@{{ login }}</span></div>{% endif %}
+    <div class="item"><span class="cap grow">Email</span><span>{{ email }}</span></div>
+    {% if not github %}<div class="item"><span class="muted grow">This is a local account for development. It has no organizations: those come from a GitHub sign-in.</span></div>{% endif %}
     <div class="item">
       <span class="grow muted">Signing out ends the session in this browser only.</span>
       <form action="/logout" method="post">{{ csrf_tag | safe }}<input type="hidden" name="_method" value="delete"><button class="btn" type="submit">Sign out</button></form>

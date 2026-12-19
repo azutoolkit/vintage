@@ -1,0 +1,82 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Set up{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+<div class="col gap-4"><h1 class="h1">Set up Vintage</h1><p class="lead">Three steps. The first two happen on GitHub; Vintage brings you back after each one.</p></div>
+{% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+{% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+<div class="split">
+  <ol class="steps split-main">
+    {% if app_slug %}
+    <li class="step is-done"><span class="step-n" aria-hidden="true">1</span>
+      <div class="col gap-4 grow"><h2 class="h2">Create the GitHub App <span class="cap t-ok">Done</span></h2>
+        <p class="muted">The app <span class="mono">{{ app_slug }}</span> exists. Its key and secrets are stored encrypted here and shown nowhere.</p></div></li>
+    {% else %}
+    <li class="step is-current"><span class="step-n" aria-hidden="true">1</span>
+      <div class="col gap-12 grow">
+        <div class="col gap-4"><h2 class="h2">Create the GitHub App</h2>
+          <p class="muted">Vintage hands GitHub a manifest with the permissions listed on this page. You confirm it there with one click; nothing is copied by hand.</p></div>
+        {% if open %}
+        <form class="col gap-12" action="/setup" method="post">
+          {{ csrf_tag | safe }}
+          <div class="field"><label for="owner">GitHub organization</label><input class="input w-320" id="owner" name="owner" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="acme" maxlength="39" aria-describedby="owner-hint"><span class="muted" id="owner-hint">You must be one of its owners. Leave it empty to create the app under your own account.</span></div>
+          {% if code_required %}
+          <div class="field"><label for="code">Setup code</label><input class="input w-320" id="code" name="code" type="password" autocomplete="off" required aria-describedby="code-hint"><span class="muted" id="code-hint">The value of <span class="mono">{{ code_name }}</span> on this server.</span></div>
+          {% endif %}
+          <div><button class="btn primary" type="submit">Continue to GitHub</button></div>
+        </form>
+        {% else %}
+        <p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>Setup is closed. Set <span class="mono">{{ code_name }}</span> in this server's environment, restart it, and open this page again.</span></p>
+        {% endif %}
+      </div></li>
+    {% endif %}
+
+    {% if app_slug and organizations > 0 %}
+    <li class="step is-done"><span class="step-n" aria-hidden="true">2</span>
+      <div class="col gap-4 grow"><h2 class="h2">Install it on the organization <span class="cap t-ok">Done</span></h2>
+        <p class="muted">Installed on {{ organizations }} {% if organizations == 1 %}account{% else %}accounts{% endif %}. <a class="link" href="{{ install_url }}" rel="noopener">Install it on another one</a></p></div></li>
+    {% elif app_slug %}
+    <li class="step is-current"><span class="step-n" aria-hidden="true">2</span>
+      <div class="col gap-12 grow">
+        <div class="col gap-4"><h2 class="h2">Install it on the organization</h2>
+          <p class="muted">Choose the organization and the repositories Vintage may see. GitHub sends you back here when it is done.</p></div>
+        <div><a class="btn primary" href="{{ install_url }}" rel="noopener">Install on GitHub</a></div>
+      </div></li>
+    {% else %}
+    <li class="step"><span class="step-n" aria-hidden="true">2</span>
+      <div class="col gap-4 grow"><h2 class="h2 is-next">Install it on the organization</h2><p class="muted">Choose the organization and the repositories Vintage may see.</p></div></li>
+    {% endif %}
+
+    {% if organizations > 0 and synced == organizations %}
+    <li class="step is-done"><span class="step-n" aria-hidden="true">3</span>
+      <div class="col gap-12 grow">
+        <div class="col gap-4"><h2 class="h2">First sync <span class="cap t-ok">Done</span></h2>
+          <p class="muted">{{ repositories }} {% if repositories == 1 %}repository{% else %}repositories{% endif %} and {{ members }} {% if members == 1 %}member{% else %}members{% endif %} are in.</p></div>
+        <div>{% if viewer %}<a class="btn primary" href="/orgs">Open Vintage</a>{% else %}<a class="btn primary" href="/login">Sign in with GitHub</a>{% endif %}</div>
+      </div></li>
+    {% elif organizations > 0 %}
+    <li class="step is-current"><span class="step-n" aria-hidden="true">3</span>
+      <div class="col gap-4 grow"><h2 class="h2">First sync <span class="cap t-med">Running</span></h2>
+        <p class="muted">Vintage is reading repositories, members and teams from GitHub. Reload this page in a moment.</p></div></li>
+    {% else %}
+    <li class="step"><span class="step-n" aria-hidden="true">3</span>
+      <div class="col gap-4 grow"><h2 class="h2 is-next">First sync</h2><p class="muted">Vintage reads the repositories, members and teams you allowed.</p></div></li>
+    {% endif %}
+  </ol>
+
+  <aside class="col gap-16 split-aside" aria-label="What the app may do">
+    <section class="panel"><div class="panel-head"><h2 class="h2">What Vintage can do on GitHub</h2></div>
+      <div class="list">
+        {% for p in permissions %}<div class="item"><span class="col gap-4"><span class="strong">{{ p.name }}</span><span class="muted">{{ p.why }}</span></span></div>{% endfor %}
+      </div>
+    </section>
+    <section class="panel"><div class="panel-head"><h2 class="h2">What it never does</h2></div>
+      <div class="list">
+        <div class="item"><span class="muted">Read code through a person's account</span></div>
+        <div class="item"><span class="muted">Write outside the default branch and its own <span class="mono">vintage/*</span> branches</span></div>
+        <div class="item"><span class="muted">Hand an agent GitHub access. Agents push with the access they already have</span></div>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

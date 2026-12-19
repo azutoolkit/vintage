@@ -4,6 +4,8 @@ require "session"
 # The session lives in an encrypted cookie, so it works behind any number of processes.
 class UserSession < Session::Base
   property user_id : Int64? = nil
+  # Where a signed-out visitor was going; used once after sign-in. Always a path on this site.
+  property return_to : String? = nil
 
   def authenticated? : Bool
     !user_id.nil?

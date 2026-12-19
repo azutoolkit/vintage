@@ -1,0 +1,25 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Landing · {{ org.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div class="col gap-4"><h1 class="h1">Landing</h1><p class="lead">What is on its way to each default branch, and whether that branch is healthy.</p></div></div>
+<section class="panel" aria-label="Repositories">
+  {% if repositories | length > 0 %}
+  <div class="list-head" aria-hidden="true"><span class="grow">Repository</span><span class="w-160">Lands onto</span><span class="w-220">Queue</span></div>
+  <div class="list">
+    {% for r in repositories %}
+    <div class="item" data-row>
+      <span class="grow mono strong">{{ r.full_name }}</span>
+      <span class="w-160 mono">{{ r.branch }}</span>
+      <span class="w-220 muted">{% if r.archived %}Archived on GitHub{% elif r.landing %}Nothing queued{% else %}Landing is off, review only{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <h2 class="h2">No repositories yet</h2>
+    <p class="lead">Landing queues appear once the Vintage GitHub App can see a repository of {{ org.name }}.</p>
+    <p><a class="btn" href="/{{ org.slug }}/settings/repositories">Open repositories</a></p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

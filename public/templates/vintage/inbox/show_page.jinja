@@ -1,0 +1,20 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Inbox · {{ org.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div class="col gap-4"><h1 class="h1">Inbox</h1><p class="lead">Changes waiting for you across {{ org.name }}, riskiest first.</p></div></div>
+{% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The Vintage GitHub App is suspended on {{ org.name }}. Nothing new arrives until an owner resumes it on GitHub.</span></p>{% endif %}
+<section class="panel" aria-labelledby="waiting">
+  {% if repository_count > 0 %}
+  <div class="empty">
+    <h2 class="h2" id="waiting">Nothing is waiting for you</h2>
+    <p class="lead">A review shows up here when an agent or a teammate submits a change to one of {{ org.name }}'s {{ repository_count }} {% if repository_count == 1 %}repository{% else %}repositories{% endif %}.</p>
+  </div>
+  {% else %}
+  <div class="empty">
+    <h2 class="h2" id="waiting">No repositories yet</h2>
+    <p class="lead">The Vintage GitHub App cannot see any repository of {{ org.name }}. An owner chooses them on GitHub; they appear here after the next sync.</p>
+    <p><a class="btn" href="/{{ org.slug }}/settings/repositories">Open repositories</a></p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

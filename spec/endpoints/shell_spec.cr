@@ -9,11 +9,18 @@ describe "the application shell" do
   end
 
   it "renders the sign-in page with the GitHub button and the hand-written stylesheet" do
+    Fixtures.app
     body = Web.html("/login").body
     body.should contain %(href="/auth/github")
     body.should contain %(href="/assets/vintage.css")
     body.should contain "Continue with GitHub"
     body.should_not contain "daisyUI"
+  end
+
+  it "points at setup instead while no GitHub App exists" do
+    body = Web.html("/login").body
+    body.should contain %(href="/setup")
+    body.should_not contain %(href="/auth/github")
   end
 
   it "offers local accounts outside production" do
@@ -31,7 +38,13 @@ describe "the application shell" do
     end
   end
 
+  it "shows a GitHub account on the account page, and says what a local account lacks" do
+    Web.get(Web.signed_in_as(Fixtures.user("mchen")), "/account").body.should contain "@mchen"
+    Web.get(Web.signed_in_as(Fixtures.local_user), "/account").body.should contain "local account for development"
+  end
+
   it "never serves the template sources" do
-    Web.client.get("/templates/app_layout.jinja").status_code.should eq 404
+    Web.client.get("/templates/app_layout.jinja").status_code.should eq 303
+    Web.signed_in_as(Fixtures.local_user).get("/templates/app_layout.jinja").status_code.should eq 404
   end
 end

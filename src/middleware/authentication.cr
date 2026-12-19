@@ -19,6 +19,14 @@ module Vintage
 
     # Counts a sign-in attempt for this address and email, and for this address with any email; raises a 429 over the
     # limit. An email alone is never counted: that would let a stranger lock the account out.
+    # Where a person goes right after signing in: the page the sign-in gate kept for them, else their organizations.
+    private def after_sign_in_path : String
+      session = Session.session.current_session
+      path = SocialAuth.safe_path(session.return_to) || SocialAuth::AFTER_SIGN_IN
+      session.return_to = nil
+      path
+    end
+
     private def throttle_login!(email : String) : Nil
       address = AuthThrottle.client_address(context.request)
       AuthThrottle.address.attempt!(address) # first: a blocked address must not add (or evict) per-email keys

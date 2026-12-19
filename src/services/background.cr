@@ -1,0 +1,23 @@
+module Vintage
+  # Where background work is handed over. A web process enqueues on JoobQ (Redis); the specs run the
+  # job in place, so they need no worker.
+  module Background
+    class_property? inline : Bool = false
+
+    def self.sync_installation(installation_id : Int64) : Nil
+      if inline?
+        SyncInstallationJob.new(installation_id).perform
+      else
+        SyncInstallationJob.enqueue(installation_id: installation_id)
+      end
+    end
+
+    def self.process_webhook(delivery_id : Int64) : Nil
+      if inline?
+        ProcessWebhookJob.new(delivery_id).perform
+      else
+        ProcessWebhookJob.enqueue(delivery_id: delivery_id)
+      end
+    end
+  end
+end

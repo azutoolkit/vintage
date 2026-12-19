@@ -1,0 +1,8 @@
+# The test database (`vintage_test_db`, migrated with `azu db:migrate --env test`).
+module Database
+  TABLES = %w[users identities settings organizations memberships teams team_members repositories webhook_deliveries]
+
+  def self.clean : Nil
+    VintageDB.exec("TRUNCATE #{TABLES.join(", ")} RESTART IDENTITY CASCADE")
+  end
+end

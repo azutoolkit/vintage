@@ -7,8 +7,10 @@ instruction to the agent that wrote the change, and lands approved work through 
 Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
 live updates).
 
-> **Status:** under construction. What works today: the application shell, the design system, sign-in pages and
-> local accounts for development. Organizations, reviews, agents and landing are being built in that order.
+> **Status:** under construction. What works today: first-run setup of the GitHub App, GitHub sign-in,
+> organizations with their repositories, members and teams synced from GitHub (webhooks and "Sync now"), and the
+> organization pages (inbox, landing, repository settings) with their empty states. Reviews, agents and landing
+> are being built in that order.
 
 ## Getting Started
 
@@ -26,6 +28,8 @@ To start your Azu server:
 2. Start PostgreSQL and Redis and check `DATABASE_URL` in `.env.development`
 3. Create and migrate your database with `azu db:setup`
 4. Start the development server with `azu serve`
+5. Optional: `azu db:seed` adds two demo organizations and the account `dev@vintage.test` (its password is
+   printed once; set `SEED_PASSWORD` to choose it), so the pages below `/:org` open without a GitHub App
 
 Now you can visit http://localhost:4000/ from your browser.
 
@@ -98,4 +102,43 @@ no CSS framework. Inter and JetBrains Mono are served from `public/assets/fonts/
 ## Sign-in
 
 People sign in with GitHub. Email-and-password accounts exist for development and the specs only: in production
-and staging the password routes answer 404 (`Vintage.local_accounts?`).
+and staging the password routes answer 404 (`Vintage.local_accounts?`). A local account belongs to no
+organization, because membership is read from GitHub.
+
+Everything except the sign-in pages, `/setup`, `/webhooks/github`, `/health` and the static assets needs a
+session (`Vintage::SignInGate`); a signed-out visitor is sent to `/login` and brought back afterwards.
+
+## Connecting GitHub
+
+Vintage works through one GitHub App that you own. `/setup` creates it with GitHub's app-manifest flow, so nobody
+copies permissions or keys by hand:
+
+1. Set `APP_URL` to the public address of this Vintage. GitHub sends browsers and webhooks there.
+2. In production and staging set `VINTAGE_SETUP_CODE` to a long random value; `/setup` asks for it, and stays
+   closed while it is unset. Remove it once the app exists.
+3. Open `/setup`, name the GitHub organization (you must be one of its owners) and confirm the app on GitHub.
+   Vintage stores the app's id, private key, client secret and webhook secret in the `settings` table, the
+   secrets sealed with `VINTAGE_SECRETS_KEY` (AES-256-GCM). Losing or changing that key makes them unreadable.
+4. Install the app on the organization and choose its repositories. GitHub sends you back and the first sync runs.
+
+Things to know:
+
+- The app is created private (`"public": false`): only the account that owns it can install it. One Vintage
+  serves the organizations that account can install on; to serve several unrelated organizations, make the app
+  public in its GitHub settings.
+- An app registered by hand works too: set the `GITHUB_*` variables listed in `.env.example`. They win over the
+  stored values, and `/setup` then only shows the install step.
+- Setup cannot be run twice. To replace the app, delete the `github.*` rows from `settings` (or change the
+  `GITHUB_*` variables) and restart.
+- Webhooks arrive at `POST /webhooks/github`. Each is checked against the webhook secret (`X-Hub-Signature-256`),
+  stored in `webhook_deliveries` and handled once, by the worker. A development machine GitHub cannot reach
+  still syncs: on install, from the redirect back to `/setup/installed`, and from **Sync now** under
+  Settings, Repositories (owners only).
+- The background worker (`src/worker.cr`, JoobQ on Redis) does the syncing; run it next to the web process.
+
+## Organizations and access
+
+An organization, its repositories, members and teams are what the last sync read from GitHub. A person sees the
+organizations whose member list holds their GitHub account, and every page below `/:org` answers 404 to anyone
+else (`Vintage::OrganizationPolicy`), the same as for an organization that does not exist. Owners of the GitHub
+organization are its admins here.

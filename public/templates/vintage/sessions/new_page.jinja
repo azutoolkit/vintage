@@ -9,11 +9,17 @@
   </div>
   {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice | e }}</p>{% endif %}
   {% if messages.error %}<p class="flash error" role="alert">{{ messages.error | e }}</p>{% endif %}
+  {% if github_ready %}
   <a class="btn primary block" href="/auth/github">Continue with GitHub</a>
   <ul class="col gap-4 muted">
     <li>Vintage reads your profile and your organization memberships.</li>
     <li>Code is read through the app your organization installed, never through your account.</li>
   </ul>
+  <p class="muted foot">Your organization is not on Vintage yet? <a class="link" href="/setup">Set it up</a></p>
+  {% else %}
+  <a class="btn primary block" href="/setup">Set up Vintage</a>
+  <p class="muted">This Vintage has no GitHub App yet, so nobody can sign in with GitHub. Setup creates the app in a few clicks.</p>
+  {% endif %}
   {% if local_accounts %}
   <div class="divider">or a local account, for development</div>
   <form class="col gap-12" action="/login" method="post">

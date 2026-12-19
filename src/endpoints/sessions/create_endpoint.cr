@@ -17,10 +17,11 @@ module Vintage
         return redirect to: "/login", status: 303
       end
 
+      destination = after_sign_in_path
       Session.session.current_session.user_id = user.id
       Session.session.regenerate_id # a new session id, so a planted one is worthless (session fixation)
       AzuAuthTelemetry.record("sign-in", "accepted")
-      redirect to: "/account", status: 303
+      redirect to: destination, status: 303
     rescue ex : Azu::Response::RateLimitError
       AzuAuthTelemetry.record("sign-in", "throttled")
       raise ex

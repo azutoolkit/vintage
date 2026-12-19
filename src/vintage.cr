@@ -33,6 +33,9 @@ module Vintage
     csrf.secret_key = Azu::Env.secret("CSRF_SECRET")
   end
 
+  # GitHub posts webhooks without a browser or a cookie; each one is checked by its HMAC signature instead.
+  Azu::Handler::CSRF.exempt("/webhooks/github")
+
   # A typed array: handing Azu an array of a union of handler classes as Array(HTTP::Handler) corrupts it
   # in optimized builds (IndexError / SIGSEGV at boot).
   def self.handlers : Array(HTTP::Handler)
@@ -46,6 +49,7 @@ module Vintage
       Azu::Handler::Rescuer.new,
       # HSTS only when this app terminates TLS itself (Azu::CONFIG.tls?); a TLS-terminating proxy must add it.
       Azu::Handler::SecurityHeaders.new(hsts: Azu::CONFIG.tls?),
+      SignInGate.new,
       # Static files from public/: a missing file falls through to the router, so azu's own 404 answers it
       # (a handler used as a route has no next handler and would answer with a bare text/plain 404).
       # except: never serves /templates from public/ (the Jinja sources), whatever the case, encoding or dot segments
@@ -74,6 +78,7 @@ require "./models/**"
 require "./requests/**"
 require "./validators/**"
 require "./services/**"
+require "./policies/**"
 require "./components/**"
 require "./middleware/**"
 require "./channels/**"

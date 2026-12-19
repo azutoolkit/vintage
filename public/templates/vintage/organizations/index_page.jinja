@@ -1,0 +1,39 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Organizations{% endblock %}
+{% block main_class %}page narrow{% endblock %}
+{% block content %}
+{% if organizations | length > 0 %}
+<div class="col gap-4"><h1 class="h1">Choose an organization</h1><p class="lead">Signed in as {{ viewer.name }}. You can switch later from the top bar.</p></div>
+<section class="panel" aria-label="Your organizations">
+  <div class="list flush">
+    {% for o in organizations %}
+    <a class="item" href="/{{ o.slug }}/inbox" data-row data-command="Open {{ o.name }}">
+      <span class="tile large" aria-hidden="true">{{ o.initial }}</span>
+      <span class="col gap-4 grow"><span class="item-title">{{ o.name }}</span><span class="muted">{{ o.meta }}</span></span>
+      {% if o.status != "" %}<span class="cap {{ o.tone }}">{{ o.status }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  <p class="panel-foot muted">An organization appears here once its owner installs the Vintage GitHub App. <a class="link" href="/setup">Set one up</a></p>
+</section>
+{% else %}
+<div class="col gap-4"><h1 class="h1">No organization yet</h1>
+  {% if github_account %}
+  <p class="lead">You are signed in as {{ viewer.name }}, and none of your GitHub organizations uses Vintage yet.</p>
+  {% else %}
+  <p class="lead">You are signed in with a local account. Organizations and repositories come from GitHub, so a local account sees none.</p>
+  {% endif %}
+</div>
+<section class="panel" aria-label="What to do next">
+  <div class="list flush">
+    {% if github_account %}
+    <div class="item"><span class="col gap-4 grow"><span class="item-title">Your organization should be here</span><span class="muted">Membership is read from GitHub when the app syncs. Ask an owner to run a sync, or wait a few minutes after you were added.</span></span></div>
+    {% endif %}
+    <div class="item"><span class="col gap-4 grow"><span class="item-title">It has not been set up</span><span class="muted">An owner installs the Vintage GitHub App on the organization and chooses its repositories.</span></span><a class="btn" href="/setup">Open setup</a></div>
+    {% if not github_account %}
+    <div class="item"><span class="col gap-4 grow"><span class="item-title">Use your GitHub account</span><span class="muted">Sign out, then continue with GitHub on the sign-in page.</span></span></div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

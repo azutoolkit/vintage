@@ -8,6 +8,7 @@ module Vintage
     # `SocialAuth.subject` and `SocialAuth.sign_in` (src/services/social_auth.cr). A flow it refuses
     # gets its JSON error.
     def call : Azu::Response::Empty
+      SocialAuth.ensure_provider
       Authly::SocialAuthHandler.handle_callback(context, params["provider"])
       Azu::Response::Empty.new
     end
