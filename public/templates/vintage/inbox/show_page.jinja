@@ -23,20 +23,19 @@
 <section class="panel" aria-labelledby="waiting" data-events="/{{ org.slug }}/inbox/events" data-live="inbox">
   {% if reviews | length > 0 %}
   <h2 class="sr-only" id="waiting">Open reviews</h2>
-  <div class="list-head" aria-hidden="true"><span class="grow">Review</span><span class="w-120">Repository</span><span class="w-96">Risk</span><span class="w-140">Approval</span><span class="w-160">Changes</span><span class="w-96">Updated</span></div>
   {% for g in groups %}
   <h3 class="group-head" id="group-{{ g.key }}"><span>{{ g.title }}</span> <span class="count">{{ g.reviews | length }}</span>
     {% if g.key == "low" and batch.count > 0 %}<form action="/{{ org.slug }}/inbox/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="reviews" value="{{ batch.reviews }}"><button class="btn small" type="submit" data-command="Approve the mechanical reviews" title="Comments, formatting, generated and moved code only. Each is checked again before it is approved.">Approve {% if batch.count == 1 %}1 mechanical review{% else %}all {{ batch.count }}{% endif %}</button></form>{% endif %}</h3>
   <div class="list" aria-labelledby="group-{{ g.key }}">
     {% for r in g.reviews %}
-    <a class="item" href="{{ r.href }}" data-row>
-      <span class="col gap-4 grow"><span class="item-title">{{ r.title }}</span>
-        <span class="muted"><span class="mono">{{ r.label }}</span> · {% if r.agent %}<span class="t-agent">{{ r.author }}</span>{% else %}{{ r.author }}{% endif %}{% if r.revision != "" %} · {{ r.revision }}{% endif %}{% if r.note != "" %} · {{ r.note }}{% endif %}</span></span>
-      <span class="w-120 mono">{{ r.repository }}</span>
-      <span class="w-96">{% if r.risk != "" %}<span class="risk {{ r.risk }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ r.risk_label }}</span>{% endif %}</span>
-      <span class="w-140">{% if r.approved %}<span class="t-ok">{{ r.approval }}</span>{% else %}<span class="muted">{{ r.approval }}</span>{% endif %}</span>
-      <span class="w-160">{% if r.state == "ready" %}<span class="mono"><span class="t-ok">+{{ r.additions }}</span> <span class="t-bad">−{{ r.deletions }}</span></span> <span class="muted">· {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}</span>{% elif r.state == "pending" %}<span class="muted">Reading from Git</span>{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span>
-      <span class="w-96 muted">{{ r.updated_at | time_ago }}</span>
+    <a class="item review-row" href="{{ r.href }}" data-row>
+      <span class="who{% if r.agent %} agent{% endif %}" aria-hidden="true">{{ r.initials }}</span>
+      <span class="col gap-2 grow review-text"><span class="item-title clip">{{ r.title }}</span>
+        <span class="muted clip"><span class="mono">{{ r.label }}</span> · <span class="mono">{{ r.repository }}</span> · {% if r.agent %}<span class="t-agent">{{ r.author }}</span>{% else %}{{ r.author }}{% endif %}{% if r.revision != "" %} · {{ r.revision }}{% endif %}{% if r.note != "" %} · {{ r.note }}{% endif %}</span></span>
+      <span class="review-risk">{% if r.risk != "" %}<span class="risk {{ r.risk }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ r.risk_label }}</span>{% endif %}</span>
+      <span class="review-approval clip"{% if r.approval != "" %} title="{{ r.approval }}"{% endif %}>{% if r.approved %}<span class="state ok"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg><span class="clip">{{ r.approval }}</span></span>{% elif r.approval != "" %}<span class="state"><svg class="icon waiting" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg><span class="clip">{{ r.approval }}</span></span>{% endif %}</span>
+      <span class="review-size">{% if r.state == "ready" %}<span class="mono" title="{{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}"><span class="t-ok">+{{ r.additions }}</span> <span class="t-bad">−{{ r.deletions }}</span></span>{% elif r.state == "pending" %}<span class="muted" title="Reading from Git">Reading</span>{% else %}<span class="t-bad" title="Could not be read">Unreadable</span>{% endif %}</span>
+      <time class="review-ago muted" datetime="{{ r.updated_iso }}" title="Updated {{ r.updated_at | time_ago }}">{{ r.ago }}</time>
     </a>
     {% endfor %}
   </div>

@@ -54,6 +54,7 @@ module Vintage
       queued = own.count { |task| task.state == AgentTask::QUEUED }
       {
         "name"       => agent.name,
+        "initials"   => Glance.initials(agent.name),
         "href"       => "#{base}?agent=#{agent.name}",
         "selected"   => chosen.try(&.id) == id,
         "supervisor" => "@#{agent.supervisor_login}",

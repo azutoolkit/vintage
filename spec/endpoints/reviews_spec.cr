@@ -259,7 +259,7 @@ describe "risk on the review page" do
 
     body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
     body.should contain "High risk"
-    body.should contain %(<span class="chip hi">Security sensitive</span>)
+    body.should contain %(<span class="tag hi">Security sensitive</span>)
     body.should contain "Read closely"
     body.should contain "Mechanical"
     login = body.index!(%(<span class="strong">login.rb</span>))
@@ -322,7 +322,7 @@ describe "risk on the review page" do
 
     body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}?from=1&rev=2").body
     body.should contain "Changed since v1"
-    body.should contain %(<span class="chip quiet">Comments and docs only</span>)
+    body.should contain %(<span class="tag">Comments and docs only</span>)
     body.should_not contain "data-risk"
     body.should_not contain "login.rb</span>"
   end

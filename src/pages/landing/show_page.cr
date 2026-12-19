@@ -27,6 +27,7 @@ module Vintage
         "messages" => @messages,
         "commits"  => @commits.map { |commit| commit_data(commit) },
         "testing"  => testing_data,
+        "pipeline" => pipeline_data,
         "queued"   => @queued.map { |waiting| waiting_data(waiting) },
         "stopped"  => Landing::Words.stopped(@organization, @stopped, {@repository.id.not_nil! => @repository.name}),
         "feed"     => @feed.map { |event| {"line" => event.line, "at" => event.created_at, "kind" => event.kind} },
@@ -57,6 +58,18 @@ module Vintage
         "dot"     => dot,
         "verdict" => verdict,
         "review"  => review ? {"label" => review.label, "href" => "/#{@organization.slug}/reviews/#{review.number}"} : nil,
+      }
+    end
+
+    # The three places a change can be, in one line each: in line, under test, on the branch.
+    private def pipeline_data
+      checks = @testing.try(&.checks)
+      {
+        "waiting" => @queued.size,
+        "testing" => @testing.try(&.members.map(&.review.label).join(", ")) || "",
+        "passed"  => checks.try(&.count { |check| check.state == "passed" }) || 0,
+        "checks"  => checks.try(&.size) || 0,
+        "tip"     => @commits.first?.try(&.sha[0, 7]) || "",
       }
     end
 

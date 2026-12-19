@@ -31,9 +31,11 @@ module Vintage
       end
 
       # `anchor` prefixes the id of every row: `<anchor>-L<old line>` and `<anchor>-R<new line>`.
-      def self.hunks(hunks : Array(Diff::Hunk), anchor : String, stepper : Stepper? = nil) : String
+      # `language` colours the code (`Syntax.language(path)`); without one the lines are shown as they are.
+      def self.hunks(hunks : Array(Diff::Hunk), anchor : String, stepper : Stepper? = nil,
+                     language : Syntax::Language? = nil) : String
         String.build do |io|
-          hunks.each { |hunk| hunk(io, hunk, anchor, stepper) }
+          hunks.each { |hunk| hunk(io, hunk, anchor, stepper, language) }
         end
       end
 
@@ -42,11 +44,11 @@ module Vintage
         hunks.sum { |hunk| hunk.lines.size + 1 }
       end
 
-      private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?) : Nil
+      private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?) : Nil
         step = stepper.try(&.take(hunk))
         io << %(<div class="hunk-head")
         io << %( id="risk-) << step << %(" data-risk tabindex="-1") if step
-        io << %(><span class="mono muted">) << range(hunk) << "</span>"
+        io << %(><span class="mono range">) << range(hunk) << "</span>"
         unless hunk.section.empty?
           io << %(<span class="mono faint section">)
           HTML.escape(hunk.section, io)
@@ -55,11 +57,41 @@ module Vintage
         tags(io, hunk)
         step(io, stepper, step) if stepper && step
         io << %(</div><div class="diff">)
-        hunk.lines.each { |line| line(io, line, anchor) }
+        marks = marks(hunk.lines)
+        hunk.lines.each_with_index { |line, index| line(io, line, anchor, language, marks.try(&.[index]?)) }
         io << "</div>"
       end
 
-      private def self.line(io : IO, line : Diff::Line, anchor : String) : Nil
+      # Where a removed line was replaced by one added line, the part of each that differs, by line index.
+      # Only runs of the same length are paired: with three lines against five nobody can say which became which.
+      private def self.marks(lines : Array(Diff::Line)) : Hash(Int32, Range(Int32, Int32))?
+        marks = nil
+        index = 0
+        while index < lines.size
+          unless lines[index].kind.del?
+            index += 1
+            next
+          end
+          removed = index
+          while index < lines.size && lines[index].kind.del?
+            index += 1
+          end
+          added = index
+          while index < lines.size && lines[index].kind.add?
+            index += 1
+          end
+          next unless added - removed == index - added
+          (added - removed).times do |offset|
+            ranges = Inline.between(lines[removed + offset].text.to_slice, lines[added + offset].text.to_slice) || next
+            marks ||= {} of Int32 => Range(Int32, Int32)
+            marks[removed + offset] = ranges[0] unless ranges[0].empty?
+            marks[added + offset] = ranges[1] unless ranges[1].empty?
+          end
+        end
+        marks
+      end
+
+      private def self.line(io : IO, line : Diff::Line, anchor : String, language : Syntax::Language?, mark : Range(Int32, Int32)?) : Nil
         case line.kind
         in .add?
           io << %(<div class="diff-line add" id=") << anchor << "-R" << line.new_no << %(">)
@@ -72,15 +104,43 @@ module Vintage
         end
         io << %(<span class="n">) << line.old_no << %(</span><span class="n">) << line.new_no << %(</span><span class="s">)
         io << sign(line.kind) << %(</span><span class="t">)
-        HTML.escape(line.text, io)
+        code(io, line.text.to_slice, line.kind.no_newline? ? nil : language, mark)
         io << "</span></div>"
+      end
+
+      # The line's text: coloured by kind where a language is known, and the changed part marked.
+      private def self.code(io : IO, bytes : Bytes, language : Syntax::Language?, mark : Range(Int32, Int32)?) : Nil
+        if language
+          Syntax.scan(bytes, language) { |start, stop, kind| piece(io, bytes, start, stop, kind.css, mark) }
+        else
+          piece(io, bytes, 0, bytes.size, nil, mark)
+        end
+      end
+
+      # One piece of one kind, cut where the changed part starts and ends.
+      private def self.piece(io : IO, bytes : Bytes, start : Int32, stop : Int32, css : String?, mark : Range(Int32, Int32)?) : Nil
+        return span(io, bytes, start, stop, css, false) unless mark
+        from = mark.begin.clamp(start, stop)
+        upto = mark.end.clamp(start, stop)
+        span(io, bytes, start, from, css, false)
+        span(io, bytes, from, upto, css, true)
+        span(io, bytes, upto, stop, css, false)
+      end
+
+      private def self.span(io : IO, bytes : Bytes, start : Int32, stop : Int32, css : String?, changed : Bool) : Nil
+        return if stop <= start
+        text = bytes[start, stop - start]
+        return HTML.escape(text, io) unless css || changed
+        io << %(<span class=") << css << (css && changed ? " " : "") << (changed ? "x" : "") << %(">)
+        HTML.escape(text, io)
+        io << "</span>"
       end
 
       # What the classifier found, except plain logic, which is what a hunk is unless something says otherwise.
       private def self.tags(io : IO, hunk : Diff::Hunk) : Nil
         hunk.tags.each do |tag|
           next if tag == Semantic::Tag::LOGIC
-          io << %(<span class="chip) << (Semantic::Tag.risk(tag).high? ? " hi" : " quiet") << %(">)
+          io << %(<span class="tag) << (Semantic::Tag.risk(tag).high? ? " hi" : "") << %(">)
           io << Semantic::Tag.label(tag) << "</span>"
         end
       end

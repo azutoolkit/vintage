@@ -11,7 +11,25 @@
 </div>
 {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
-<div class="split" data-events="{{ events }}">
+<div class="col gap-16" data-events="{{ events }}">
+<ol class="pipeline" aria-label="Where changes are" data-live="pipeline">
+  <li class="stage"><a href="#line-title">
+    <span class="stage-name">In line</span>
+    <span class="stage-value">{% if pipeline.waiting > 0 %}{{ pipeline.waiting }} waiting{% else %}Empty{% endif %}</span>
+    <span class="muted">{% if not repository.on %}Landing is off{% elif pipeline.waiting > 0 %}Approved, asked to land{% else %}Nothing has asked to land{% endif %}</span>
+  </a></li>
+  <li class="stage{% if testing.shown %} is-on{% endif %}"><a href="{% if testing.shown %}#testing-title{% else %}#line-title{% endif %}">
+    <span class="stage-name">Under test</span>
+    <span class="stage-value{% if testing.shown %} mono{% endif %}">{% if testing.shown %}{{ pipeline.testing }}{% else %}Idle{% endif %}</span>
+    <span class="muted">{% if not testing.shown %}No batch is being tested{% elif not testing.waits %}Landing without checks{% elif pipeline.checks == 0 %}Waiting for the first check{% else %}{{ pipeline.passed }} of {{ pipeline.checks }} checks passed{% endif %}</span>
+  </a></li>
+  <li class="stage"><a href="#branch-title">
+    <span class="stage-name mono">{{ repository.branch }}</span>
+    <span class="stage-value mono">{% if pipeline.tip != "" %}{{ pipeline.tip }}{% else %}Not fetched{% endif %}</span>
+    <span class="row gap-6 muted"><span class="dot {{ health.dot }}" aria-hidden="true"></span><span>{{ health.text }}</span></span>
+  </a></li>
+</ol>
+<div class="split">
   <div class="split-main col gap-16">
     <div data-live="red">
     {% if red.shown %}
@@ -137,5 +155,6 @@
       {% endif %}
     </section>
   </aside>
+</div>
 </div>
 {% endblock %}

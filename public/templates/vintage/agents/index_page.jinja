@@ -22,6 +22,7 @@
         <div class="list">
           {% for a in agents %}
           <a class="item agent-row{% if a.selected %} current{% endif %}" href="{{ a.href }}" data-row{% if a.selected %} aria-current="true"{% endif %}>
+            <span class="who agent" aria-hidden="true">{{ a.initials }}</span>
             <span class="col gap-4 grow">
               <span class="agent-name">{{ a.name }}</span>
               <span class="row gap-6 agent-state{% if a.online %} on{% endif %}"><span class="dot {% if a.online %}ok{% else %}hollow{% endif %}" aria-hidden="true"></span>

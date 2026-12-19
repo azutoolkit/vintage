@@ -82,7 +82,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/git/`, `src/services/diff/`, `src/services/hosts/` | Git mirrors and commands, the diff parser, where repositories come from (GitHub App or local directories) |
 | `src/services/semantic/` | The classifier: tags per hunk and a risk per file and revision (`Semantic::VERSION` changes when its answers do) |
 | `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
-| `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews; deriving, classifying and judging a revision |
+| `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line); deriving, classifying and judging a revision |
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
 | `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
@@ -145,7 +145,8 @@ Read it there instead of answering from memory: these libraries change between r
 - Styles are hand-written in `public/assets/vintage.css` from the tokens at its top; there is no Node build and no
   CSS framework. Add a class there instead of a `style` attribute (a strict Content-Security-Policy is planned).
 - One typeface (Inter); mono only for code, paths and SHAs. Colour only for risk, agent identity, diff and
-  passed/failed, always with a text label beside it.
+  passed/failed, always with a text label beside it; inside a diff, three quiet hues colour the code itself
+  (`Reviews::Syntax`).
 - A page must render completely without JavaScript. `public/assets/vintage.js` adds the palette and shortcuts:
   `data-command="Label"` puts a link or button in the palette, `data-key="g i"` gives it a shortcut,
   `data-row` makes an element a `j`/`k` stop.

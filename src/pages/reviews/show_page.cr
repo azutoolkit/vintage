@@ -374,7 +374,7 @@ module Vintage
         "empty"     => change.hunks.empty?,
         "drawn"     => shown.drawn,
         "alone"     => shown.id && selected ? "#{base}?rev=#{selected.number}&file=#{shown.id}" : "",
-        "html"      => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper) : "",
+        "html"      => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper, Reviews::Syntax.language(change.path)) : "",
         "risk"      => shown.risk.key,
         "collapsed" => shown.collapsed,
         "kind"      => kind(shown),
