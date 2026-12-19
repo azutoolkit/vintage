@@ -21,7 +21,7 @@ Git and GitHub and changes four things about review:
 ## How a change moves
 
 ```mermaid
-flowchart LR
+flowchart TD
   push[Branch pushed to GitHub] --> review[Review: intent, why, claims]
   review --> revision[Revision read from Git: diff, tags, risk]
   revision --> policy{Policy satisfied?}

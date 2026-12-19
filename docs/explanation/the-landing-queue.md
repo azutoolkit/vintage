@@ -29,7 +29,7 @@ default branch meanwhile, the push is refused, and the batch is built and tested
 default branch never moves to a commit that was not tested.
 
 ```mermaid
-flowchart LR
+flowchart TD
   queue[Queued reviews] --> batch["Batch: up to four, different files"]
   batch --> branch["vintage/landing/n"]
   branch --> ci{Checks}

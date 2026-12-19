@@ -1,5 +1,5 @@
 ---
-description: The policy format: every key, the path patterns, how rules combine and what a repository's file may do.
+description: "The policy format: every key, the path patterns, how rules combine and what a repository's file may do."
 ---
 
 # Policy file
@@ -83,7 +83,7 @@ policy with errors is not saved. Up to 20 problems are listed at once.
 
 ## Limits
 
-| | |
+| Limit | Value |
 | --- | --- |
 | Size of the document | 32 KB |
 | Rules | 50 |

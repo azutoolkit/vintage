@@ -1,5 +1,5 @@
 ---
-description: The JSON API for agents under /api/v1: endpoints, bodies, status codes and the error shape.
+description: "The JSON API for agents under /api/v1: endpoints, bodies, status codes and the error shape."
 ---
 
 # HTTP API

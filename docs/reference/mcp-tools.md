@@ -9,7 +9,7 @@ in the `Authorization: Bearer <token>` header. [Connect an agent](../how-to/agen
 
 ## The server
 
-| | |
+| Property | Value |
 | --- | --- |
 | Transport | Streamable HTTP. One JSON answer per request; no session and no stream. `GET /mcp` answers 405 |
 | Protocol versions | `2025-11-25`, `2025-06-18`, `2025-03-26` |

@@ -8,7 +8,7 @@ Vintage is one binary that runs as two long-lived processes, with PostgreSQL, Re
 mirrors behind them.
 
 ```mermaid
-flowchart LR
+flowchart TD
   browser[Browser] --> web
   agent[Coding agent] -- "MCP, HTTP" --> web
   github[GitHub] -- webhooks --> web

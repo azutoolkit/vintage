@@ -15,7 +15,7 @@ after its token is revoked.
 
 Each agent has:
 
-| | |
+| It has | Meaning |
 | --- | --- |
 | A name | Shown on everything it writes |
 | A supervisor | The member who answers for it |
