@@ -43,6 +43,13 @@ description: Every size, count and time limit in Vintage, in one place.
 | Slack address | 500 characters, `https://hooks.slack.com/services/...` only |
 | Waiting for Slack to answer | 10 seconds; a post is tried 3 more times |
 
+## Insights
+
+| What | Limit |
+| --- | --- |
+| Periods | The last 7, 30 or 90 days |
+| Reviews counted per repository | The latest 2,000 opened in the period; the page says when there were more |
+
 ## Policy
 
 | What | Limit |

@@ -80,16 +80,13 @@ module Vintage
           land(batch, entries)
         when .failed?
           failed = Checks.of(@repository, batch.tip_sha).select { |check| check.state == Check::FAILED }
-          names = failed.map(&.name)
           said = failed.compact_map { |check| check.summary.presence.try { |summary| "#{check.name}: #{summary.rchop('.')}" } }
-          reason = "#{names.size == 1 ? "The check #{names.first}" : "The checks #{names.join(", ")}"} failed on #{short(batch.tip_sha)}."
-          reason += " #{said.join("; ")}." unless said.empty?
-          fail(batch, entries, reason)
+          fail(batch, entries, Failure.checks_failed(failed.map(&.name), said, batch.tip_sha))
         else
           started = batch.created_at || Time.utc
           return false if Time.utc - started < Orchestrator.timeout
           minutes = Orchestrator.timeout.total_minutes.to_i
-          fail(batch, entries, verdict.none? ? "No check reported on #{short(batch.tip_sha)} within #{minutes} minutes. CI has to run on branches named vintage/landing/*." : "The checks on #{short(batch.tip_sha)} did not finish within #{minutes} minutes.")
+          fail(batch, entries, verdict.none? ? Failure.no_checks(batch.tip_sha, minutes) : Failure.slow(batch.tip_sha, minutes))
         end
         true
       end
@@ -98,7 +95,7 @@ module Vintage
         unless @mirror.push(remote, batch.tip_sha, @repository.default_branch, expect: batch.base_sha)
           @mirror.fetch(remote)
           if @mirror.branch(@repository.default_branch) == batch.base_sha
-            fail(batch, entries, "#{@repository.default_branch} could not be moved: the Git host refused the push. The Vintage app must be allowed to push to it (in a branch protection rule, let the app bypass).", authors: false)
+            fail(batch, entries, Failure.push(@repository.default_branch), authors: false)
           else
             stale(batch, entries, "#{@repository.default_branch} moved")
           end
@@ -210,8 +207,8 @@ module Vintage
       end
 
       private def conflict(entry : LandingEntry, review : Review, paths : Array(String)) : Nil
-        shown = paths.first(5).join(", ") + (paths.size > 5 ? " and #{paths.size - 5} more" : "")
-        reason = "It no longer merges into #{@repository.default_branch}: #{shown} #{paths.size == 1 ? "conflicts" : "conflict"}."
+        shown = Failure.shown(paths)
+        reason = Failure.conflict(@repository.default_branch, paths)
         Queue.finish(entry, LandingEntry::CONFLICT, reason)
         Feed.add(@repository, "conflict", "#{review.label} did not land. #{reason}", review)
         repair(review, AgentTask::CONFLICT, "#{review.label} no longer merges into #{@repository.default_branch}: #{shown}. " \

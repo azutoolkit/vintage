@@ -15,6 +15,7 @@ Every page works without them, and without JavaScript.
 | `G` then `I` | Goes to the inbox |
 | `G` then `F` | Goes to what is for you |
 | `G` then `L` | Goes to landing |
+| `G` then `N` | Goes to insights |
 | `G` then `S` | Goes to settings |
 | `?` | Opens the shortcut sheet |
 | `Esc` | Closes the palette |

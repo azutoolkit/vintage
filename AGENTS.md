@@ -89,6 +89,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
+| `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
@@ -138,7 +139,8 @@ Read it there instead of answering from memory: these libraries change between r
 - The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
   repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). The model
-  for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Whatever changes a queue, a check or
+  for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Why a landing stopped is written by `Landing::Failure`
+  (a new reason gets a builder, a `kind` and a label in `Insights::Words`). Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
 - GitHub is written to only through `Vintage::GitHub::Api` (the fake in `spec/support/fake_github.cr` implements every
   method), and a pull request only by `PullRequests::Publish`, for a repository whose `pull_requests` switch is on.

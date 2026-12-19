@@ -1,0 +1,82 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Insights · {{ org.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="col gap-4">
+    <h1 class="h1">Insights</h1>
+    <p class="lead">How changes moved from opened to landed{% if repo != "" %} in <span class="mono">{{ repo }}</span>{% endif %}, over the last {{ days }} days.</p>
+  </div>
+  <nav class="segmented" aria-label="Period">
+    {% for w in windows %}<a href="{{ w.href }}"{% if w.current %} aria-current="page"{% endif %}>{{ w.days }} days</a>{% endfor %}
+  </nav>
+</div>
+<div class="col gap-16">
+  {% if repo != "" %}<p><a href="{{ all_href }}">All repositories</a></p>{% endif %}
+
+  <section class="panel" aria-labelledby="flow-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="flow-title">Flow</h2><span class="muted">Median time for reviews opened in the period, with the 90th percentile beside it.</span></div></div>
+    {% if flows | length > 0 %}
+    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Repository</span><span class="w-96">Opened</span><span class="w-96">Landed</span><span class="w-140">Opened to approved</span><span class="w-140">Approved to asked</span><span class="w-140">Asked to landed</span></div>
+    <div class="list">
+      {% for f in flows %}
+      <div class="item ins-row" data-row>
+        <a class="grow mono strong" href="{{ f.href }}">{{ f.name }}</a>
+        <span class="w-96"><span class="ins-label">Opened </span>{{ f.opened }}</span>
+        <span class="w-96"><span class="ins-label">Landed </span>{{ f.landed }}</span>
+        {% for span in f.spans %}
+        <span class="w-140 col"><span class="ins-label">{{ span.label }}</span>{% if span.empty %}<span class="muted">–</span>{% else %}<span class="strong">{{ span.median }}</span>{% if span.p90 != "" %}<span class="muted ins-small">90%: {{ span.p90 }}</span>{% endif %}{% endif %}</span>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if capped %}<p class="muted ins-foot">Only the latest 2,000 reviews of a repository are counted.</p>{% endif %}
+    {% else %}
+    <div class="empty"><p class="lead">No repository you can read yet.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="landings-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="landings-title">Landings</h2><span class="muted">Landings that finished in the period, and why the others stopped.</span></div></div>
+    {% if landings.any %}
+    <div class="ins-totals">
+      <span><span class="strong t-ok">{{ landings.landed }}</span> landed</span>
+      <span><span class="strong{% if landings.stopped > 0 %} t-hi{% endif %}">{{ landings.stopped }}</span> did not land{% if landings.share != "" %} <span class="muted">({{ landings.share }}%)</span>{% endif %}</span>
+      <span><span class="strong">{{ landings.cancelled }}</span> taken out of the queue</span>
+    </div>
+    {% if landings.reasons | length > 0 %}
+    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Why it did not land</span><span class="w-96">Times</span><span class="w-120">Latest</span></div>
+    <div class="list">
+      {% for r in landings.reasons %}
+      <div class="item ins-row" data-row>
+        <span class="grow">{{ r.label }}</span>
+        <span class="w-96"><span class="ins-label">Times </span>{{ r.count }}</span>
+        <span class="w-120">{% if r.latest.href != "" %}<span class="ins-label">Latest </span><a class="mono" href="{{ r.latest.href }}">{{ r.latest.label }}</a>{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty"><p class="lead">Nothing finished landing in this period.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="waits-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="waits-title">Waiting on</h2><span class="muted">How long a revision waited for each approval the policy asked for. The longest wait, finished or still going on, comes first.</span></div></div>
+    {% if waits | length > 0 %}
+    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Approval from</span><span class="w-220">Median wait</span><span class="w-96">Reviews</span><span class="w-220">Waiting now</span></div>
+    <div class="list">
+      {% for w in waits %}
+      <div class="item ins-row" data-row>
+        <span class="grow strong">{{ w.team }}</span>
+        <span class="w-220 row gap-8"><span class="ins-label">Median wait </span><span class="ins-bar" aria-hidden="true"><i class="bar-{{ w.bar }}"></i></span><span>{{ w.median }}</span></span>
+        <span class="w-96"><span class="ins-label">Reviews </span>{{ w.reviews }}</span>
+        <span class="w-220">{% if w.waiting > 0 %}<span class="t-hi">{{ w.waiting }} waiting</span>, longest <a class="mono" href="{{ w.longest.href }}">{{ w.longest.label }}</a> for {{ w.longest.waited }}{% else %}<span class="muted">Nobody</span>{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><p class="lead">No approvals were asked for in this period.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

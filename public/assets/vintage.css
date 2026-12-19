@@ -448,7 +448,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
   .claim { gap: 4px 10px; padding-bottom: 6px; }
   .claim .grow { flex-basis: 100%; order: 3; }
   .topbar { position: static; padding: 8px 16px; -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
-  .nav { order: 3; flex: 1 1 100%; margin-left: 0; gap: 4px; }
+  .nav { order: 3; flex: 1 1 100%; margin-left: 0; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .nav a { flex: 1 1 auto; padding: 0 6px; gap: 5px; }
   .sep, .search > .kbd { display: none; }
   /* The label leaves the screen, not the button: a search button without a name is a mystery to a screen reader. */
@@ -522,6 +522,16 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
 .needs.ruled { border-top: 1px solid var(--line); }
 .stop-row, .land-row { align-items: flex-start; }
+/* Insights: rows of figures, a label before each figure on narrow screens, a bar for the median wait. */
+.ins-row { align-items: flex-start; }
+.ins-label { display: none; }
+.ins-small { font-size: 12px; }
+.ins-foot { padding: 0 20px 14px; font-size: 12px; }
+.ins-totals { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0 20px 14px; }
+.ins-bar { display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; flex: none; }
+.ins-bar i { display: block; height: 100%; background: var(--muted); }
+.bar-0 { width: 0; } .bar-1 { width: 10%; } .bar-2 { width: 20%; } .bar-3 { width: 30%; } .bar-4 { width: 40%; }
+.bar-5 { width: 50%; } .bar-6 { width: 60%; } .bar-7 { width: 70%; } .bar-8 { width: 80%; } .bar-9 { width: 90%; } .bar-10 { width: 100%; }
 .nav .count.new { color: var(--text); font-weight: 600; }
 .note-row { align-items: flex-start; flex-wrap: nowrap; gap: 6px 12px; }
 .note-mark { flex: none; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; }
@@ -564,6 +574,11 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
   .stop-row .agent-tag, .stop-row .chip, .stop-row > form, .land-row .chip { align-self: flex-start; }
   .repo-row:has(> .repo-form[open]) > .w-260 { margin-right: 0; }
   .wide-only { display: none; }
+  .ins-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .ins-row > * { flex: none; width: auto; }
+  .ins-row > .col { flex-direction: row; flex-wrap: wrap; gap: 0 6px; }
+  .ins-label { display: inline; color: var(--muted); }
+  .ins-row > .col > .ins-label::after { content: ":"; }
   .narrow-only { display: inline; }
   .pipeline { grid-template-columns: minmax(0, 1fr); }
   .stage > a, .stage:first-child > a { padding: 12px 16px; }
@@ -581,7 +596,7 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 
 /* After `i`: the instruction is what Ctrl Enter sends, so that button carries the ring. */
 form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--agent); }
-/* Four entries do not fit a very narrow header with their icons. */
-@media (max-width: 350px) {
+/* Five entries do not fit a phone's header with their icons; below that the row scrolls rather than the page. */
+@media (max-width: 480px) {
   .nav .icon { display: none; }
 }

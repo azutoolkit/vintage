@@ -1,0 +1,58 @@
+---
+description: How long changes take from opened to landed, why landings stop, and which teams are waited on.
+---
+
+# Read insights
+
+**Insights** (`G` then `N`) shows, for the repositories you can read, how changes moved over the last 30 days.
+Switch to 7 or 90 days at the top. Click a repository's name to see only that repository; **All repositories**
+goes back. The page only reads: it changes nothing, and it shows only rows Vintage already keeps.
+
+## Flow
+
+One row per repository, for the reviews opened in the period:
+
+| Column | What it measures |
+| :--- | :--- |
+| Opened, Landed | How many reviews were opened, and how many of them landed |
+| Opened to approved | From the review being opened to the approval that met its policy. A revision the policy asked nothing of counts as approved when it arrived |
+| Approved to asked | From that approval to someone asking Vintage to land it |
+| Asked to landed | From the landing being queued to the default branch moving |
+
+Each shows the median, with the 90th percentile under it when it differs. A dash means there was nothing to
+measure. The revision measured is the one that landed, or the latest one when none did. An approval from the
+supervisor of the agent that wrote the change does not count for a team, as on the review itself.
+
+## Landings
+
+How many landings finished in the period: landed, did not land (with the share of those that finished), and taken
+out of the queue. Below, why the others stopped, the most frequent first, with the latest review each happened to:
+
+| Reason | What happened |
+| :--- | :--- |
+| Conflict with the default branch | The change no longer merged |
+| Checks failed | A check failed on the tested commit |
+| No check reported | CI did not run on the `vintage/landing/*` branch |
+| Checks did not finish in time | The checks were still running when the time ran out |
+| The default branch could not be moved | GitHub refused the push; see [When a landing fails](../landing/when-a-landing-fails.md) |
+| Something else | Any other reason |
+
+A batch that failed together and was tested again one by one is counted by what happened to each change alone.
+
+## Waiting on
+
+One row per team a policy asked an approval from, and one for **Anyone with write access**:
+
+- **Median wait**: from a revision arriving to the approval that met that team's requirement, for revisions that
+  arrived in the period. The bar compares the teams with each other.
+- **Reviews**: how many reviews waited on the team.
+- **Waiting now**: open reviews whose latest revision still waits on the team, with the longest wait.
+
+The row with the longest wait, finished or still going on, comes first: that is where changes queue up. A
+requirement on a revision that was replaced before it was met is not counted. Insights is about teams, never
+about one person.
+
+## See also
+
+- [Limits](../../reference/limits.md#insights)
+- [Approve a change](approve-a-change.md)
