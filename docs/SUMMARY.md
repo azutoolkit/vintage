@@ -1,0 +1,82 @@
+# Table of contents
+
+* [Overview](README.md)
+
+## Start here
+
+* [The first installation](tutorials/first-installation.md)
+* [How a change moves](explanation/how-a-change-moves.md)
+* [Troubleshooting](troubleshooting.md)
+
+## Tutorials
+
+* [Review and land a change](tutorials/review-and-land-a-change.md)
+* [Work with an agent](tutorials/work-with-an-agent.md)
+
+## How-to guides
+
+### Install
+
+* [Deploy with Docker](how-to/install/deploy-with-docker.md)
+* [Create the GitHub App](how-to/install/create-the-github-app.md)
+* [Trust your network's certificates](how-to/install/trust-network-certificates.md)
+
+### Review
+
+* [Open a review](how-to/review/open-a-review.md)
+* [Read a review](how-to/review/read-a-review.md)
+* [Approve a change](how-to/review/approve-a-change.md)
+* [Instruct an agent](how-to/review/instruct-an-agent.md)
+
+### Agents
+
+* [Connect an agent](how-to/agents/connect-an-agent.md)
+* [Use the HTTP API](how-to/agents/use-the-http-api.md)
+
+### Landing
+
+* [Turn on landing](how-to/landing/turn-on-landing.md)
+* [When a landing fails](how-to/landing/when-a-landing-fails.md)
+* [Revert a change](how-to/landing/revert-a-change.md)
+
+### Pull requests
+
+* [Mirror reviews as pull requests](how-to/pull-requests/mirror-reviews-as-pull-requests.md)
+
+### Policies
+
+* [Write a policy](how-to/policies/write-a-policy.md)
+
+### Operate
+
+* [Webhooks or polling](how-to/operate/webhooks-or-polling.md)
+* [Back up and restore](how-to/operate/back-up-and-restore.md)
+* [Upgrade](how-to/operate/upgrade.md)
+* [Run on several machines](how-to/operate/run-on-several-machines.md)
+
+## Reference
+
+* [Configuration](reference/configuration.md)
+* [Commands](reference/commands.md)
+* [MCP tools](reference/mcp-tools.md)
+* [HTTP API](reference/http-api.md)
+* [Policy file](reference/policy-file.md)
+* [Risk and tags](reference/risk-and-tags.md)
+* [The GitHub App](reference/github-app.md)
+* [Limits](reference/limits.md)
+* [Keyboard shortcuts](reference/keyboard-shortcuts.md)
+
+## Concepts
+
+* [Intent and claims](explanation/intent-and-claims.md)
+* [Risk ordering](explanation/risk-ordering.md)
+* [Policies and approvals](explanation/policies-and-approvals.md)
+* [Agents](explanation/agents.md)
+* [The landing queue](explanation/the-landing-queue.md)
+* [Git and GitHub](explanation/git-and-github.md)
+* [Architecture](explanation/architecture.md)
+* [Security](explanation/security.md)
+
+## Contributing
+
+* [Development setup](contributing/setup.md)

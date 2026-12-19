@@ -1,0 +1,85 @@
+---
+description: Read a change in the order Vintage suggests, compare revisions and discuss lines in threads.
+---
+
+# Read a review
+
+## Start from the inbox
+
+The **Inbox** lists the open reviews of the repositories you can read, riskiest first:
+
+![The inbox: open reviews grouped by risk, with what each still needs](../../assets/inbox.webp)
+
+| Group | Holds |
+| :--- | :--- |
+| Security and high-risk logic | High risk: security-sensitive code or the public API changed |
+| Quick intent check | Medium risk: logic changed |
+| Mechanical | Low risk: tests, moved code, generated files, formatting, comments and docs |
+| Not read yet | The revision is still being read from Git |
+| Approved | Reviews that have what their policy asks |
+
+Each row says what the review still needs ("Needs @sec-team", "Needs 1 approval"). The repository filter
+narrows the list. `J` and `K` move between rows, `Enter` opens one.
+
+## Read in this order
+
+1. **What changes** and **Why**: what the author says the change is for. A review without them says so:
+   read the diff with that in mind.
+2. **Claims**: each is "In the diff", with a link to its line, or "Not in the diff".
+3. **What the revision needs before it can land**: one line per requirement, with the rule that asks for it
+   and, for a repository rule, the file it came from.
+4. **The files**, in the left column and in the page, grouped by risk:
+
+| Group | Risk | Tags |
+| :--- | :--- | :--- |
+| Read closely | High | Security sensitive, Public API change |
+| Logic | Medium | Logic |
+| Mechanical | Low | Tests only, Moved, Generated, Formatting only, Comments and docs only |
+
+Mechanical files are folded. A line above the diff counts the risky hunks ("5 risky hunks to read closely");
+**Go to the first** jumps there, and `]` / `[` step through them. [Risk and tags](../../reference/risk-and-tags.md)
+says how each tag is decided.
+
+## Compare revisions
+
+The tabs at the top right choose what you read: `v1`, `v2`, or `v1 → v2`, which shows only what changed between
+two revisions. If the target branch moved in between, the page says that a file may also show changes that came
+from it.
+
+A new revision never replaces the diff you are reading: a notice offers it ("You are reading v1. v2 is the
+latest revision.").
+
+## Large changes
+
+A binary file and a file with more than 3,000 changed lines are listed without lines. A revision keeps its
+first 3,000 files and says so when there were more. A page draws about 4,000 lines; the files after that open
+one at a time with "Show this file".
+
+## Discuss in threads
+
+A thread is a conversation about one line of the change, or about the change as a whole.
+
+- **Start one on a line:** click its line number in the diff (`C` starts one too). Without JavaScript, use
+  **Start a thread** under the files and give the file and the line.
+- **About the whole change:** **Start a thread** with "The whole change".
+- **Reply:** anyone who can read the review can comment and reply. Comments are plain text, at most 10,000
+  characters. `Ctrl Enter` sends what you wrote.
+- **Resolve or reopen:** whoever started the thread, the review's author and anyone with write access.
+
+A new revision moves threads with their lines. Vintage follows each line through the difference between the
+two revisions, renames included. When the line was rewritten or removed, the thread stays on the revision it
+was written on and is marked "Outdated", with the line it was about.
+
+On a review an agent opened, a comment can be sent as an instruction:
+[Instruct an agent](instruct-an-agent.md).
+
+## The page updates itself
+
+A new comment, an approval, a resolved thread or a revision that has been read appears without a reload. A part
+of the page you are typing in is left alone until you are done.
+
+## See also
+
+- [Approve a change](approve-a-change.md)
+- [Keyboard shortcuts](../../reference/keyboard-shortcuts.md)
+- [Risk ordering](../../explanation/risk-ordering.md)

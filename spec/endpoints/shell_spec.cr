@@ -33,7 +33,8 @@ describe "the application shell" do
   it "serves the stylesheet, the scripts and the fonts" do
     c = Web.client
     {"/assets/vintage.css", "/assets/vintage.js", "/assets/theme.js", "/assets/fonts/inter.woff2",
-     "/assets/fonts/jetbrains-mono.woff2", "/assets/favicon.svg"}.each do |path|
+     "/assets/fonts/jetbrains-mono.woff2", "/assets/favicon.svg", "/favicon.ico", "/assets/apple-touch-icon.png",
+     "/assets/logo/vintage-mark.svg"}.each do |path|
       c.get(path).status_code.should eq(200), "expected #{path} to be served"
     end
   end

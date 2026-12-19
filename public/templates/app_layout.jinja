@@ -1,7 +1,7 @@
 {% extends "base_layout.jinja" %}
 {% block body %}
 <header class="topbar">
-  <a class="brand" href="/" data-command="Home"><span class="brand-mark" aria-hidden="true"></span>Vintage</a>
+  <a class="brand" href="/" data-command="Home">{% include "partials/_mark.jinja" %}Vintage</a>
   {% if org %}
   <span class="sep" aria-hidden="true">/</span>
   <details class="menu" data-menu>

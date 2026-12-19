@@ -1,0 +1,71 @@
+---
+description: What the landing queue does with a failed check, a conflict or a timeout, and what you do next.
+---
+
+# When a landing fails
+
+A review that does not land stays open. Its **Landing** panel says "Did not land" or "Conflict" with the
+reason, and the repository's landing page lists it under **Did not land**. The default branch is never moved
+to a commit that failed.
+
+## Find out why
+
+| The review says | What happened |
+| :--- | :--- |
+| "The check `<name>` failed on `<commit>`." (with the check's summary) | CI failed on the commit that would have landed |
+| "It no longer merges into main: `<paths>` conflict." | The change conflicts with what landed meanwhile |
+| "No check reported on `<commit>` within 60 minutes. CI has to run on branches named vintage/landing/*." | CI does not run on the landing branches |
+| "The checks on `<commit>` did not finish within 60 minutes." | CI is slow, or a named check never reports |
+| "main could not be moved: the Git host refused the push. ..." | A branch protection rule or ruleset blocks the app |
+| "Nothing is left to land: main already has this change." | The same change reached the branch another way |
+
+The landing page's **Activity** has every step in order.
+
+## A batch of several
+
+Up to four reviews that touch different files are tested together. When such a batch fails, the activity says
+"V-12 and V-14 failed together. ... Each is now tested alone." Nothing is blamed yet: each change goes back in
+line and is tested by itself. Only a change that fails alone is stopped.
+
+## A failed check
+
+Fix the change on its branch and push. The push is a new revision, which needs its approvals again; once it
+has them it joins the line by itself, because the request to land is kept.
+
+To test the same revision again without changing it (a flaky check), press **Try landing again**.
+
+## A conflict
+
+Bring the branch up to date with the default branch (merge or rebase), resolve the conflicts and push. The new
+revision needs its approvals again.
+
+## When an agent wrote the change
+
+The agent gets the repair as a task of kind `checks` or `conflict`, with the reason as its instruction, and the
+review says "`<agent>` was asked to repair it." Its answer is a new revision. An agent gets three repairs per
+review; after that a person takes it. No task is handed out while one is open, or when the agent's token is
+revoked.
+
+## A timeout
+
+- **CI never started:** add `"vintage/landing/**"` to the workflow's push branches
+  ([Turn on landing](turn-on-landing.md)).
+- **A named check never reports:** correct "Checks that must pass" under Settings, Repositories.
+- **CI is slower than an hour:** raise `LANDING_CHECK_TIMEOUT_MINUTES`.
+
+Then **Try landing again**.
+
+## The default branch moved
+
+If someone pushed to the default branch while a batch was under test, the activity says the batch "is tested
+again: main moved". Nothing failed: the batch is rebuilt on the new tip.
+
+## A refused push
+
+Add the Vintage app to those who may bypass the branch protection rule or ruleset, then **Try landing again**.
+This failure says nothing about the change, so no agent is asked to repair it.
+
+## See also
+
+- [Revert a change](revert-a-change.md): when the default branch itself is failing.
+- [The landing queue](../../explanation/the-landing-queue.md)
