@@ -95,6 +95,17 @@ Read it there instead of answering from memory: these libraries change between r
   has been applied.
 - SQL values are bound as parameters through CQL; never interpolate input into SQL.
 
+## User interface
+
+- Styles are hand-written in `public/assets/vintage.css` from the tokens at its top; there is no Node build and no
+  CSS framework. Add a class there instead of a `style` attribute (a strict Content-Security-Policy is planned).
+- One typeface (Inter); mono only for code, paths and SHAs. Colour only for risk, agent identity, diff and
+  passed/failed, always with a text label beside it.
+- A page must render completely without JavaScript. `public/assets/vintage.js` adds the palette and shortcuts:
+  `data-command="Label"` puts a link or button in the palette, `data-key="g i"` gives it a shortcut,
+  `data-row` makes an element a `j`/`k` stop.
+- Signed-in pages extend `app_layout.jinja`; single-card pages extend `blank_layout.jinja`.
+
 ## Before you say it is done
 
 ```bash

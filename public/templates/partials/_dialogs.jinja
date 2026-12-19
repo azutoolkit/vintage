@@ -1,0 +1,32 @@
+<dialog class="dialog" id="palette" aria-label="Command palette">
+  <div class="row gap-8 panel-head ruled">
+    <label class="muted" for="palette-q">Search</label>
+    <input class="palette-q grow" id="palette-q" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+    <span class="kbd">Esc</span>
+  </div>
+  <div id="palette-list" role="listbox" aria-label="Commands"></div>
+  <p class="panel-foot muted" id="palette-empty" hidden>Nothing matches. Try a review number, a repository or a page name.</p>
+</dialog>
+<dialog class="dialog narrow" id="shortcuts" aria-labelledby="shortcuts-title">
+  <div class="row between panel-head"><h2 class="h2" id="shortcuts-title">Keyboard</h2><form method="dialog"><button class="btn small" type="submit">Close</button></form></div>
+  <dl class="keys">
+    <dt class="keys-head">Anywhere</dt><dd></dd>
+    <dt>Command palette</dt><dd><span data-mod-k>Ctrl K</span></dd>
+    <dt>Go to inbox</dt><dd>G I</dd>
+    <dt>Go to landing</dt><dd>G L</dd>
+    <dt>This sheet</dt><dd>?</dd>
+    <dt class="keys-head">Inbox</dt><dd></dd>
+    <dt>Next and previous row</dt><dd>J &nbsp;K</dd>
+    <dt>Open</dt><dd>Enter</dd>
+    <dt>Select for batch approve</dt><dd>X</dd>
+    <dt>Approve selected</dt><dd>A</dd>
+    <dt class="keys-head">Review</dt><dd></dd>
+    <dt>Next and previous file</dt><dd>J &nbsp;K</dd>
+    <dt>Next and previous risky hunk</dt><dd>] &nbsp;[</dd>
+    <dt>Approve</dt><dd>A</dd>
+    <dt>Instruct the agent on this line</dt><dd>I</dd>
+    <dt>Comment on this line</dt><dd>C</dd>
+    <dt>Show the previous revision against this one</dt><dd>V</dd>
+  </dl>
+  <p class="panel-foot muted">Shortcuts are single keys and never fire while you type in a field.</p>
+</dialog>

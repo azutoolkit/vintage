@@ -6,7 +6,7 @@ module Vintage
     get "/login"
 
     def call : Sessions::NewPage
-      Sessions::NewPage.new(csrf_tag, flash_messages)
+      Sessions::NewPage.new(csrf_tag, flash_messages, Vintage.local_accounts?)
     end
   end
 end

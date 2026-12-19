@@ -8,6 +8,7 @@ module Vintage
     post "/login"
 
     def call : Azu::Response::Empty
+      raise Azu::Response::NotFound.new(context.request.path) unless Vintage.local_accounts?
       email = create_request.email.strip.downcase
       throttle_login!(email)
       unless user = authenticate(email, create_request.password)

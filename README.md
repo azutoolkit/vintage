@@ -1,8 +1,14 @@
 # Vintage
 
-[![Azu Framework](https://img.shields.io/badge/using-azu_framework-blue.svg)](https://azutoolkit.org)
+Intent-first code review and landing for teams that ship with coding agents. Vintage sits over Git and GitHub:
+it shows what a change is meant to do before the diff, orders the diff by risk, lets a reviewer hand an
+instruction to the agent that wrote the change, and lands approved work through a queue that keeps `main` green.
 
-This is a web application built using [Azu](https://azutoolkit.org), a fast, simple, and productive web framework for Crystal.
+Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
+live updates).
+
+> **Status:** under construction. What works today: the application shell, the design system, sign-in pages and
+> local accounts for development. Organizations, reviews, agents and landing are being built in that order.
 
 ## Getting Started
 
@@ -17,7 +23,7 @@ This project requires [Crystal](https://crystal-lang.org/) ([installation guide]
 To start your Azu server:
 
 1. Install dependencies with `shards install`
-2. Start your postgresql server and check `DATABASE_URL` in `.env.development`
+2. Start PostgreSQL and Redis and check `DATABASE_URL` in `.env.development`
 3. Create and migrate your database with `azu db:setup`
 4. Start the development server with `azu serve`
 
@@ -67,21 +73,9 @@ Without `CSRF_SECRET` the container exits with `CSRF_SECRET is not set`. `SESSIO
 generate authentication (`azu generate auth`).
 Point `DATABASE_URL` at your database server (`-e DATABASE_URL=...`).
 
-## Contributing
-
-1. Fork it ( https://github.com/noreply/vintage/fork )
-2. Create your feature branch ( `git checkout -b my-new-feature` )
-3. Commit your changes ( `git commit -am 'Add some feature'` )
-4. Push to the branch ( `git push origin my-new-feature` )
-5. Create a new Pull Request
-
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Contributors
-
-- [noreply](https://github.com/noreply) Vintage - creator, maintainer
 
 ## Links
 
@@ -89,28 +83,19 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [Crystal Language](https://crystal-lang.org)
 - [CQL ORM](https://github.com/azutoolkit/cql)
 
-## UI and navigation
+## User interface
 
-Pages use **daisyUI 5 + Tailwind CSS 4**, with light/dark themes, a desktop sidebar and a mobile menu. The CSS is already compiled and served locally; Node and a CDN are not needed to run your app.
+The interface is hand-written: `public/assets/vintage.css` (design tokens as CSS custom properties, light and dark)
+and `public/assets/vintage.js` (theme switch, command palette, keyboard shortcuts). There is no Node build step and
+no CSS framework. Inter and JetBrains Mono are served from `public/assets/fonts/` under the SIL Open Font License.
 
-- Edit pages in `public/templates/` and reusable layout in `public/templates/app_layout.jinja`.
-- Edit theme colors in `frontend/app.css`. Use daisyUI classes (`btn btn-primary`, `card`, `input`, `avatar`) directly in templates.
-- To customize styles, install Node.js 20+ and run `npm ci`, then `npm run watch:css` alongside `azu dev`. Run `npm run build:css` before committing/deploying and include `public/assets/app.css`.
-- `frontend/generator-classes.txt` keeps future scaffold/auth components available when CSS is rebuilt before those pages exist. Keep this file if you will continue generating pages.
-- Navigation lives in `public/templates/helpers/_sections.jinja`. Scaffold generators and web `endpoint ... index` generators append links automatically. Authentication adds Account. Both desktop and mobile menus use this partial.
-- Change labels/order or add your own links freely; keep `{# azu:sections:end #}` for future registration. Repeated generation preserves existing links and labels. API endpoints, writes and routes needing an `:id` do not get links. A standalone endpoint still needs its request/page/model dependencies.
-- Delete buttons show a confirmation dialog when JavaScript is available. Forms, navigation, and theme defaults work without JavaScript.
+- `public/templates/base_layout.jinja` is the document; `app_layout.jinja` adds the top bar for signed-in pages and
+  `blank_layout.jinja` centers a single card (sign-in, setup).
+- Colour carries meaning only: risk, agent identity, diff additions and removals, passed and failed.
+- Every page renders completely without JavaScript; the script only adds conveniences.
+- Shortcuts: `Ctrl K` (or `⌘ K`) opens the command palette, `?` lists the rest.
 
-The legacy `layout.jinja` delegates its `page_body` block to the same daisyUI shell. No Bootstrap runtime is loaded.
+## Sign-in
 
-## Live components and CRUD
-
-```sh
-azu generate spark Counter count:int32 --page
-azu generate scaffold Product name:string price_cents:int32 active:bool --spark
-azu db:setup
-```
-
-Visit `/counters/live` and `/products`. Spark generators install the local client, register navigation, and add a development `SPARK_SECRET` to `.env`. Preserve that secret across restarts; supply a stable secret from your secret manager in production and enable WebSocket upgrades on `/spark`. The generated CSS sources include `src/components`.
-
-Live CRUD supports required scalar fields and shares validation/persistence services with its HTTP form fallbacks. PubSub updates reach tabs in the same process by default; configure Redis PubSub for multiple instances. Generated CRUD is public: add authorization and tenant scoping in both HTTP and live paths before handling private data.
+People sign in with GitHub. Email-and-password accounts exist for development and the specs only: in production
+and staging the password routes answer 404 (`Vintage.local_accounts?`).

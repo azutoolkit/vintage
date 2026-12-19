@@ -1,1 +1,6 @@
-{% block page_body %}{% endblock %}
+{% extends "base_layout.jinja" %}
+{% block body %}
+<main id="main" tabindex="-1" class="center">
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}

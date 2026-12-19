@@ -1,26 +1,28 @@
-{% extends "app_layout.jinja" %}
+{% extends "blank_layout.jinja" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-md py-6 sm:py-12">
-  <div class="mb-8 space-y-3 text-center"><span class="badge badge-primary badge-soft">Your workspace</span><h1 class="text-3xl font-semibold tracking-tight">Welcome back</h1><p class="text-sm text-base-content/70">Sign in to pick up where you left off.</p></div>
-  <section class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body gap-6 p-6 sm:p-8">
-    {% if messages.notice %}<p class="alert alert-success alert-soft text-sm" role="status">{{ messages.notice | e }}</p>{% endif %}
-    {% if messages.error %}<p class="alert alert-error alert-soft text-sm" role="alert">{{ messages.error | e }}</p>{% endif %}
-    <form action="/login" method="post" class="space-y-5">
-      {{ csrf_tag | safe }}
-      <label class="fieldset block space-y-2"><span class="fieldset-legend p-0">Email</span>
-        <input class="input w-full" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
-      </label>
-      <label class="fieldset block space-y-2"><span class="fieldset-legend p-0">Password</span>
-        <input class="input w-full" type="password" name="password" autocomplete="current-password" required>
-      </label>
-      <button class="btn btn-primary w-full" type="submit">Sign in</button>
-    </form>
-    <div class="divider text-xs text-base-content/60">or</div>
-    <div class="space-y-3">
-      <a class="btn btn-outline w-full" href="/auth/github">Continue with GitHub</a>
-    </div>
-    <p class="text-center text-sm text-base-content/70">New here? <a class="link link-primary font-medium" href="/register">Sign up</a></p>
-  </div></section>
-</div>
+<section class="card" aria-labelledby="signin">
+  <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Vintage</span>
+  <div class="col gap-8">
+    <h1 class="h1" id="signin">Review what your agents and teammates want to land</h1>
+    <p class="lead">Vintage uses your GitHub account to know which organizations and repositories you can review.</p>
+  </div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice | e }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error | e }}</p>{% endif %}
+  <a class="btn primary block" href="/auth/github">Continue with GitHub</a>
+  <ul class="col gap-4 muted">
+    <li>Vintage reads your profile and your organization memberships.</li>
+    <li>Code is read through the app your organization installed, never through your account.</li>
+  </ul>
+  {% if local_accounts %}
+  <div class="divider">or a local account, for development</div>
+  <form class="col gap-12" action="/login" method="post">
+    {{ csrf_tag | safe }}
+    <div class="field"><label for="email">Email</label><input class="input" id="email" type="email" name="email" autocomplete="email" required></div>
+    <div class="field"><label for="password">Password</label><input class="input" id="password" type="password" name="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+  <p class="muted">No local account yet? <a class="link" href="/register">Create one</a></p>
+  {% endif %}
+</section>
 {% endblock %}

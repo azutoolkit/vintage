@@ -17,11 +17,13 @@ module Vintage
   VERSION = "0.1.0"
 
   configure do |c|
-    # Web Application Configuration
-    # Uncomment to enable Spark real time apps
-    # Docs: https://azutoolkit.org/spark
-    # c.router.ws "/live-view", Spark
     c.templates.path = "./public/templates"
+  end
+
+  # Email-and-password accounts exist for development and the specs. A deployed Vintage (production, staging)
+  # signs people in with GitHub only: the password routes answer 404 there.
+  def self.local_accounts? : Bool
+    !Azu::CONFIG.strict_environment?
   end
 
   Azu::Handler::CSRF.configure do |csrf|

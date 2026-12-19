@@ -1,73 +1,36 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="description" content="{% block description %}Your Azu workspace{% endblock %}">
-  {% block head %}{% endblock %}
-  <title>{% block title %}{{ project_title | default("Azu") }}{% endblock %}</title>
-  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <script src="/assets/theme.js"></script>
-  <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js" defer></script>
-</head>
-<body class="min-h-screen bg-base-200 text-base-content antialiased">
-  <a class="btn btn-primary fixed -top-20 left-4 z-50 focus:top-4" href="#main">Skip to content</a>
-  <div class="mx-auto min-h-screen max-w-screen-2xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-    <aside class="hidden border-r border-base-300 bg-base-100 lg:block">
-      <div class="sticky top-0 flex h-screen flex-col p-5">
-        <a class="flex items-center gap-3 px-2 py-4 text-lg font-bold" href="/" aria-label="Azu overview">
-          <span class="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-content" aria-hidden="true">A</span>
-          <span>{{ project_title | default("Vintage", true) }}</span>
-        </a>
-        <p class="mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-base-content/60">Workspace</p>
-        <nav class="mt-3 min-h-0 flex-1 overflow-y-auto" aria-label="Main">
-          <ul class="menu w-full gap-1">{% include "helpers/_sections.jinja" %}</ul>
-        </nav>
-        <div class="card border border-base-300 bg-base-200 mt-6">
-          <div class="card-body gap-2 p-4">
-            <p class="text-sm font-semibold">Made for your next idea.</p>
-            <p class="text-xs leading-relaxed text-base-content/70">Build with Crystal. Make it yours.</p>
-            <a class="link link-primary text-sm" href="https://azutoolkit.org" rel="noopener noreferrer">Explore the docs ↗</a>
-          </div>
-        </div>
-      </div>
-    </aside>
-    <div class="flex min-w-0 flex-col">
-      <header class="sticky top-0 z-30 border-b border-base-300 bg-base-100/95 backdrop-blur">
-        <div class="navbar gap-3 px-4 sm:px-8">
-          <details class="dropdown lg:hidden" data-mobile-nav>
-            <summary class="btn btn-ghost btn-square" aria-label="Open navigation">
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            </summary>
-            <nav class="dropdown-content z-40 mt-3 w-64 max-w-[85vw] rounded-box border border-base-300 bg-base-100 p-2 shadow-xl" aria-label="Mobile">
-              <ul class="menu w-full">{% include "helpers/_sections.jinja" %}</ul>
-            </nav>
-          </details>
-          <div class="flex-1 min-w-0"><span class="text-sm font-semibold">{{ project_title | default("Vintage", true) }}</span><span class="ml-3 badge badge-sm badge-outline hidden sm:inline-flex">Built with Azu</span></div>
-          <a href="https://azutoolkit.org" class="btn btn-sm btn-ghost hidden sm:inline-flex" rel="noopener noreferrer">Docs ↗</a>
-          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle hidden>
-            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg>
-            <span data-theme-label>Auto</span>
-          </button>
-        </div>
-      </header>
-      <main class="w-full flex-1 min-w-0 px-4 py-8 sm:px-8 lg:px-10 lg:py-10" id="main" tabindex="-1">
-        {% block content %}{% endblock %}
-      </main>
-      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-5 text-xs text-base-content/60 sm:px-8">
-        <p>Built with <a class="link" href="https://github.com/azutoolkit/azu" rel="noopener noreferrer">Azu</a> &amp; Crystal.</p>
-        <p>daisyUI components. Your next great idea.</p>
-      </footer>
+{% extends "base_layout.jinja" %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/" data-command="Home"><span class="brand-mark" aria-hidden="true"></span>Vintage</a>
+  {% if org %}
+  <details class="menu" data-menu>
+    <summary class="btn small" aria-label="Organization: {{ org.name }}. Switch organization">{{ org.name }}<span class="caret" aria-hidden="true"></span></summary>
+    <div class="menu-list">
+      {% for o in orgs %}<a href="/{{ o.slug }}/inbox"{% if o.slug == org.slug %} aria-current="true"{% endif %}><span>{{ o.name }}</span>{% if o.waiting %}<span class="count">{{ o.waiting }}</span>{% endif %}</a>{% endfor %}
     </div>
-  </div>
-  <dialog class="modal" id="delete-confirmation" aria-labelledby="delete-title" aria-describedby="delete-description">
-    <div class="modal-box max-w-md">
-      <h2 class="text-xl font-semibold" id="delete-title">Delete this record?</h2>
-      <p class="mt-3 text-sm text-base-content/70" id="delete-description">This action cannot be undone. You can cancel to keep the record.</p>
-      <div class="modal-action"><form method="dialog"><button class="btn btn-ghost" autofocus>Cancel</button></form><button class="btn btn-error" type="button" data-confirm-submit>Delete record</button></div>
+  </details>
+  <nav class="nav" aria-label="Primary">
+    <a href="/{{ org.slug }}/inbox" data-command="Go to inbox" data-key="g i"{% if section == "inbox" %} aria-current="page"{% endif %}>Inbox{% if inbox_count %}<span class="count">{{ inbox_count }}</span>{% endif %}</a>
+    <a href="/{{ org.slug }}/landing" data-command="Go to landing" data-key="g l"{% if section == "landing" %} aria-current="page"{% endif %}>Landing{% if landing_red %}<span class="dot bad" role="img" aria-label="A main branch is red"></span>{% endif %}</a>
+    <a href="/{{ org.slug }}/settings/agents" data-command="Go to settings"{% if section == "settings" %} aria-current="page"{% endif %}>Settings</a>
+  </nav>
+  {% endif %}
+  <span class="grow"></span>
+  <button class="btn small" type="button" data-open="palette" aria-label="Search or run a command" hidden>Search <span class="kbd" data-mod-k>Ctrl K</span></button>
+  {% if viewer %}
+  <details class="menu" data-menu>
+    <summary class="avatar" aria-label="Account: {{ viewer.name }}">{{ viewer.initials }}</summary>
+    <div class="menu-list right">
+      <a href="/account">{{ viewer.name }}</a>
+      <button type="button" data-theme-toggle hidden><span>Theme</span><span class="muted" data-theme-label>Auto</span></button>
+      <button type="button" data-open="shortcuts" hidden><span>Keyboard shortcuts</span><span class="kbd">?</span></button>
+      <form action="/logout" method="post">{{ csrf_tag | safe }}<input type="hidden" name="_method" value="delete"><button type="submit">Sign out</button></form>
     </div>
-  </dialog>
-</body>
-</html>
+  </details>
+  {% endif %}
+</header>
+<main id="main" tabindex="-1" class="{% block main_class %}page{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+{% include "partials/_dialogs.jinja" %}
+{% endblock %}

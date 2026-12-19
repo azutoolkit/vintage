@@ -1,5 +1,5 @@
 module Vintage
-  struct Welcome::IndexRequest
+  struct Home::IndexRequest
     include Azu::Request
   end
 end

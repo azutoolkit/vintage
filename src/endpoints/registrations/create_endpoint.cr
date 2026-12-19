@@ -9,6 +9,7 @@ module Vintage
     post "/register"
 
     def call : Azu::Response::Empty
+      raise Azu::Response::NotFound.new(context.request.path) unless Vintage.local_accounts?
       throttle_register!
       email = create_request.email.strip.downcase
       return email_taken if User.find_by(email: email)
