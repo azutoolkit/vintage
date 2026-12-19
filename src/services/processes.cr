@@ -17,6 +17,7 @@ module Vintage
       Log.info { "Starting JoobQ workers for queues: #{JoobQ.queues.keys.join(", ")}" }
       Log.info { "Default queue: #{JoobQ.config.default_queue}, retries: #{JoobQ.config.retries}" }
       sweep_landing_queues
+      prune_notifications
       poll_github
       # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
       JoobQ.forge
@@ -52,6 +53,20 @@ module Vintage
           rescue ex
             Log.warn { "poll: the round failed (#{ex.message})" }
           end
+        end
+      end
+    end
+
+    # Notifications older than `Notify::KEPT` go, once a day. Several workers doing it at once is harmless.
+    private def self.prune_notifications : Nil
+      spawn do
+        loop do
+          begin
+            Notify.prune
+          rescue ex
+            Log.warn { "Old notifications were not removed: #{ex.message}" }
+          end
+          sleep 1.day
         end
       end
     end

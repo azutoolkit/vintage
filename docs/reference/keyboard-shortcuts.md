@@ -13,6 +13,7 @@ Every page works without them, and without JavaScript.
 | --- | --- |
 | `Ctrl K` (`⌘ K` on a Mac) | Opens the command palette: search for a review number, a repository or a page |
 | `G` then `I` | Goes to the inbox |
+| `G` then `F` | Goes to what is for you |
 | `G` then `L` | Goes to landing |
 | `G` then `S` | Goes to settings |
 | `?` | Opens the shortcut sheet |

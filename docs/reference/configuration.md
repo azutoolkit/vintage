@@ -104,6 +104,12 @@ over the stored values only when it names the whole app: every one of the first 
 | `LANDING_CHECK_TIMEOUT_MINUTES` | `60` | How long a batch under test waits for its checks before it is stopped (1 to 1440) |
 | `PUBSUB_REDIS_URL` | `REDIS_URL` | The Redis that carries "something changed" between processes |
 
+## Notifications
+
+Nothing to set in the environment. An organization's Slack channel is a setting its owners make on the
+Notifications page, kept sealed with `VINTAGE_SECRETS_KEY` like the GitHub App's secrets. The worker runs the
+`notify` queue that posts to it. See [Get notified](../how-to/review/get-notified.md).
+
 ## The Docker bundle only
 
 | Variable | Default | For |

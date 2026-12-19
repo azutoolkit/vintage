@@ -27,6 +27,7 @@
 * [Read a review](how-to/review/read-a-review.md)
 * [Approve a change](how-to/review/approve-a-change.md)
 * [Instruct an agent](how-to/review/instruct-an-agent.md)
+* [Get notified](how-to/review/get-notified.md)
 
 ### Agents
 

@@ -65,6 +65,14 @@ database, and back up `deploy/.env` with it.
 `/setup` is closed in production and staging while `VINTAGE_SETUP_CODE` is unset, and asks for the code while it
 is set. Clear it once the app exists.
 
+## The Slack channel
+
+An organization's Slack address lets anyone who holds it post to that channel, so it is kept like the GitHub
+App's secrets: sealed under `VINTAGE_SECRETS_KEY`, set and removed by owners only, never shown again, never
+logged and never put in an error message. Only `https://hooks.slack.com/services/...` is accepted, so the
+setting cannot make Vintage call another host. What is posted is escaped, so a review title cannot ping a
+channel or carry a link of its own.
+
 ## Webhooks
 
 Each delivery to `/webhooks/github` is checked against the webhook secret (`X-Hub-Signature-256`) before

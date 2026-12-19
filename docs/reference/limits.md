@@ -33,6 +33,16 @@ description: Every size, count and time limit in Vintage, in one place.
 | Reviews approved by "Approve all" at once | 100 |
 | Commits on a landing page that can be reverted | The newest 30 |
 
+## Notifications
+
+| What | Limit |
+| --- | --- |
+| Shown under For you | The newest 100 |
+| Kept | 90 days; the worker removes older ones once a day |
+| Slack channels per organization | 1 |
+| Slack address | 500 characters, `https://hooks.slack.com/services/...` only |
+| Waiting for Slack to answer | 10 seconds; a post is tried 3 more times |
+
 ## Policy
 
 | What | Limit |

@@ -89,6 +89,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
+| `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `docs/screenshots/` | The README's screenshots and `capture.mjs`, which retakes them from the demo seed (demo data only: never a token or a real organization) |
@@ -119,6 +120,12 @@ Read it there instead of answering from memory: these libraries change between r
   endpoint that writes an approval; an approval belongs to one revision.
 - A new tag goes into `Semantic::Tag::ALL`, its label, the engine's `because` wording and `Policy::Describe::WORDS`.
   When the classifier or the engine would answer differently for the same input, raise its `VERSION`.
+- Telling a person goes through `Vintage::Notify` only: one method per event (`approval_needed`, `comment`,
+  `did_not_land`, `agent_stuck`, `approved`, `landed`, `red`), called once where the event happens. It decides
+  who is told (never the actor, never someone who cannot read the repository), stores one row per person and
+  event (`notifications`, unique on person and key) and posts to the organization's Slack channel. A call site
+  never names a channel. A new event gets a method, a line in `Notify::Lines`, a label on the For you page and a
+  row in `docs/how-to/review/get-notified.md`.
 - Whatever changes what a review page or the inbox shows ends with `Live.review(review, kind)`. The message carries
   the kind only, never content. A part of a page that should follow such changes is marked `data-live="<name>"`
   (the name must exist on every render of the page); `vintage.js` swaps it.
