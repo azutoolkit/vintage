@@ -3,20 +3,22 @@
 <header class="topbar">
   <a class="brand" href="/" data-command="Home"><span class="brand-mark" aria-hidden="true"></span>Vintage</a>
   {% if org %}
+  <span class="sep" aria-hidden="true">/</span>
   <details class="menu" data-menu>
-    <summary class="btn small" aria-label="Organization: {{ org.name }}. Switch organization">{{ org.name }}<span class="caret" aria-hidden="true"></span></summary>
+    <summary class="org" aria-label="Organization: {{ org.name }}. Switch organization"><span class="tile" aria-hidden="true">{{ org.initial }}</span>{{ org.name }}<span class="caret" aria-hidden="true"></span></summary>
     <div class="menu-list">
-      {% for o in orgs %}<a href="/{{ o.slug }}/inbox"{% if o.slug == org.slug %} aria-current="true"{% endif %}><span>{{ o.name }}</span>{% if o.waiting %}<span class="count">{{ o.waiting }}</span>{% endif %}</a>{% endfor %}
+      {% for o in orgs %}<a href="/{{ o.slug }}/inbox"{% if o.slug == org.slug %} aria-current="true"{% endif %}><span class="row gap-8"><span class="tile" aria-hidden="true">{{ o.initial }}</span>{{ o.name }}</span>{% if o.waiting %}<span class="count">{{ o.waiting }}</span>{% endif %}</a>{% endfor %}
+      <a href="/orgs">All organizations</a>
     </div>
   </details>
   <nav class="nav" aria-label="Primary">
-    <a href="/{{ org.slug }}/inbox" data-command="Go to inbox" data-key="g i"{% if section == "inbox" %} aria-current="page"{% endif %}>Inbox{% if inbox_count %}<span class="count">{{ inbox_count }}</span>{% endif %}</a>
-    <a href="/{{ org.slug }}/landing" data-command="Go to landing" data-key="g l"{% if section == "landing" %} aria-current="page"{% endif %}>Landing{% if landing_red %}<span class="dot bad" role="img" aria-label="A main branch is red"></span>{% endif %}</a>
-    <a href="/{{ org.slug }}/settings/agents" data-command="Go to settings"{% if section == "settings" %} aria-current="page"{% endif %}>Settings</a>
+    <a href="/{{ org.slug }}/inbox" data-command="Go to inbox" data-key="g i"{% if section == "inbox" %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 9.5h3l1 2h3l1-2h3"/><path d="M2.5 9.5 4 3.5h8l1.5 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>Inbox{% if inbox_count %}<span class="count">{{ inbox_count }}</span>{% endif %}</a>
+    <a href="/{{ org.slug }}/landing" data-command="Go to landing" data-key="g l"{% if section == "landing" %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M4 6.5c0 1.5 1.5 1.5 6.5 1.5"/></svg>Landing{% if landing_red %}<span class="dot bad" role="img" aria-label="A main branch is red"></span>{% endif %}</a>
+    <a href="/{{ org.slug }}/settings/agents" data-command="Go to settings"{% if section == "settings" %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 4.5h5.5M11 4.5h3M2 11.5h2.5M8 11.5h6"/><circle cx="9.3" cy="4.5" r="1.6"/><circle cx="6.2" cy="11.5" r="1.6"/></svg>Settings</a>
   </nav>
   {% endif %}
   <span class="grow"></span>
-  <button class="btn small" type="button" data-open="palette" aria-label="Search or run a command" hidden>Search <span class="kbd" data-mod-k>Ctrl K</span></button>
+  <button class="search" type="button" data-open="palette" aria-label="Search or run a command" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span class="grow">Search or jump to</span><span class="kbd" data-mod-k>Ctrl K</span></button>
   {% if viewer %}
   <details class="menu" data-menu>
     <summary class="avatar" aria-label="Account: {{ viewer.name }}">{{ viewer.initials }}</summary>

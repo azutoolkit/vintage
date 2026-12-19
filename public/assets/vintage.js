@@ -85,7 +85,11 @@
       row.setAttribute("role", "option"); row.setAttribute("aria-selected", i === current ? "true" : "false");
       var label = doc.createElement("span"); label.textContent = c.label; row.appendChild(label);
       if (c.note) { var note = doc.createElement("span"); note.className = "muted"; note.textContent = c.note; row.appendChild(note); }
-      if (c.key) { var key = doc.createElement("span"); key.className = "mono"; key.textContent = c.key.toUpperCase(); row.appendChild(key); }
+      if (c.key) {
+        var caps = doc.createElement("span"); caps.className = "keycaps";
+        c.key.toUpperCase().split(" ").forEach(function (k) { var cap = doc.createElement("kbd"); cap.className = "kbd"; cap.textContent = k; caps.appendChild(cap); });
+        row.appendChild(caps);
+      }
       row.addEventListener("click", function () { run(i); });
       row.addEventListener("mousemove", function () { if (current !== i) { current = i; mark(); } });
       list.appendChild(row);
