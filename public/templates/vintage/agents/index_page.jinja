@@ -1,0 +1,162 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Agents · {{ org.name }}{% endblock %}
+{% block main_class %}settings{% endblock %}
+{% block content %}
+{% set settings_section = "agents" %}
+{% include "partials/_settings_nav.jinja" %}
+<div class="settings-main" data-events="{{ events }}">
+  <div class="page-head">
+    <div class="col gap-4"><h1 class="h1">Agents</h1>
+      <p class="lead">An agent works through Vintage with its own token. Each one has a person who supervises it and a set of repositories it may use.</p>
+    </div>
+    {% if admin and not adding %}<a class="btn primary" href="{{ base }}?agent=new" data-command="New agent">New agent</a>{% endif %}
+  </div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+
+  <div class="split agents-split">
+    <div class="split-main col gap-16">
+      <section class="panel" aria-label="Agents in {{ org.name }}" data-live="agents">
+        {% if agents | length > 0 %}
+        <div class="list-head wide-only" aria-hidden="true"><span class="grow">Agent</span><span class="w-160">Supervisor</span><span class="w-220">Repositories</span></div>
+        <div class="list">
+          {% for a in agents %}
+          <a class="item agent-row{% if a.selected %} current{% endif %}" href="{{ a.href }}" data-row{% if a.selected %} aria-current="true"{% endif %}>
+            <span class="col gap-4 grow">
+              <span class="agent-name">{{ a.name }}</span>
+              <span class="row gap-6 agent-state{% if a.online %} on{% endif %}"><span class="dot {% if a.online %}ok{% else %}hollow{% endif %}" aria-hidden="true"></span>
+                <span>{% if a.state.kind == "revoked" %}Token revoked{% if a.revoked_at %} {{ a.revoked_at | time_ago }}{% endif %}{% elif a.state.kind == "never" %}Never connected{% elif a.state.kind == "working" %}Working on {{ a.state.review }}{% elif a.state.kind == "online" %}Online, waiting for work{% else %}Offline, last call {{ a.seen_at | time_ago }}{% endif %}</span></span>
+            </span>
+            <span class="w-160"><span class="narrow-only muted">Supervised by </span>{{ a.supervisor }}</span>
+            <span class="w-220 col gap-4"><span class="mono clip">{{ a.repos }}</span><span class="muted">{% if a.revoked %}cannot connect{% else %}{{ a.work }}{% endif %}</span></span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+          <h2 class="h2">No agents yet</h2>
+          <p class="lead">{% if admin %}Make the first one beside this list. It takes a name, a supervisor and about a minute.{% else %}An owner of {{ org.name }} on GitHub can connect the first one.{% endif %}</p>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel agent-tools" aria-labelledby="tools-title">
+        <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="tools-title">What a connected agent can do</h2>
+          <span class="muted">It cannot approve, and it cannot land a change whose policy is not satisfied.</span></div></div>
+        <div class="list">
+          {% for tool in tools %}
+          <div class="item tool-row"><span class="mono tool-name">{{ tool.name }}</span><span class="muted grow">{{ tool.does }}</span></div>
+          {% endfor %}
+        </div>
+        <p class="panel-foot muted">The same seven calls exist as JSON under <span class="mono">/api/v1</span>. <a class="link" href="/api/v1/openapi.json">OpenAPI document</a></p>
+      </section>
+    </div>
+
+    {% if adding %}
+    <section class="panel split-aside agent-side" aria-labelledby="new-title">
+      <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="new-title">New agent</h2><span class="muted">You get its token on the next page, once.</span></div></div>
+      <form class="panel-body col gap-16" action="{{ base }}" method="post">
+        {{ csrf_tag | safe }}
+        <div class="field"><label for="agent-name">Name</label>
+          <input class="input mono" id="agent-name" name="name" required minlength="2" maxlength="39" pattern="[a-z0-9][a-z0-9\-]+" placeholder="billing-agent" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <span class="muted">Lowercase letters, digits and hyphens. Reviewers see it on everything the agent writes.</span></div>
+        <div class="field"><label for="agent-supervisor">Supervisor</label>
+          <select class="select" id="agent-supervisor" name="supervisor" required>
+            {% for m in members %}<option value="{{ m.login }}">@{{ m.login }}</option>{% endfor %}
+          </select>
+          <span class="muted">The person who answers for it. Their approval does not count for a team on its reviews.</span></div>
+        <fieldset class="field fieldset"><legend class="label">Repositories</legend>
+          <label class="check"><input type="radio" name="scope" value="all" checked><span>All repositories of {{ org.name }}</span></label>
+          <label class="check"><input type="radio" name="scope" value="some"><span>Only these</span></label>
+          <div class="pick">
+            {% for r in repositories %}<label class="check"><input type="checkbox" name="repositories" value="{{ r.id }}"><span class="mono">{{ r.name }}</span></label>{% endfor %}
+          </div>
+        </fieldset>
+        <div class="row gap-8"><button class="btn primary" type="submit">Create agent</button>{% if agents | length > 0 %}<a class="btn" href="{{ base }}">Cancel</a>{% endif %}</div>
+      </form>
+    </section>
+    {% elif detail.shown %}
+    <section class="panel split-aside agent-side" aria-labelledby="detail-title">
+      <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="detail-title">{% if detail.active %}Connect{% else %}Revoked:{% endif %} <span class="agent-name">{{ detail.name }}</span></h2>
+        <span class="muted">Made by {{ detail.created_by }}{% if detail.created_at %} {{ detail.created_at | time_ago }}{% endif %}.</span></div></div>
+
+      <div class="agent-step">
+        <h3 class="cap">1. Who it is</h3>
+        <span>Supervised by {{ detail.supervisor }}</span>
+        <span class="mono muted">{{ detail.repos }}</span>
+        {% if admin and detail.active %}
+        <details class="reveal">
+          <summary class="btn small">Edit</summary>
+          <form class="col gap-12 reveal-body" action="{{ detail.action }}" method="post">
+            {{ csrf_tag | safe }}
+            <div class="field"><label for="edit-supervisor">Supervisor</label>
+              <select class="select" id="edit-supervisor" name="supervisor" required>
+                {% for m in members %}<option value="{{ m.login }}"{% if m.selected %} selected{% endif %}>@{{ m.login }}</option>{% endfor %}
+              </select></div>
+            <fieldset class="field fieldset"><legend class="label">Repositories</legend>
+              <label class="check"><input type="radio" name="scope" value="all"{% if detail.all %} checked{% endif %}><span>All repositories</span></label>
+              <label class="check"><input type="radio" name="scope" value="some"{% if not detail.all %} checked{% endif %}><span>Only these</span></label>
+              <div class="pick">
+                {% for r in repositories %}<label class="check"><input type="checkbox" name="repositories" value="{{ r.id }}"{% if r.checked %} checked{% endif %}><span class="mono">{{ r.name }}</span></label>{% endfor %}
+              </div>
+            </fieldset>
+            <div><button class="btn" type="submit">Save</button></div>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+
+      <div class="agent-step">
+        <h3 class="cap">2. Its token</h3>
+        {% if detail.token != "" %}
+        <div class="row gap-8 nowrap"><code class="token mono" id="agent-token">{{ detail.token }}</code><button class="btn" type="button" data-copy="#agent-token" hidden data-with-js>Copy</button></div>
+        <span class="muted">Shown once. Vintage keeps only a fingerprint of it, so store it where the agent runs, as <span class="mono">VINTAGE_TOKEN</span>.</span>
+        {% elif detail.active %}
+        <span>Ends in <span class="mono">…{{ detail.hint }}</span>. Vintage cannot show it again.</span>
+        {% else %}
+        <span>Revoked{% if detail.revoked_at %} {{ detail.revoked_at | time_ago }}{% endif %}. The agent cannot connect; its reviews are kept.</span>
+        {% endif %}
+        {% if admin %}
+        <div class="row gap-8">
+          <form action="{{ detail.action }}/token" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">{% if detail.active %}Replace token{% else %}Give it a new token{% endif %}</button></form>
+          {% if detail.active %}<form action="{{ detail.action }}/revoke" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit">Revoke</button></form>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {% if detail.active %}
+      <div class="agent-step">
+        <h3 class="cap">3. Add Vintage to the agent</h3>
+        <span class="muted">Claude Code, in the repository the agent works in:</span>
+        <pre class="pre" id="agent-command">{{ detail.command }}</pre>
+        <div class="row gap-8"><button class="btn small" type="button" data-copy="#agent-command" hidden data-with-js>Copy command</button></div>
+        <details class="reveal">
+          <summary class="link">Another client</summary>
+          <div class="col gap-8 reveal-body">
+            <span class="muted">Any client that speaks MCP over HTTP. The address is <span class="mono">{{ mcp_url }}</span>; send the token as a bearer token. As a <span class="mono">.mcp.json</span> entry:</span>
+            <pre class="pre">{{ detail.config }}</pre>
+          </div>
+        </details>
+        <span class="muted">The agent pushes its branch to GitHub with the access it already has. Vintage only needs the commit.</span>
+      </div>
+
+      <div class="agent-step" data-live="first-call">
+        <h3 class="cap">4. First call</h3>
+        {% if detail.seen_at %}
+        <p class="note ok" role="status"><span class="dot ok" aria-hidden="true"></span><span>{% if detail.online %}Connected.{% else %}It has connected before.{% endif %} Last call {{ detail.seen_at | time_ago }}{% if detail.client != "" %}, as <span class="mono">{{ detail.client }}</span>{% endif %}.</span></p>
+        {% else %}
+        <p class="note" role="status"><span class="dot hollow" aria-hidden="true"></span><span>Waiting for its first call. This line changes by itself when it arrives.</span></p>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="agent-step" data-live="first-call"><span class="muted">Nothing to connect while the token is revoked.</span></div>
+      {% endif %}
+    </section>
+    {% elif agents | length > 0 %}
+    <section class="panel split-aside agent-side" aria-label="How to connect">
+      <div class="empty"><h2 class="h2">Pick an agent</h2><p class="lead">Its supervisor, repositories and the command that connects it show up here.</p></div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

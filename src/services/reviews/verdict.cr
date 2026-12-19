@@ -30,7 +30,8 @@ module Vintage
       private def remaining(organization : Organization, review : Review, target : Revision, status : Policy::Status, user : User) : String
         return "" unless github_id = user.github_id
         mine = Approval.new(review.id.not_nil!, target.id.not_nil!, github_id, user.login || "you")
-        after = Policy::Status.for(status.requirements, status.approvals + [mine], Policy::Teams.for(organization))
+        after = Policy::Status.for(status.requirements, status.approvals + [mine], Policy::Teams.for(organization),
+          Standing.excluded(review))
         after.open.map { |line| line.ask(line.missing) }.join(" and ")
       end
     end

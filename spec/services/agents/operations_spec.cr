@@ -1,0 +1,263 @@
+require "../../spec_helper"
+
+private record World, organization : Organization, mchen : User, jonas : User, agent : Agent, repository : Repository,
+  workshop : Vintage::Hosts::Workshop do
+  def operations : Vintage::Agents::Operations
+    Vintage::Agents::Operations.new(Agent.find!(agent.id.not_nil!))
+  end
+end
+
+private def world(repositories : Array(String)? = nil) : World
+  mchen = Fixtures.user("mchen")
+  jonas = Fixtures.user("jonas")
+  organization = Fixtures.organization("acme", members: [mchen, jonas], repositories: ["platform", "docs"])
+  repository = Fixtures.repository(organization, "platform")
+  workshop = Fixtures.seeded(repository)
+  workshop.commit("work", "Change", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line six" : "line #{n}" }.join("\n") + "\n"}, from: "main")
+  agent, _token = Fixtures.agent(organization, mchen, repositories: repositories)
+  World.new(organization, mchen, jonas, agent, repository, workshop)
+end
+
+private def opened(world : World) : Review
+  submitted = world.operations.submit("acme/platform", "work", "Rename line six", "Line six is spelled out.", "It read badly.",
+    [Vintage::Reviews::Claims::Input.new("Line six is spelled out", "src/app.rb", 6)])
+  Review.find_by!(organization_id: world.organization.id.not_nil!, number: submitted.number)
+end
+
+private def instruct(world : World, review : Review, text = "Spell it Six, with a capital") : ReviewThread
+  revision = Revision.where(review_id: review.id.not_nil!).order(number: :desc).first!
+  Vintage::Threads::Open.new.call(review, revision, Fixtures.author(world.jonas), text, "src/app.rb", "new", 6, instruct: true)
+end
+
+describe Vintage::Agents::Operations do
+  it "opens a review in the agent's name, with what it says the change does" do
+    world = world()
+    submitted = world.operations.submit("acme/platform", "work", "Rename line six", "Line six is spelled out.", "It read badly.",
+      [Vintage::Reviews::Claims::Input.new("Line six is spelled out", "src/app.rb", 6)])
+
+    submitted.review.should eq "V-1"
+    submitted.revision.should eq 1
+    submitted.url.should end_with "/acme/reviews/1"
+    review = Review.find_by!(number: 1)
+    review.author_kind.should eq Review::AGENT
+    review.author_name.should eq "refactor-bot"
+    review.agent_id.should eq world.agent.id
+    Claim.where(review_id: review.id.not_nil!).count.should eq 1
+
+    feedback = world.operations.feedback(1)
+    feedback.author.should eq "refactor-bot"
+    feedback.revision.try(&.state).should eq "ready"
+    feedback.policy.satisfied.should be_false
+    feedback.policy.needs.join.should contain "1 approval"
+    feedback.landing.state.should eq "not_requested"
+    feedback.threads.should be_empty
+  end
+
+  it "refuses a repository the agent was not given, and a branch that is not there" do
+    world = world(["docs"])
+    expect_raises(Vintage::Agents::Missing, "acme/platform is not a repository you were given") do
+      world.operations.submit("acme/platform", "work", "Rename line six")
+    end
+    expect_raises(Vintage::Agents::Refused, /Name the repository/) { world.operations.submit("", "work", "Rename") }
+    Review.count.should eq 0
+
+    wide, _token = Fixtures.agent(world.organization, world.mchen, "wide-bot")
+    everywhere = Vintage::Agents::Operations.new(wide)
+    expect_raises(Vintage::Agents::Refused) { everywhere.submit("acme/platform", "work", "") }
+    expect_raises(Vintage::Agents::Refused) { everywhere.submit("acme/platform", "not a branch", "Rename") }
+    Review.count.should eq 0
+
+    # A branch that was never pushed is found out when Vintage fetches it: the agent reads why in the feedback.
+    everywhere.submit("acme/platform", "no-such-branch", "Rename").review.should eq "V-1"
+    unread = everywhere.feedback(1).revision.not_nil!
+    unread.state.should eq "failed"
+    unread.error.to_s.should contain "no-such-branch"
+    everywhere.feedback(1).policy.state.should eq "unknown"
+  end
+
+  it "carries an instruction from the thread to the agent and back as a new revision" do
+    world = world()
+    review = opened(world)
+    world.operations.work.task.should be_nil
+    thread = instruct(world, review)
+
+    work = world.operations.work
+    task = work.task.not_nil!
+    task.kind.should eq "instruction"
+    task.review.should eq "V-1"
+    task.repository.should eq "acme/platform"
+    task.branch.should eq "work"
+    task.thread.should eq thread.id
+    task.path.should eq "src/app.rb"
+    task.line.should eq 6
+    task.snippet.should eq "line six"
+    task.instruction.should eq "Spell it Six, with a capital"
+    task.asked_by.should eq "jonas"
+    task.attempt.should eq 1
+    task.attempts_allowed.should eq 3
+    task.resumed.should be_false
+
+    # Asking again gives back the task it holds, not a second one.
+    again = world.operations.work.task.not_nil!
+    again.id.should eq task.id
+    again.resumed.should be_true
+
+    world.operations.progress(task.id, "Renaming it").ok.should be_true
+    AgentTask.find!(task.id).progress.should eq "Renaming it"
+
+    world.workshop.commit("work", "Capital", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line Six" : "line #{n}" }.join("\n") + "\n"})
+    submitted = world.operations.submit(head: "work", review: 1, answers: [task.id])
+    submitted.revision.should eq 2
+    submitted.tasks_answered.should eq [task.id]
+
+    done = AgentTask.find!(task.id)
+    done.state.should eq AgentTask::DONE
+    done.result_revision_id.should eq Revision.find_by!(review_id: review.id.not_nil!, number: 2).id
+    listed = world.operations.feedback(1).threads.first
+    listed.task_state.should eq "done"
+    listed.comments.first.instruction.should be_true
+    world.operations.work.task.should be_nil
+  end
+
+  it "answers a task only once, only its own, and only with a revision of the task's review" do
+    world = world()
+    review = opened(world)
+    instruct(world, review)
+    task = world.operations.work.task.not_nil!
+
+    expect_raises(Vintage::Agents::Refused, /`answers` needs `review`/) do
+      world.operations.submit("acme/platform", "work", "Another", answers: [task.id])
+    end
+    expect_raises(Vintage::Agents::Missing, "There is no task 999 for you") { world.operations.submit(head: "work", review: 1, answers: [999_i64]) }
+    Revision.where(review_id: review.id.not_nil!).count.should eq 1
+
+    other, _token = Fixtures.agent(world.organization, world.mchen, "second-bot")
+    theirs = Vintage::Agents::Operations.new(other)
+    expect_raises(Vintage::Agents::Missing) { theirs.progress(task.id, "Mine now") }
+    expect_raises(Vintage::Agents::Refused, /You can change only the reviews you opened/) { theirs.submit(head: "work", review: 1) }
+    expect_raises(Vintage::Agents::Refused, /only in threads of reviews you opened/) { theirs.reply(task.thread.not_nil!, "Hello") }
+    theirs.work.task.should be_nil
+    # It may read the review: it was given the repository.
+    theirs.feedback(1).number.should eq 1
+
+    world.operations.progress(task.id, "The tests do not pass", failed: true).message.should contain "could not do task"
+    failed = AgentTask.find!(task.id)
+    failed.state.should eq AgentTask::FAILED
+    failed.failure.should eq "The tests do not pass"
+    expect_raises(Vintage::Agents::Refused, /takes no more updates/) { world.operations.progress(task.id, "Still here") }
+    expect_raises(Vintage::Agents::Refused, /already failed/) { world.operations.submit(head: "work", review: 1, answers: [task.id]) }
+  end
+
+  it "answers a question in the thread and marks the instruction as answered" do
+    world = world()
+    review = opened(world)
+    thread = instruct(world, review, "Why six?")
+    task = world.operations.work.task.not_nil!
+
+    world.operations.reply(thread.id.not_nil!, "Because line five was taken.", finish_task: true).message.should contain "marked as answered"
+    AgentTask.find!(task.id).state.should eq AgentTask::DONE
+    comments = Comment.where(thread_id: thread.id.not_nil!).order(id: :asc).all
+    comments.last.body.should eq "Because line five was taken."
+    comments.last.by_agent?.should be_true
+    expect_raises(Vintage::Agents::Refused) { world.operations.reply(thread.id.not_nil!, "  ") }
+    expect_raises(Vintage::Agents::Missing) { world.operations.reply(4242_i64, "Hello") }
+  end
+
+  it "wakes a waiting agent when an instruction arrives, and returns empty-handed when none does" do
+    world = world()
+    review = opened(world)
+
+    started = Time.instant
+    world.operations.work(300.milliseconds).task.should be_nil
+    (Time.instant - started).should be >= 250.milliseconds
+
+    spawn do
+      sleep 150.milliseconds
+      instruct(world, review)
+    end
+    started = Time.instant
+    task = world.operations.work(20.seconds).task
+    task.try(&.instruction).should eq "Spell it Six, with a capital"
+    (Time.instant - started).should be < 3.seconds
+  end
+
+  it "lets a review land only when landing is on and the policy is satisfied" do
+    world = world()
+    review = opened(world)
+    expect_raises(Vintage::Agents::Refused, /Landing through Vintage is off for acme\/platform/) { world.operations.land(1) }
+
+    Repository.where(id: world.repository.id.not_nil!).update_all(landing_enabled: true)
+    expect_raises(Vintage::Agents::Refused, /V-1 cannot land yet\. Needs 1 approval/) { world.operations.land(1) }
+    Review.find!(review.id.not_nil!).land_requested_at.should be_nil
+
+    revision = Revision.find_by!(review_id: review.id.not_nil!, number: 1)
+    Vintage::Reviews::Approve.give(review, revision, world.jonas)
+    world.operations.land(1).message.should eq "V-1 is waiting to land."
+    asked = Review.find!(review.id.not_nil!)
+    asked.land_requested_at.should_not be_nil
+    asked.land_requested_by.should eq "refactor-bot"
+    world.operations.feedback(1).landing.state.should eq "requested"
+    world.operations.land(1).message.should eq "V-1 is already waiting to land."
+
+    other, _token = Fixtures.agent(world.organization, world.mchen, "second-bot")
+    expect_raises(Vintage::Agents::Refused, /You can change only the reviews you opened/) { Vintage::Agents::Operations.new(other).land(1) }
+    expect_raises(Vintage::Agents::Missing) { world.operations.land(77) }
+  end
+
+  it "shows an agent nothing of another organization" do
+    world = world()
+    review = opened(world)
+    thread = instruct(world, review)
+
+    ana = Fixtures.user("ana")
+    globex = Fixtures.organization("globex", members: [ana], repositories: ["platform"])
+    outsider, _token = Fixtures.agent(globex, ana, "refactor-bot")
+    theirs = Vintage::Agents::Operations.new(outsider)
+
+    theirs.repositories.repositories.map(&.name).should eq ["globex/platform"]
+    expect_raises(Vintage::Agents::Missing, "There is no review V-1 for you") { theirs.feedback(1) }
+    expect_raises(Vintage::Agents::Missing) { theirs.land(1) }
+
+    expect_raises(Vintage::Agents::Missing) { theirs.reply(thread.id.not_nil!, "Hello") }
+    expect_raises(Vintage::Agents::Missing) { theirs.submit("acme/platform", "work", "Mine") }
+    expect_raises(Vintage::Agents::Missing) { theirs.submit(head: "work", review: 1) }
+    expect_raises(Vintage::Agents::Missing) { theirs.progress(AgentTask.first!.id.not_nil!, "Mine") }
+    theirs.work.task.should be_nil
+    Comment.where(thread_id: thread.id.not_nil!).count.should eq 1
+    Review.count.should eq 1
+
+    # Each organization counts its own reviews: with a V-1 in both, each agent reads its own.
+    Fixtures.seeded(Fixtures.repository(globex, "platform")).commit("theirs", "Change", {"src/app.rb" => "theirs\n"}, from: "main")
+    theirs.submit("globex/platform", "theirs", "Their change").review.should eq "V-1"
+    theirs.feedback(1).title.should eq "Their change"
+    theirs.feedback(1).threads.should be_empty
+    world.operations.feedback(1).title.should eq "Rename line six"
+    expect_raises(Vintage::Agents::Missing) { theirs.feedback(2) }
+    Revision.where(review_id: review.id.not_nil!).count.should eq 1
+  end
+
+  it "does not count the approval of the agent's supervisor for a team, unless the rule says it counts" do
+    world = world()
+    team = Team.new(world.organization.id.not_nil!, Fixtures.github_id, "owners", "owners")
+    team.save!
+    [world.mchen, world.jonas].each { |user| TeamMember.new(team.id.not_nil!, user.github_id.not_nil!, user.login.not_nil!).save! }
+    rule = "rules:\n  - name: app\n    when: {paths: [\"src/**\"]}\n    require: {team: owners, approvals: 1%s}\n"
+    Organization.where(id: world.organization.id.not_nil!).update_all(policy: rule % "")
+    review = opened(world)
+    revision = Revision.find_by!(review_id: review.id.not_nil!, number: 1)
+    organization = Organization.find!(world.organization.id.not_nil!)
+
+    Vintage::Reviews::Approve.give(review, revision, world.mchen)
+    Vintage::Reviews::Standing.of(organization, revision).not_nil!.satisfied?.should be_false
+    page = Web.get(Web.signed_in_as(world.jonas), "/acme/reviews/1")
+    page.body.should contain "@mchen supervises refactor-bot, so that approval does not count for a team."
+
+    Vintage::Reviews::Approve.give(review, revision, world.jonas)
+    Vintage::Reviews::Standing.of(organization, revision).not_nil!.satisfied?.should be_true
+
+    Approval.where(github_user_id: world.jonas.github_id.not_nil!).delete_all
+    Organization.where(id: world.organization.id.not_nil!).update_all(policy: rule % ", supervisor_counts: true")
+    counted = Organization.find!(world.organization.id.not_nil!)
+    Vintage::Reviews::Standing.of(counted, Revision.find!(revision.id.not_nil!)).not_nil!.satisfied?.should be_true
+  end
+end

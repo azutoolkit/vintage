@@ -17,6 +17,24 @@ module Vintage
       publish(inbox_topic(review.organization_id), kind)
     end
 
+    def self.agent_topic(agent_id : Int64) : String
+      "agent:#{agent_id}:work"
+    end
+
+    def self.agents_topic(organization_id : Int64) : String
+      "org:#{organization_id}:agents"
+    end
+
+    # There is work for the agent: a call of its that is waiting for some wakes up.
+    def self.work(agent_id : Int64) : Nil
+      publish(agent_topic(agent_id), "task")
+    end
+
+    # An agent of the organization connected, or was changed: the agents page hears it.
+    def self.agents(organization_id : Int64) : Nil
+      publish(agents_topic(organization_id), "agent")
+    end
+
     # A page that cannot be told is a page that is a little stale, not a failed request.
     private def self.publish(topic : String, kind : String) : Nil
       Azu::PubSub.broadcast(topic, kind)

@@ -40,6 +40,8 @@ module Vintage
   # in optimized builds (IndexError / SIGSEGV at boot).
   def self.handlers : Array(HTTP::Handler)
     [
+      # First: an agent's call is settled by its token before anything reads a cookie or a body.
+      AgentGate.new,
       Azu::Handler::CSRF.default, # the instance configured above signs the tokens the forms render
       Azu::Handler::RequestId.new,
       Session::SessionHandler(UserSession).new(Session.session),

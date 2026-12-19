@@ -22,6 +22,7 @@ Spec.before_each do
   Vintage::GitHub::Credentials.reset
   Vintage::GitHub.api = FakeGitHub.new
   Vintage::Background.inline = true
+  Vintage::Agents::RateLimit.reset
 end
 
 Spec.after_suite { FileUtils.rm_rf(SCRATCH) }

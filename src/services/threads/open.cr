@@ -23,6 +23,7 @@ module Vintage
           review.touch
         end
         Live.review(review, "thread")
+        wake(review) if instruct
         thread
       end
 
@@ -37,7 +38,13 @@ module Vintage
           added
         end.as(Comment)
         Live.review(review, "thread")
+        wake(review) if instruct
         comment
+      end
+
+      # After the instruction is committed: an agent told earlier would look and find nothing.
+      private def wake(review : Review) : Nil
+        review.agent_id.try { |agent| Live.work(agent) }
       end
 
       private def clean(body : String) : String

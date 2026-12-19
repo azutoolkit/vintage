@@ -27,6 +27,9 @@ class Review
   property parent_review_id : Int64?
   property status : String = Review::OPEN
   property revision_count : Int32 = 0
+  # Set when someone asked for the review to be landed; the landing queue takes it from there.
+  property land_requested_at : Time?
+  property land_requested_by : String?
   property created_at : Time?
   property updated_at : Time?
 

@@ -20,6 +20,18 @@
   function withScript(scope) { $$("[data-with-js]", scope).forEach(function (el) { el.hidden = false; }); }
   withScript(doc);
 
+  // Copy buttons: data-copy names the element whose text goes to the clipboard.
+  doc.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest("[data-copy]") : null;
+    var source = button && $(button.getAttribute("data-copy"));
+    if (!source || !navigator.clipboard) return;
+    navigator.clipboard.writeText(source.textContent).then(function () {
+      var label = button.textContent;
+      button.textContent = "Copied";
+      setTimeout(function () { button.textContent = label; }, 1600);
+    }, function () {});
+  });
+
   // Theme: auto (follows the system), light, dark.
   var THEMES = ["auto", "light", "dark"];
   function theme() { var t = root.getAttribute("data-theme"); return t === "light" || t === "dark" ? t : "auto"; }
@@ -242,7 +254,11 @@
     };
     var source = new EventSource(live.getAttribute("data-events"));
     var soon = 0;
-    source.addEventListener("changed", function () { clearTimeout(soon); soon = setTimeout(freshen, 200); });
+    var look = function () { clearTimeout(soon); soon = setTimeout(freshen, 200); };
+    source.addEventListener("changed", look);
+    // What changed between the page being written and the stream connecting (or reconnecting) was not
+    // announced to this page, so it looks once whenever the stream opens.
+    source.addEventListener("open", look);
     window.addEventListener("pagehide", function () { source.close(); });
   }
 

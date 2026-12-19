@@ -79,6 +79,8 @@ module Vintage
         "can"       => @verdict.can_approve? && !elsewhere,
         "note"      => note,
         "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
+        "uncounted" => uncounted(status),
+        "landing"   => {"by" => @view.review.land_requested_by || "", "at" => @view.review.land_requested_at},
       }
     end
 
@@ -162,8 +164,9 @@ module Vintage
       agent = @view.review.author_name
       attempt = "Attempt #{task.round} of #{Agents::Tasks::MAX_ROUNDS}"
       revision = task.result_revision_id.try { |id| @view.revisions.find { |found| found.id == id } }
+      absent = task.state == AgentTask::QUEUED ? absence : nil
       text = case task.state
-             when AgentTask::QUEUED  then "Waiting for #{agent} to pick this up."
+             when AgentTask::QUEUED  then waiting(agent, absent)
              when AgentTask::CLAIMED then task.progress.presence || "#{agent} is working on it."
              when AgentTask::DONE    then revision ? "#{agent} answered with #{revision.label}." : "#{agent} answered."
              else                         "#{agent} could not do it: #{task.failure.presence || "no reason given"}."
@@ -174,7 +177,27 @@ module Vintage
         "attempt" => attempt,
         "working" => task.state == AgentTask::CLAIMED,
         "href"    => revision ? "#{base}?rev=#{revision.number}" : "",
+        "absent"  => absent.try(&.[0]) || "",
+        "seen_at" => absent.try(&.[1]),
       }
+    end
+
+    # Why the review's agent is not about to pick up its work: "revoked", "never" or "offline" (with its last
+    # call), or nil when it is connected.
+    private def absence : {String, Time?}?
+      agent = @view.review.agent_id.try { |id| Agent.find_by(id: id) } || return
+      return {"revoked", nil} unless agent.active?
+      return {"never", nil} unless seen = agent.last_seen_at
+      agent.online? ? nil : {"offline", seen}
+    end
+
+    private def waiting(agent : String, absent : {String, Time?}?) : String
+      case absent.try(&.[0])
+      when "revoked" then "#{agent} cannot pick this up: its token was revoked. An owner gives it a new one under Settings, Agents."
+      when "never"   then "#{agent} has not connected yet. It picks this up when it does."
+      when "offline" then "#{agent} is offline. It picks this up when it connects."
+      else                "Waiting for #{agent} to pick this up."
+      end
     end
 
     private def line_data(line : Policy::Status::Line)
@@ -188,6 +211,14 @@ module Vintage
         "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
         "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",
       }
+    end
+
+    # Said when the person supervising the review's agent approved and a team's rule does not count it.
+    private def uncounted(status : Policy::Status) : String
+      return "" unless status.lines.any? { |line| line.need.team && !line.need.supervisor_counts }
+      supervising = Reviews::Standing.excluded(@view.review)
+      approval = status.approvals.find { |given| supervising.includes?(given.github_user_id) } || return ""
+      "@#{approval.login} supervises #{@view.review.author_name}, so that approval does not count for a team."
     end
 
     # People whose approval no rule counts: shown so it is not lost.

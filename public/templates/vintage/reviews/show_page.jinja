@@ -158,7 +158,7 @@
         </div>
         {% endfor %}
         {% if th.task.state != "" %}
-        <p class="thread-part task {{ th.task.state }}" role="status"><span class="dot {% if th.task.state == "done" %}ok{% elif th.task.state == "failed" %}bad{% elif th.task.working %}agent{% else %}hollow{% endif %}" aria-hidden="true"></span><span class="grow">{{ th.task.text }}{% if th.task.href != "" %} <a class="link" href="{{ th.task.href }}">Open it</a>{% endif %}</span><span class="muted">{{ th.task.attempt }}</span></p>
+        <p class="thread-part task {{ th.task.state }}" role="status"><span class="dot {% if th.task.state == "done" %}ok{% elif th.task.state == "failed" %}bad{% elif th.task.working %}agent{% elif th.task.absent == "revoked" %}hi{% else %}hollow{% endif %}" aria-hidden="true"></span><span class="grow">{{ th.task.text }}{% if th.task.seen_at %} Last call {{ th.task.seen_at | time_ago }}.{% endif %}{% if th.task.href != "" %} <a class="link" href="{{ th.task.href }}">Open it</a>{% endif %}</span><span class="muted">{{ th.task.attempt }}</span></p>
         {% endif %}
         {% if th.stuck != "" %}<p class="thread-part t-hi" role="status">{{ th.stuck }}</p>{% endif %}
         <footer class="thread-part thread-actions">
@@ -213,6 +213,8 @@
       <p class="panel-text muted">The rule <span class="mono">{{ approval.waived_by }}</span> asks for no approval of a change like this.</p>
       {% endif %}
       {% if approval.others != "" %}<p class="panel-text muted">Also approved by {{ approval.others }}.</p>{% endif %}
+      {% if approval.uncounted != "" %}<p class="panel-text muted">{{ approval.uncounted }}</p>{% endif %}
+      {% if approval.landing.by != "" %}<p class="panel-text" role="status"><span class="dot agent" aria-hidden="true"></span> Landing requested by {{ approval.landing.by }}{% if approval.landing.at %} {{ approval.landing.at | time_ago }}{% endif %}.</p>{% endif %}
       <div class="panel-foot col gap-8">
         {% if approval.can %}
         <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">

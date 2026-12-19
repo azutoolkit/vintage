@@ -1,6 +1,16 @@
 # Generated from the database by `azu db:migrate` and `azu db:rollback`: do not edit, change it with a migration.
 # URL, adapter and pool settings come from CQL.config (src/initializers/cql_config.cr).
 VintageDB = Azu::CQL.schema :vintage_db do
+  table :agent_repositories do
+    primary :id, Int64
+    bigint :agent_id
+    bigint :repository_id
+    timestamps
+    index [:agent_id]
+    index [:agent_id, :repository_id], unique: true, name: "uq_agent_repositories"
+    foreign_key [:agent_id], references: :agents, references_columns: [:id], on_delete: :cascade
+  end
+
   table :agent_tasks do
     primary :id, Int64
     bigint :organization_id
@@ -22,6 +32,24 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:review_id]
     index [:thread_id], name: "idx_agent_tasks_thread"
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :agents do
+    primary :id, Int64
+    bigint :organization_id
+    text :name
+    bigint :supervisor_github_id
+    text :supervisor_login
+    boolean :all_repositories, default: "true"
+    text :token_digest, unique: true
+    text :token_hint
+    text :state, default: "'active'::character varying"
+    text :client, null: true
+    text :created_by
+    timestamp :last_seen_at, null: true
+    timestamp :revoked_at, null: true
+    timestamps
+    index [:organization_id, :name], unique: true, name: "uq_agents_organization_name"
   end
 
   table :approvals do
@@ -151,6 +179,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     bigint :parent_review_id, null: true
     text :status, default: "'open'::character varying"
     integer :revision_count, default: "0"
+    timestamp :land_requested_at, null: true
+    text :land_requested_by, null: true
     timestamps
     index [:organization_id, :status], name: "idx_reviews_org_status"
     index [:organization_id]

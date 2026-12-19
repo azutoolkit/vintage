@@ -81,7 +81,9 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/semantic/` | The classifier: tags per hunk and a risk per file and revision (`Semantic::VERSION` changes when its answers do) |
 | `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
 | `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews; deriving, classifying and judging a revision |
-| `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`) and the work handed to an agent (`Agents::Tasks`) |
+| `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
+| `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
+| `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `spec/` | Specs, mirroring `src/` |
@@ -112,6 +114,12 @@ Read it there instead of answering from memory: these libraries change between r
 - Whatever changes what a review page or the inbox shows ends with `Live.review(review, kind)`. The message carries
   the kind only, never content. A part of a page that should follow such changes is marked `data-live="<name>"`
   (the name must exist on every render of the page); `vintage.js` swaps it.
+- An agent reaches Vintage only through `AgentGate` (`/mcp`, `/api/v1`): a token, never a cookie. What it may do
+  is one method of `Agents::Operations`, which both the MCP tool and the REST endpoint call; a refusal is
+  `Agents::Refused` (said to the agent) or `Agents::Missing` (not the agent's to see). An agent reads reviews of
+  the repositories it was given and changes only reviews it opened. A new tool goes into
+  `src/services/mcp/tools.json`, `Mcp::Server#run`, an endpoint under `/api/v1` and `docs/connect-an-agent.md`.
+- A token is shown once (the flash `agent_token`) and stored as a digest. Never log one or put one in a spec.
 - The model for a thread is `ReviewThread` (table `threads`): `Thread` is Crystal's own class. A thread is opened
   through `Threads::Open`, which checks that the line is in the revision's diff.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed

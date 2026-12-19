@@ -74,6 +74,16 @@ module Fixtures
   def self.author(user : User) : Vintage::Reviews::Author
     Vintage::Reviews::Author.user(user)
   end
+
+  # An agent of `organization` supervised by `supervisor` (a member), and its token. `repositories` are names;
+  # nil gives it every repository.
+  def self.agent(organization : Organization, supervisor : User, name : String = "refactor-bot",
+                 repositories : Array(String)? = nil) : {Agent, String}
+    member = Membership.find_by!(organization_id: organization.id.not_nil!, login: supervisor.login.not_nil!)
+    ids = repositories.try(&.map { |repository| repository(organization, repository).id.not_nil! })
+    created = Vintage::Agents::Registry.create(organization, "@spec", name, member, ids)
+    {created.agent, created.token}
+  end
 end
 
 # The local host, except that the people in `denied` may do nothing in any repository.

@@ -35,4 +35,17 @@ module Web
     client.with_csrf
     client.post path, headers: HTML, form: form
   end
+
+  # A form post written out by hand, for a field sent more than once (checkboxes of one name).
+  def self.post_fields(client : Azu::Testing::Client, path : String, body : String) : Azu::Testing::Response
+    client.with_csrf
+    client.post path, headers: HTML.merge({"Content-Type" => "application/x-www-form-urlencoded"}), body: body
+  end
+
+  # What an agent sends: its token, and JSON when there is a body.
+  def self.agent(token : String?, extra = {} of String => String) : Hash(String, String)
+    headers = {"Accept" => "application/json"}.merge(extra)
+    headers["Authorization"] = "Bearer #{token}" if token
+    headers
+  end
 end

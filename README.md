@@ -246,8 +246,32 @@ anyone with write access can resolve it or open it again. Comments are plain tex
 - **Instructing an agent.** On a review an agent opened, a comment can be sent as an instruction ("Instruct
   <agent>", needs write access). The thread then shows what the agent is doing: waiting, its last status line,
   the revision it answered with, or why it could not. An agent gets three instructions per thread; after that
-  the thread says a person takes it from here. Agents connect in a later milestone: until then no review is
-  opened by one, and the button does not appear.
+  the thread says a person takes it from here. When the agent is not connected the thread says so: never
+  connected, offline with the time of its last call, or its token revoked.
+
+### Agents
+
+A coding agent works in Vintage as itself: it opens reviews in its own name, answers the instructions reviewers
+leave in threads, and asks for its change to land. It cannot approve, and it changes only the reviews it opened.
+
+- **Making one.** Settings, Agents (owners): a name, the person who supervises it, and all repositories or the
+  ones you tick. The page then shows the agent's token **once**, with the command that connects Claude Code and
+  the same as an `.mcp.json` entry. Vintage keeps a SHA-256 digest of the token, never the token. "Replace token"
+  makes a new one and the old one stops working at once; "Revoke" takes access away and keeps the agent's reviews.
+- **Connecting.** `POST <APP_URL>/mcp` is an [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, one
+  JSON answer per request, no session). The same operations are a JSON API under `/api/v1`, described at
+  `GET /api/v1/openapi.json`. Both take the token as `Authorization: Bearer <token>`.
+  [docs/connect-an-agent.md](docs/connect-an-agent.md) has the steps, the tools and a prompt for the agent.
+- **What the supervisor's approval is worth.** A rule that asks for a team does not count the approval of the
+  person supervising the agent that wrote the change, unless the rule says `supervisor_counts: true`. The review
+  says so when it happens.
+- **Getting work to the agent.** The agent asks for work and waits (`vintage_wait_for_work`, up to 50 seconds per
+  call); an instruction reaches a waiting agent at once. Nothing is pushed to the agent, so it works behind a
+  firewall, and an agent that is not running shows as offline.
+- **Limits.** 300 calls a minute per agent (`AGENT_RATE_LIMIT`), 20 wrong tokens a minute per address; both are
+  counted per web process unless `THROTTLE_STORE=redis`. A request body is at most 1 MB.
+
+Asking to land records the request on the review; the landing queue that acts on it is the next thing built.
 
 ### Live updates
 

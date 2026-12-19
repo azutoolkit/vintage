@@ -1,4 +1,5 @@
 <nav class="settings-nav" aria-label="Settings">
   <a href="/{{ org.slug }}/settings/repositories"{% if settings_section == "repositories" %} aria-current="page"{% endif %}>Repositories</a>
+  <a href="/{{ org.slug }}/settings/agents"{% if settings_section == "agents" %} aria-current="page"{% endif %}>Agents</a>
   <a href="/{{ org.slug }}/settings/policy"{% if settings_section == "policy" %} aria-current="page"{% endif %}>Default policy</a>
 </nav>
