@@ -11,7 +11,13 @@ instruction to the agent that wrote the change, and lands approved work through 
 Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
 live updates).
 
-![The review page: intent, claims checked against the diff, what the policy needs, files ordered by risk](docs/assets/review.webp)
+| [![The inbox of the demo organization: seven open reviews grouped into security and high-risk logic, mechanical, and approved, each with its risk, what it still needs and its size](docs/screenshots/inbox.png)](docs/screenshots/inbox.png) | [![A review page: what the change does and why, four claims marked as in the diff or not, the approvals it still needs, and the changed files grouped as read closely, logic and mechanical](docs/screenshots/review.png)](docs/screenshots/review.png) |
+| --- | --- |
+| The inbox: open reviews across an organization, riskiest first. | A review: the intent, the author's claims checked against the diff, and the files ordered by risk. |
+| [![A diff with a thread under line 10: a reviewer's comment sent as an instruction to refactor-agent, with the agent's status below it](docs/screenshots/thread.png)](docs/screenshots/thread.png) | [![The landing page of acme/docs: nothing in line, review V-9 under test with one of two checks passed, main passing, one change that did not land, and the activity log](docs/screenshots/landing.png)](docs/screenshots/landing.png) |
+| A thread on a line of the diff, sent as an instruction to the agent that wrote the change. | A repository's landing page: what is in line, what is under test, and what reached `main`. |
+| [![Settings, Agents: three agents with their supervisors, repositories and connection state, beside the seven calls a connected agent can make](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [![The same review page in the light theme](docs/screenshots/review-light.png)](docs/screenshots/review-light.png) |
+| Settings, Agents: who supervises each agent, which repositories it may use, and what it can do. | The same review in the light theme. |
 
 > **Status:** version 0.1.0. The review and landing loop is covered by specs against local repositories and a
 > stand-in for GitHub, and it ran against the real GitHub for the first time on 2026-12-19: one computer with
@@ -101,7 +107,8 @@ crystal run src/worker.cr
 ```
 
 `azu db:seed` adds demo organizations, repositories and reviews in every state, and prints the demo account's
-password once. Before a change is done:
+password once. The screenshots at the top of this file are that seed, taken by `docs/screenshots/capture.mjs`: run it
+again when a page changes (its first lines say how). Before a change is done:
 
 ```bash
 crystal tool format --check src spec

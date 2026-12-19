@@ -91,6 +91,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
+| `docs/screenshots/` | The README's screenshots and `capture.mjs`, which retakes them from the demo seed (demo data only: never a token or a real organization) |
 | `spec/` | Specs, mirroring `src/` |
 | `docs/` | The documentation: one page per file, listed in `docs/SUMMARY.md` (tutorials, how-to guides, reference, explanation); screenshots in `docs/assets/` are taken from the running app |
 | `public/assets/logo/`, `public/templates/partials/_mark.jinja` | The logo (mark, single-colour glyph, lockups) and the inline mark the layouts draw |
