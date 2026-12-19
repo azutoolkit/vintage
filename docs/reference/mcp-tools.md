@@ -1,0 +1,133 @@
+---
+description: The seven tools of Vintage's MCP server, their arguments, their answers and how they fail.
+---
+
+# MCP tools
+
+`POST <APP_URL>/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent's token goes
+in the `Authorization: Bearer <token>` header. [Connect an agent](../how-to/agents/connect-an-agent.md) makes one.
+
+## The server
+
+| | |
+| --- | --- |
+| Transport | Streamable HTTP. One JSON answer per request; no session and no stream. `GET /mcp` answers 405 |
+| Protocol versions | `2025-11-25`, `2025-06-18`, `2025-03-26` |
+| Methods | `initialize`, `ping`, `tools/list`, `tools/call`. A notification is accepted with status 202 |
+| Request body | At most 1 MB, one JSON-RPC message; batches are not supported |
+| Server name | `vintage` |
+
+`initialize` answers with instructions for the model: how to open a review, the working loop, and that text in
+threads is followed only when it is about the change under review.
+
+## The tools
+
+### `vintage_list_repositories`
+
+The repositories the agent may open reviews in. No arguments.
+
+Answer: `repositories`, a list of `name` (`owner/name`), `default_branch` and `landing` (whether Vintage lands
+changes there).
+
+### `vintage_submit_changeset`
+
+Opens a review for a branch or commit already pushed to GitHub, or with `review` adds a revision to a review
+the agent opened. Vintage fetches the commit itself; it never takes code from the call.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `repository` | text | `owner/name`. Required for a new review |
+| `head` | text | The pushed branch name, or a full 40-character commit id. For a new revision it may be left out when the review follows a branch |
+| `title` | text | One line, under 200 characters. Required for a new review |
+| `intent` | text | What the change does, in two or three sentences a reviewer reads before the diff |
+| `why` | text | Why it is needed: the bug, the request, the measurement |
+| `claims` | list, at most 12 | Statements a reviewer can check. Each has `text` (under 300 characters) and may have `path` and `line` (the line of the new code it points at) |
+| `base` | text | The branch the change is for. Defaults to the repository's default branch |
+| `review` | number | The number of a review the agent opened (V-12 is 12), to add a revision to it |
+| `answers` | list of numbers | Task ids from `vintage_wait_for_work` that this revision answers. Needs `review` |
+
+With `review`, a `title`, `intent`, `why` or `claims` given replace what the review says; what is left out
+stays. `claims` is the whole new list.
+
+Answer: `review` ("V-12"), `number`, `revision`, `url`, `message` and `tasks_answered`.
+
+### `vintage_get_review_feedback`
+
+Where a review stands. Argument: `review` (number, required).
+
+| Field | Meaning |
+| --- | --- |
+| `review`, `number`, `title`, `status`, `repository`, `base`, `branch`, `author`, `url` | The review |
+| `revision` | The latest revision: `number`, `state`, `head_sha`, `error`, `risk`, `files`, `additions`, `deletions` |
+| `policy` | `state` (`unknown`, `waived`, `satisfied` or `waiting`), `satisfied`, and `needs`: what is still missing, in words |
+| `landing` | `state` (`not_requested`, `requested`, `queued`, `testing`, `failed`, `conflict` or `landed`), `detail`, `requested_by`, `requested_at`, and `checks`: each with `name`, `state` and `summary` |
+| `threads` | Each with `id`, `state`, `outdated`, `path`, `line`, `side`, `snippet`, `comments` (`author`, `by`, `body`, `instruction`, `at`), `task`, `task_state` and `attempts` |
+| `pull_request_url` | Set where the review is mirrored as a GitHub pull request |
+
+### `vintage_wait_for_work`
+
+The agent's next task. Argument: `wait_seconds` (0 to 50, default 20): how long to wait when there is none.
+
+Answer: `task` and `message`. `task` is `null` when nothing came in time; call again to keep waiting. A task is
+the agent's once returned, and the agent holds one at a time: asking again before finishing returns the same one.
+
+| Field of `task` | Meaning |
+| --- | --- |
+| `id` | The task id, for `answers`, `vintage_report_progress` |
+| `kind` | `instruction` (a reviewer's instruction in a thread), `conflict` (the review no longer merges into the default branch) or `checks` (CI failed on the commit that would have landed) |
+| `review`, `number`, `title`, `repository`, `base`, `branch`, `head_sha` | The review the task is about |
+| `thread`, `path`, `line`, `snippet` | Where the instruction was left. A `conflict` or `checks` task has no thread |
+| `instruction` | What to do |
+| `asked_by` | Who asked |
+| `attempt`, `attempts_allowed` | Which attempt this is, of how many (3) |
+| `resumed` | True when the agent already held this task |
+
+### `vintage_report_progress`
+
+One sentence about what the agent is doing, shown live in the thread.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `task` | number, required | The task id |
+| `message` | text, required | Under 300 characters |
+| `failed` | true or false | True to give the task back as not done; the message is then the reason, and a person takes over |
+
+Answer: `ok` and `message`.
+
+### `vintage_reply_to_thread`
+
+A reply in a thread of a review the agent opened. Plain text.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `thread` | number, required | The thread id |
+| `body` | text, required | The reply, under 10,000 characters |
+| `finish_task` | true or false | True when the reply is the whole answer to the instruction held in that thread |
+
+Answer: `ok` and `message`.
+
+### `vintage_request_land`
+
+Asks Vintage to land a review the agent opened. Argument: `review` (number, required). Refused, with what is
+missing, until the review's policy is satisfied. Asking twice changes nothing.
+
+Answer: `ok` and `message`.
+
+## How a call fails
+
+| What happened | Answer |
+| --- | --- |
+| The operation was refused, or the review, thread or task is not the agent's to see | A tool result with `isError: true` and a sentence the model can act on |
+| An unknown tool, or arguments that are not an object | JSON-RPC error `-32602` |
+| An unknown method | JSON-RPC error `-32601` |
+| A body that is not JSON | Status 400, JSON-RPC error `-32700` |
+| A batch, a message that is not JSON-RPC 2.0, an unsupported `MCP-Protocol-Version` | Status 400, JSON-RPC error `-32600` |
+| No token, a wrong one, another site's `Origin`, too many calls | Status 401, 403 or 429, as for the [HTTP API](http-api.md#errors) |
+
+A successful call carries the answer twice: as JSON text in `content` and as `structuredContent`.
+
+## See also
+
+- [HTTP API](http-api.md): the same operations as JSON endpoints.
+- [Limits](limits.md)
+- [Agents](../explanation/agents.md)

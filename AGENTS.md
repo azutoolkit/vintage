@@ -92,6 +92,8 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `spec/` | Specs, mirroring `src/` |
+| `docs/` | The documentation: one page per file, listed in `docs/SUMMARY.md` (tutorials, how-to guides, reference, explanation); screenshots in `docs/assets/` are taken from the running app |
+| `public/assets/logo/`, `public/templates/partials/_mark.jinja` | The logo (mark, single-colour glyph, lockups) and the inline mark the layouts draw |
 
 ## Rules the code follows
 
@@ -123,7 +125,8 @@ Read it there instead of answering from memory: these libraries change between r
   is one method of `Agents::Operations`, which both the MCP tool and the REST endpoint call; a refusal is
   `Agents::Refused` (said to the agent) or `Agents::Missing` (not the agent's to see). An agent reads reviews of
   the repositories it was given and changes only reviews it opened. A new tool goes into
-  `src/services/mcp/tools.json`, `Mcp::Server#run`, an endpoint under `/api/v1` and `docs/connect-an-agent.md`.
+  `src/services/mcp/tools.json`, `Mcp::Server#run`, an endpoint under `/api/v1`, `docs/reference/mcp-tools.md`, `docs/reference/http-api.md` and
+  `docs/how-to/agents/connect-an-agent.md`.
 - The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
   repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). The model

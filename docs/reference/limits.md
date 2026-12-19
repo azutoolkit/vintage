@@ -1,0 +1,90 @@
+---
+description: Every size, count and time limit in Vintage, in one place.
+---
+
+# Limits
+
+## A review
+
+| What | Limit |
+| --- | --- |
+| Title | 200 characters, one line |
+| Intent, why | 8,000 characters each; longer text is cut |
+| Claims | 12, each 300 characters |
+| Comment or reply | 10,000 characters, plain text |
+| The line quoted with a thread | 400 characters |
+
+## A revision
+
+| What | Limit |
+| --- | --- |
+| Files | The first 3,000 are kept; the revision says so when there were more |
+| Changed lines in one file | 3,000; beyond that the file is listed without lines, as a binary file is |
+| One line | 2,000 bytes are kept |
+| The diff as Git gives it | 24 MB |
+| Lines drawn on one page | About 4,000; the files after that open one at a time |
+| Hunks searched for moved blocks | 400 |
+
+## Lists
+
+| What | Limit |
+| --- | --- |
+| Reviews listed in the inbox | 300 |
+| Reviews approved by "Approve all" at once | 100 |
+| Commits on a landing page that can be reverted | The newest 30 |
+
+## Policy
+
+| What | Limit |
+| --- | --- |
+| Document | 32 KB |
+| Rules | 50 |
+| Path patterns per rule | 20, each 200 characters |
+| Approvals a rule may ask for | 10 |
+| A draft with errors is kept | 30 minutes |
+
+## Agents
+
+| What | Limit |
+| --- | --- |
+| Agents per organization | 100 |
+| Agent name | 2 to 39 lower-case letters, digits or hyphens. `vintage`, `admin`, `system` and `github` are taken |
+| Repositories one agent may list | 500 |
+| Calls per agent per minute | 300 (`AGENT_RATE_LIMIT`); then a 30-second wait |
+| Wrong tokens per address per minute | 20 |
+| One wait for work | 50 seconds |
+| Instructions per thread | 3; then a person takes it |
+| Repairs per review after a failed landing | 3 |
+| Progress line | 300 characters |
+| Request body | 1 MB |
+| "Online" after the last call | 2 minutes |
+
+## Landing
+
+| What | Limit |
+| --- | --- |
+| Reviews tested in one batch | 4, touching different files |
+| Wait for checks | 60 minutes (`LANDING_CHECK_TIMEOUT_MINUTES`, 1 to 1440) |
+| Named checks per repository | 20 |
+| The worker looks at every queue | Every 20 seconds |
+
+## GitHub
+
+| What | Limit |
+| --- | --- |
+| A webhook delivery | 5 MB |
+| What GitHub said about a person's access is remembered | 10 minutes |
+| Polling | Every 30 seconds without a webhook, every 10 minutes with one (`GITHUB_POLL_SECONDS`, at least 10) |
+| The setup page waits for GitHub | 1 hour |
+
+## Sign-in
+
+| What | Limit |
+| --- | --- |
+| A session | 8 hours |
+| Sign-in attempts (local accounts) | 5 per minute for one address and email, 20 per minute for one address |
+
+## See also
+
+- [Configuration](configuration.md): the limits a variable changes.
+- [MCP tools](mcp-tools.md), [HTTP API](http-api.md)

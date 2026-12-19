@@ -1,3 +1,7 @@
+---
+description: Run Vintage against the real GitHub on one computer with Docker, from an empty machine to a landed change.
+---
+
 # The first installation, on your own computer
 
 This runs Vintage against the real GitHub on one computer with Docker: nothing is deployed and GitHub never has
@@ -159,11 +163,11 @@ Push another commit to the branch: the review gets a second revision. Close the 
 ## 6. Connect an agent
 
 Settings, Agents, **New agent**: give it the repository and copy its token (shown once). Then follow
-[connect-an-agent.md](connect-an-agent.md) with the address `http://localhost:4000/mcp`, and ask the agent to
+[Connect an agent](../how-to/agents/connect-an-agent.md) with the address `http://localhost:4000/mcp`, and ask the agent to
 make a small change and submit it for review.
 
 **If the agent says it has no Vintage tools:** the server was added in another folder, or with an empty token.
-Run `claude mcp list` in the folder the agent works in ([connect-an-agent.md](connect-an-agent.md) says more).
+Run `claude mcp list` in the folder the agent works in ([Connect an agent](../how-to/agents/connect-an-agent.md) says more).
 
 **Expect:** the review appears in the inbox with the agent as its author, and a comment that ends with an
 instruction to the agent reaches it as a task.
@@ -202,3 +206,9 @@ at the keyboard.
 
 Not reached by this run: webhook delivery (everything above arrived by polling), two reviews in one batch, a
 conflict with `main`, a protected default branch, a second organization.
+
+## Where to go next
+
+- [Deploy with Docker](../how-to/install/deploy-with-docker.md) puts Vintage on a server with a public address.
+- [Review and land a change](review-and-land-a-change.md) goes through a review slowly, screen by screen.
+- [Troubleshooting](../troubleshooting.md) lists every "if not" of this guide and the others by symptom.

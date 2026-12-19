@@ -1,0 +1,98 @@
+---
+description: The policy format: every key, the path patterns, how rules combine and what a repository's file may do.
+---
+
+# Policy file
+
+A policy is a YAML document. The organization's is edited under **Settings**, **Default policy**; a repository
+adds rules of its own in `.vintage/policy.yml`. Both have the same format.
+[Write a policy](../how-to/policies/write-a-policy.md) is the guide.
+
+```yaml
+default:
+  approvals: 1
+
+rules:
+  - name: auth-logic
+    when:
+      paths: ["**/auth/**"]
+      tags: [security_sensitive, internal_logic]
+    require:
+      team: sec-team
+      approvals: 1
+  - name: public-api
+    when:
+      tags: [public_api_change]
+    require:
+      team: api-owners
+```
+
+## Keys
+
+The document is a mapping with `default` and `rules`, or just a list of rules. An empty document is the empty
+policy: one approval from anyone with write access.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `default.approvals` | 0 to 10 | Approvals from anyone with write access when no rule asked for anything. Default 1 |
+| `rules` | list, at most 50 | The rules |
+| `rules[].name` | text | Required and unique. Lower-case letters, digits, `-` and `_`; starts with a letter or digit; at most 40 characters |
+| `rules[].when` | mapping | When the rule applies. Left out: the rule applies to every change |
+| `rules[].when.paths` | list of patterns, at most 20 | The rule applies to files matching any of them |
+| `rules[].when.tags` | list of [tags](risk-and-tags.md) | The rule applies to files carrying any of them |
+| `rules[].when.only_tags` | list of tags | The rule applies only when every file of the change carries nothing but these tags |
+| `rules[].require` | mapping | Required. What the rule asks for |
+| `rules[].require.team` | text | A team's slug on GitHub, like `sec-team`. A leading `@` is allowed |
+| `rules[].require.approvals` | number | How many approvals. With a team: 1 to 10. Without: 0 to 10, and 0 means nothing is needed. Default 1 |
+| `rules[].require.supervisor_counts` | `true` or `false` | Whether the approval of the supervisor of the agent that wrote the change counts for this team. Default `false` |
+
+`paths` and `tags` given together must both hold **in the same file**. A list of one may be written as plain
+text.
+
+## Path patterns
+
+| Pattern | Matches |
+| --- | --- |
+| `*` | Any run of characters inside one path segment |
+| `?` | One character inside a segment |
+| `**` | Any run of characters, across directories |
+| A pattern without a slash | A file name in any directory: `*.sql` matches `db/a.sql` |
+
+A pattern is at most 200 characters. A leading `/` is ignored.
+
+## How rules combine
+
+1. Every matching rule **with a team** adds that team. A team asked for by two rules needs the larger count.
+2. Of the organization's rules **without a team**, the first that matches decides how many approvals from
+   anyone with write access are needed.
+3. `default` applies when no rule asked for anything.
+
+## A repository's file
+
+`.vintage/policy.yml` is read **at the commit the change started from**, not from the change itself.
+
+- A repository rule with a team adds that team, or raises its count.
+- A repository rule without a team applies only when it asks for more approvals than the organization does.
+- A repository rule cannot remove a team or lower a count.
+- A file that cannot be used is left out, and the review says so.
+
+## Strict reading
+
+An unknown key, an unknown tag, a malformed name or a count out of range is an error that names the rule. A
+policy with errors is not saved. Up to 20 problems are listed at once.
+
+## Limits
+
+| | |
+| --- | --- |
+| Size of the document | 32 KB |
+| Rules | 50 |
+| Patterns in `paths` | 20 per rule |
+| Length of a pattern | 200 characters |
+| Approvals | 10 |
+| A draft with errors is kept | 30 minutes |
+
+## See also
+
+- [Risk and tags](risk-and-tags.md)
+- [Policies and approvals](../explanation/policies-and-approvals.md)
