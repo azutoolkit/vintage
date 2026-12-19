@@ -68,17 +68,33 @@ module Vintage
                raise Refused.new("#{review.label} follows no branch: name the commit of the new revision")
         check_head(head)
         raise Refused.new("Keep the title under #{TITLE_MAX} characters") if title.strip.size > TITLE_MAX
-        if Revision.where(review_id: review.id.not_nil!, state: Revision::PENDING).exists?
-          raise Refused.new("#{review.label} already has a revision being read")
+        repeated(review, head).try do |revision|
+          raise Refused.new("Commit #{head[0, 7]} is already #{revision.label} of #{review.label}")
+        end
+        if pending = Revision.where(review_id: review.id.not_nil!, state: Revision::PENDING).order(number: :desc).first?
+          unless head == review.source_ref && Submit.noticed?(review, pending)
+            raise Refused.new("#{review.label} already has a revision being read")
+          end
+          return join(review, author, pending, title, intent, why, claims)
         end
 
         result = VintageDB.transaction do
           describe(review, title, intent, why, claims)
           Result.new(review, add(review, author, head))
         end.as(Result)
-        Background.derive_revision(result.revision.id.not_nil!)
+        id = result.revision.id.not_nil!
+        Background.derive_revision(id)
         Live.review(result.review, "revision")
-        result
+        # Read at once (one process, the specs), the revision may already have been merged into the one
+        # Vintage had noticed for the same commit.
+        Revision.find?(id) ? result : Result.new(result.review, latest(review))
+      end
+
+      # Whether Vintage made `revision` on its own, from a push it was told about or found: such a revision
+      # names its commit, on a review that follows a branch. Whoever then submits that branch means the same
+      # commit, so the revision becomes theirs instead of a second one being added.
+      def self.noticed?(review : Review, revision : Revision) : Bool
+        !review.source_ref.nil? && Git.sha?(revision.requested_ref)
       end
 
       # Whether the review would say something else with these. `add` saves the review afterwards.
@@ -94,6 +110,32 @@ module Vintage
         return if claims.empty?
         Claim.where(review_id: review.id.not_nil!).delete_all
         Claims.store(review, claims)
+      end
+
+      # The revision that already holds the commit `head` names; nil for a branch name, whose commit is not
+      # known before the fetch (`Revisions::Derive` deals with that case).
+      private def repeated(review : Review, head : String) : Revision?
+        return unless Git.sha?(head)
+        id = review.id.not_nil!
+        Revision.where(review_id: id, head_sha: head).first? || Revision.where(review_id: id, requested_ref: head).first?
+      end
+
+      # The submitter's branch is already being read, because Vintage saw the push first: that revision is
+      # theirs, and what they say about the change is taken.
+      private def join(review : Review, author : Author, revision : Revision, title : String, intent : String,
+                       why : String, claims : Array(Claims::Input)) : Result
+        VintageDB.transaction do
+          describe(review, title, intent, why, claims)
+          review.save!
+          Revision.where(id: revision.id.not_nil!).update_all(author_name: author.name, updated_at: Time.utc)
+        end
+        revision.author_name = author.name
+        Live.review(review, "revision")
+        Result.new(review, revision)
+      end
+
+      private def latest(review : Review) : Revision
+        Revision.where(review_id: review.id.not_nil!).order(number: :desc).first!
       end
 
       private def check_head(head : String) : Nil

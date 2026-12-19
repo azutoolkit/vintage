@@ -149,6 +149,53 @@ describe Vintage::Agents::Operations do
     end
   end
 
+  # Seen on the first live run: Vintage noticed the agent's push before the agent submitted it, and the one
+  # commit became v2 and a failed v3. With webhooks the notice comes first as a rule.
+  it "gives the agent the revision Vintage had already noticed for the same commit" do
+    world = world()
+    review = opened(world)
+    task = (instruct(world, review); world.operations.work.task.not_nil!)
+    tip = world.workshop.commit("work", "Capital", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line Six" : "line #{n}" }.join("\n") + "\n"})
+    # What polling and a push webhook do with a branch that moved.
+    Vintage::Reviews::Submit.new.revise(Review.find!(review.id.not_nil!), Vintage::Reviews::Author.new(Review::USER, "github"), tip)
+
+    submitted = world.operations.submit(head: "work", review: 1, answers: [task.id], title: "Capitalize line six")
+
+    revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
+    revisions.map(&.state).should eq [Revision::READY, Revision::READY]
+    revisions.last.head_sha.should eq tip
+    revisions.last.author_name.should eq world.agent.name
+    submitted.revision.should eq 2
+    review = Review.find!(review.id.not_nil!)
+    review.revision_count.should eq 2
+    review.title.should eq "Capitalize line six"
+    AgentTask.find!(task.id).result_revision_id.should eq revisions.last.id
+  end
+
+  it "joins a noticed revision that is still being read, and says what the change is now" do
+    world = world()
+    review = opened(world)
+    task = (instruct(world, review); world.operations.work.task.not_nil!)
+    tip = world.workshop.commit("work", "Capital", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line Six" : "line #{n}" }.join("\n") + "\n"})
+    noticed = Revision.new(review.id.not_nil!, 2, tip, "github")
+    noticed.save!
+    Review.where(id: review.id.not_nil!).update_all(revision_count: 2)
+
+    submitted = world.operations.submit(head: "work", review: 1, answers: [task.id], intent: "Line six reads Six.")
+
+    submitted.revision.should eq 2
+    Revision.where(review_id: review.id.not_nil!).count.should eq 2
+    Revision.find!(noticed.id.not_nil!).author_name.should eq world.agent.name
+    Review.find!(review.id.not_nil!).intent.should eq "Line six reads Six."
+    AgentTask.find!(task.id).result_revision_id.should eq noticed.id
+
+    # A revision someone asked for by name is not joined: one at a time.
+    Revision.where(id: noticed.id.not_nil!).update_all(requested_ref: "work")
+    expect_raises(Vintage::Agents::Refused, /already has a revision being read/) do
+      world.operations.submit(head: "work", review: 1)
+    end
+  end
+
   it "answers a task only once, only its own, and only with a revision of the task's review" do
     world = world()
     review = opened(world)

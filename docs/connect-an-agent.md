@@ -101,6 +101,8 @@ these tools, not through the pull request.
 
 Vintage reads code from Git, never from the agent: `head` is a branch or commit the agent already pushed with the
 access it has. A branch that was never pushed shows up in the feedback as a revision in state `failed`, with why.
+Vintage may see a push before the agent submits it (a webhook, or its own polling): submitting the branch then adds no
+second revision. The one Vintage made becomes the agent's, and takes the title, intent, reason and claims sent with it.
 
 ## The same over HTTP
 

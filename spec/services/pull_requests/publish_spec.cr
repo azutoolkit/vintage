@@ -91,6 +91,17 @@ describe Vintage::PullRequests::Publish do
     pull(yard).state.should eq "open"
   end
 
+  it "names the revision it judges, not a later one that could not be read" do
+    yard = yard()
+    review = opened(yard)
+    # Asking again with nothing new pushed fails: v2 is not a revision anyone can review.
+    Vintage::Reviews::Submit.new.revise(fresh(review), Fixtures.author(yard.ana))
+    Revision.where(review_id: review.id.not_nil!).order(number: :asc).all.map(&.state).should eq [Revision::READY, Revision::FAILED]
+
+    pull(yard).body.should contain "· v1 ·"
+    pull(yard).body.should_not contain "· v2"
+  end
+
   it "keeps what the author wrote on GitHub around its own block when the review started there" do
     yard = yard()
     tip = yard.workshop.commit("fix", "Fix", {"src/fix.rb" => "1\n"}, from: "main")
@@ -125,6 +136,24 @@ describe Vintage::PullRequests::Publish do
     github.comments.last[2].should contain "Landed on `main` as `#{landed[0, 7]}`"
     pull(yard).body.should contain "Landed on `main` as `#{landed[0, 7]}`"
     github.statuses.last[1].should eq "success"
+  end
+
+  # Seen on the first live run: after a landing failed, the pull request still said only "Approved in Vintage".
+  it "says that a landing was tried and why it stopped, until a new revision arrives" do
+    yard = yard(landing: true)
+    review = opened(yard)
+    approve(yard, review)
+    revision = Vintage::Landing::Queue.target(fresh(review)).not_nil!
+    entry = LandingEntry.new(yard.organization.id.not_nil!, yard.repository.id.not_nil!, review.id.not_nil!, revision.id.not_nil!, "ben")
+    Vintage::Landing::Queue.finish(entry, LandingEntry::FAILED, "The check ci failed on 4074ad5.")
+    Vintage::Live.review(fresh(review), "landing")
+
+    pull(yard).body.should contain "A landing was tried and did not go through. The check ci failed on 4074ad5."
+    pull(yard).state.should eq "open"
+
+    yard.workshop.commit("greeting", "Fix", {"src/greeting.rb" => "puts :hi\n"})
+    Vintage::Reviews::Submit.new.revise(fresh(review), Fixtures.author(yard.ana))
+    pull(yard).body.should_not contain "A landing was tried"
   end
 
   it "closes the pull request when the review is closed, and opens it again with the review" do

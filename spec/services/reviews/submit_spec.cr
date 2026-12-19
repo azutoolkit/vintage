@@ -119,6 +119,18 @@ describe Vintage::Reviews::Submit do
     Revision.find!(gone.id).error.not_nil!.should contain "Push it first"
   end
 
+  it "refuses a commit that is already a revision, by name" do
+    mchen, _organization, repository, workshop = setup
+    head = workshop.commit("feature", "Five", {"src/app.rb" => changed_app}, from: "main")
+    submit = Vintage::Reviews::Submit.new
+    review = submit.open(repository, Fixtures.author(mchen), "Five", "feature").review
+
+    expect_raises(Vintage::Reviews::Refused, "Commit #{head[0, 7]} is already v1 of V-1") do
+      submit.revise(Review.find!(review.id), Fixtures.author(mchen), head)
+    end
+    Revision.where(review_id: review.id.not_nil!).count.should eq 1
+  end
+
   it "reads a failed revision again once the branch exists" do
     mchen, organization, repository, workshop = setup
     revision = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Late push", "late").revision

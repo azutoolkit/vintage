@@ -132,7 +132,8 @@ module Vintage
         url = PullRequests.review_url(organization, review)
         head = String.build do |text|
           text << "**[" << review.label << " in Vintage](" << url << ")**"
-          revisions.last?.try { |revision| text << " · " << revision.label }
+          # The revision the lines below are about: a later one that could not be read is not what is judged.
+          (revisions.reverse.find { |revision| !revision.failed? } || revisions.last?).try { |revision| text << " · " << revision.label }
           ready.try { |revision| revision.risk.try { |risk| text << " · " << Semantic::Risk.from(risk).label << " risk" } }
         end
         lines = [head]
@@ -167,12 +168,20 @@ module Vintage
             target.head_sha.try do |sha|
               status = Status.new(sha, standing.satisfied? ? "success" : "pending", description[0, DESCRIPTION_MAX])
             end
+            stopped(review, target).try { |why| lines << "A landing was tried and did not go through. #{Body.quiet(why)}" }
           else
             lines << "Vintage is reading the latest revision."
           end
         end
         lines << "<sub>The review, its threads and its approvals are in Vintage; this pull request mirrors them.</sub>"
         Desired.new(review.title, lines, review.open?, status, farewell)
+      end
+
+      # Why the last try to land `revision` stopped; nil when none was made, or it is under way. A new
+      # revision starts clean.
+      private def stopped(review : Review, revision : Revision) : String?
+        entry = LandingEntry.where(review_id: review.id.not_nil!, revision_id: revision.id.not_nil!).order(id: :desc).first?
+        entry.failure if entry && entry.state.in?(LandingEntry::FAILED, LandingEntry::CONFLICT)
       end
 
       private def claims(review : Review) : Array(Claim)

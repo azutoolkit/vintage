@@ -41,7 +41,8 @@ module Vintage
         base = mirror.merge_base(target, head) ||
                raise Failed.new("This change shares no history with “#{review.base_ref}”")
         raise Failed.new("Everything on #{revision.requested_ref} is already in “#{review.base_ref}”") if base == head
-        if Revision.where(review_id: review.id.not_nil!, head_sha: head, state: Revision::READY).exists?
+        if kept = Revision.where(review_id: review.id.not_nil!, head_sha: head, state: Revision::READY).first?
+          return merge(revision, kept, review) if repeats_a_notice?(revision, kept, review)
           raise Failed.new("Commit #{head[0, 7]} is already a revision of #{review.label}")
         end
 
@@ -53,6 +54,26 @@ module Vintage
         Threads::Reanchor.new.run(review, revision, repository)
         Live.review(review, "revision")
         Landing::Queue.revised(review)
+      end
+
+      # One of the two was made by Vintage itself when it saw the push, the other by whoever submitted the
+      # branch (or by a second notice of the same push). Nobody asked twice, so nothing failed.
+      private def repeats_a_notice?(revision : Revision, kept : Revision, review : Review) : Bool
+        Reviews::Submit.noticed?(review, kept) || Reviews::Submit.noticed?(review, revision)
+      end
+
+      # One commit is one revision: `revision` goes, and `kept` belongs to whoever submitted it.
+      private def merge(revision : Revision, kept : Revision, review : Review) : Nil
+        id = revision.id.not_nil!
+        VintageDB.transaction do
+          AgentTask.where(result_revision_id: id).update_all(result_revision_id: kept.id.not_nil!)
+          unless Reviews::Submit.noticed?(review, revision)
+            Revision.where(id: kept.id.not_nil!).update_all(author_name: revision.author_name, updated_at: Time.utc)
+          end
+          Revision.where(id: id).delete_all
+          Review.where(id: review.id.not_nil!, revision_count: revision.number).update_all(revision_count: revision.number - 1)
+        end
+        Review.find?(review.id.not_nil!).try { |fresh| Live.review(fresh, "revision") }
       end
 
       # The repository's own rules as they were before this change: a change cannot loosen what judges it.
