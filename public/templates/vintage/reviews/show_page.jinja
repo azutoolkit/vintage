@@ -68,8 +68,8 @@
         <ol class="claim-list">
           {% for c in claims %}
           <li class="claim">
-            {% if c.in_diff %}<span class="chip ok" title="The line this claim points at is part of this revision's diff.">In the diff</span>
-            {% else %}<span class="chip inferred" title="{% if c.where != "" %}{{ c.where }} is not part of this revision's diff.{% else %}This claim points at no line.{% endif %} Check it yourself.">Not in the diff</span>{% endif %}
+            {% if c.in_diff %}<span class="state ok" title="The line this claim points at is part of this revision's diff."><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>In the diff</span>
+            {% else %}<span class="state unsure" title="{% if c.where != "" %}{{ c.where }} is not part of this revision's diff.{% else %}This claim points at no line.{% endif %} Check it yourself."><svg class="icon waiting" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>Not in the diff</span>{% endif %}
             <span class="grow">{{ c.body }}</span>
             {% if c.href != "" %}<a class="link mono" href="{{ c.href }}">{{ c.where }}</a>{% elif c.where != "" %}<span class="mono muted">{{ c.where }}</span>{% endif %}
           </li>
@@ -146,16 +146,19 @@
           <p class="row gap-8 wrap">
             {% if th.here or th.path == "" %}<span class="mono strong">{{ th.where }}</span>{% else %}<a class="link mono" href="{{ th.href }}">{{ th.where }}</a>{% endif %}
             {% if th.removed %}<span class="muted">a removed line</span>{% endif %}
-            {% if th.outdated %}<span class="chip" title="The line this thread is about was changed or removed after {{ th.revision }}.">Outdated since {{ th.revision }}</span>
+            {% if th.outdated %}<span class="tag" title="The line this thread is about was changed or removed after {{ th.revision }}.">Outdated since {{ th.revision }}</span>
             {% elif not th.here and th.revision != "" %}<span class="muted">in {{ th.revision }}</span>{% endif %}
-            {% if not th.open %}<span class="chip ok">Resolved{% if th.resolved_by != "" %} by {{ th.resolved_by }}{% endif %}</span>{% endif %}
+            {% if not th.open %}<span class="state ok"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>Resolved{% if th.resolved_by != "" %} by {{ th.resolved_by }}{% endif %}</span>{% endif %}
           </p>
           {% if th.snippet != "" %}<code class="thread-snippet">{{ th.snippet }}</code>{% endif %}
         </header>
         {% for c in th.comments %}
         <div class="thread-part comment">
-          <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<span class="muted">{{ c.at | time_ago }}</span>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
-          <div class="comment-body">{{ c.body }}</div>
+          <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
+          <div class="comment-main">
+            <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
+            <div class="comment-body">{{ c.body }}</div>
+          </div>
         </div>
         {% endfor %}
         {% if th.task.state != "" %}

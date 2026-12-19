@@ -51,6 +51,11 @@
     <h2 class="h2" id="waiting">Nothing is waiting for you</h2>
     <p class="lead">A review shows up here when an agent or a teammate submits a change to one of {{ org.name }}'s {{ repository_count }} {% if repository_count == 1 %}repository{% else %}repositories{% endif %}.</p>
   </div>
+  <ul class="next" aria-label="What to do next">
+    <li><a class="next-link" href="/{{ org.slug }}/reviews/new"><span class="strong">Open a review</span><span class="muted">Point Vintage at a branch you pushed.</span></a></li>
+    <li><a class="next-link" href="/{{ org.slug }}/settings/agents"><span class="strong">Connect an agent</span><span class="muted">Give a coding agent its own token and let it submit changes.</span></a></li>
+    <li><a class="next-link" href="/{{ org.slug }}/settings/repositories"><span class="strong">Turn on landing</span><span class="muted">Let Vintage test and land approved changes for a repository.</span></a></li>
+  </ul>
   {% else %}
   <div class="empty">
     <h2 class="h2" id="waiting">No repositories yet</h2>

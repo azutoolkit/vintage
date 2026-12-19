@@ -183,6 +183,9 @@ module Vintage
         "author"      => comment.author_name,
         "agent"       => comment.by_agent?,
         "at"          => comment.created_at,
+        "ago"         => Glance.ago(comment.created_at),
+        "iso"         => comment.created_at.try(&.to_rfc3339) || "",
+        "initials"    => Glance.initials(comment.author_name),
         "body"        => comment.body,
         "instruction" => comment.instruction,
       }

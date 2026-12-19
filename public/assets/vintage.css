@@ -183,12 +183,18 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .review-ago { flex: 0 0 30px; text-align: right; font-variant-numeric: tabular-nums; }
 .state { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; color: var(--muted); }
 .state.ok { color: var(--ok); }
+.state.unsure { color: var(--med); } .state.unsure .icon.waiting { color: currentColor; }
 .state .icon { width: 14px; height: 14px; }
 .state .icon.waiting { stroke-dasharray: 2.2 2.5; color: var(--faint); }
 .w-96 { flex: 0 1 96px; }
 .count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .empty { padding: 28px 20px; display: flex; flex-direction: column; gap: 4px; }
 .empty .h2 { font-size: 16px; }
+.next { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.next > li + li { border-top: 1px solid var(--line); }
+.next-link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 12px 20px; }
+.next-link:hover { background: var(--raised); }
+.next-link::after { content: "→"; margin-left: auto; color: var(--faint); }
 .panel-head + .empty { padding-top: 4px; padding-bottom: 20px; }
 
 /* Controls */
@@ -305,6 +311,8 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 /* The wrapper exists for live updates only; without a box of its own the bar inside can still stick to the screen. */
 [data-live="bar"] { display: contents; }
 .thread-snippet { display: block; padding: 6px 10px; border-radius: 6px; background: var(--raised); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment { flex-direction: row; align-items: flex-start; gap: 10px; }
+.comment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .thread-actions { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .reply > summary, .thread-new > summary { list-style: none; width: fit-content; }
@@ -337,6 +345,8 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .files-title { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px 8px; font-size: 13px; font-weight: 600; }
 .file-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 8px; border-radius: 7px; }
 .file-link:hover { background: var(--raised); }
+.file-link[aria-current] { background: var(--raised); box-shadow: inset 2px 0 0 var(--muted); }
+.file-link[aria-current] .name { font-weight: 600; }
 .file-link .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .file-link .counts { font-size: 11px; }
 .file-link .dir { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--faint); }
@@ -366,7 +376,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
 .claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.claim .chip { flex: none; }
+.claim .state { flex: none; min-width: 112px; font-weight: 500; }
 
 /* approval: what a revision still needs, and the button that gives it */
 .needs { margin: 0; padding: 4px 0; list-style: none; }

@@ -152,6 +152,22 @@
     (next.matches("a, button, [tabindex]") ? next : $("a, button", next) || next).focus();
   }
 
+  // The file list marks the file being read.
+  var marking = false;
+  function markFile() {
+    marking = false;
+    var at = null;
+    $$("#files > .file").forEach(function (file) { if (file.getBoundingClientRect().top <= 130) at = file.id; });
+    $$(".file-link").forEach(function (link) {
+      if (at && link.getAttribute("href") === "#" + at) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  if ($(".file-link")) {
+    window.addEventListener("scroll", function () { if (!marking) { marking = true; requestAnimationFrame(markFile); } }, { passive: true });
+    markFile();
+  }
+
   // Threads. The page lists them in one section; a thread about a line on screen is moved under that line.
   function drop(el) { if (el.parentNode) el.parentNode.removeChild(el); }
   function placeThreads() {
