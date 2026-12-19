@@ -20,7 +20,7 @@ request that names another site's `Origin` is refused.
 | Request | Tool | Body |
 | --- | --- | --- |
 | `GET /api/v1/repositories` | `vintage_list_repositories` | |
-| `POST /api/v1/changesets` | `vintage_submit_changeset` | `repository`, `head`, `title`, `intent`, `why`, `base`, `claims`, `review`, `answers` |
+| `POST /api/v1/changesets` | `vintage_submit_changeset` | `repository`, `head`, `title`, `intent`, `why`, `base`, `claims`, `review`, `answers`, `proof` |
 | `GET /api/v1/reviews/{number}` | `vintage_get_review_feedback` | |
 | `POST /api/v1/reviews/{number}/land` | `vintage_request_land` | |
 | `POST /api/v1/work` | `vintage_wait_for_work` | `wait`: seconds, 0 to 50. Default 0 |
@@ -36,6 +36,7 @@ Bodies are JSON (`Content-Type: application/json`). What a body may hold:
 | --- | --- |
 | `repository` | 200 characters |
 | `head`, `base` | 255 characters |
+| `proof` | An object with `kind` and `tests` (at most 20 paths), or `null`. Left out, the review keeps its declaration |
 | `title` | One line; over 200 characters is refused (the endpoint reads up to 400) |
 | `intent`, `why` | 40,000 bytes accepted; each is kept to 8,000 characters |
 | `message` (progress) | 1 to 2,000 characters; the thread shows the first 300 |

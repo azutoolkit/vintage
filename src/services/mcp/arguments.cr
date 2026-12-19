@@ -56,6 +56,23 @@ module Vintage
         list.map { |item| item.as_i64? || raise Agents::Refused.new("`#{name}` must be a list of numbers") }
       end
 
+      # Missing: the review keeps what it said. Null: it no longer proves itself. An object: `kind` and `tests`.
+      def proof(name : String) : Proofs::Change
+        return Proofs::Change.keep unless @values.has_key?(name)
+        value = @values[name]
+        return Proofs::Change.new(true, nil) if value.raw.nil?
+        fields = value.as_h? || raise Agents::Refused.new("`#{name}` is an object with `kind` and, for a fix, `tests`")
+        unknown = fields.keys - %w[kind tests]
+        raise Agents::Refused.new("`#{name}` takes `kind` and `tests`, not #{unknown.join(", ")}") unless unknown.empty?
+        kind = fields["kind"]?.try(&.as_s?) || raise Agents::Refused.new("`#{name}` needs `kind`: “fix” or “refactor”")
+        tests = (fields["tests"]?.try(&.as_a?) || [] of JSON::Any).map do |item|
+          item.as_s? || raise Agents::Refused.new("`tests` is a list of file paths")
+        end
+        Proofs::Change.new(true, Proofs.declaration(kind, tests))
+      rescue ex : Proofs::Refused
+        raise Agents::Refused.new(ex.message)
+      end
+
       def claims(name : String) : Array(Reviews::Claims::Input)
         value = @values[name]? || return [] of Reviews::Claims::Input
         return [] of Reviews::Claims::Input if value.raw.nil?

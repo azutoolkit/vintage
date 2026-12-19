@@ -126,6 +126,27 @@ module Vintage
         git(["rev-parse", "--verify", "--quiet", "--end-of-options", "#{sha}^{tree}"]).strip
       end
 
+      # The tree of `base` with `paths` as they are at `head`: what a proof tests without the change. Built in a
+      # throwaway index, so the mirror's own state is untouched. Every path must be a file at `head`.
+      def overlay(base : String, head : String, paths : Array(String)) : String
+        raise Error.new("Not a commit") unless Git.sha?(base) && Git.sha?(head)
+        raise Error.new("Not a file path") if paths.empty? || paths.any? { |p| p.empty? || p.starts_with?('-') || p.includes?('\0') }
+        entries = git(["ls-tree", "-z", "--end-of-options", head, "--"] + paths).split('\0').reject(&.empty?)
+        files = entries.select(&.matches?(/\A100(644|755) blob [0-9a-f]{40,64}\t/))
+        unless files.size == paths.size && files.map(&.split('\t', 2).last).sort == paths.sort
+          raise Error.new("Not every file is at #{head[0, 7]}")
+        end
+        index = File.tempname("overlay", ".index", dir: path)
+        env = {"GIT_INDEX_FILE" => index}
+        begin
+          git(["read-tree", base], env: env)
+          git(["update-index", "-z", "--index-info"], env: env, input: files.join('\0') + "\0")
+          git(["write-tree"], env: env).strip
+        ensure
+          File.delete?(index)
+        end
+      end
+
       # The first parent of a commit; nil for a commit without one.
       def parent(sha : String) : String?
         resolve("#{sha}^")

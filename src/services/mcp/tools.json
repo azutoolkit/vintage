@@ -35,7 +35,17 @@
         },
         "base": {"type": "string", "description": "The branch the change is for. Defaults to the repository's default branch."},
         "review": {"type": "integer", "minimum": 1, "description": "The number of a review you opened (V-12 is 12), to add a revision to it."},
-        "answers": {"type": "array", "items": {"type": "integer"}, "description": "Task ids from `vintage_wait_for_work` that this revision answers. Needs `review`."}
+        "answers": {"type": "array", "items": {"type": "integer"}, "description": "Task ids from `vintage_wait_for_work` that this revision answers. Needs `review`."},
+        "proof": {
+          "type": ["object", "null"],
+          "description": "How the change proves itself; Vintage then runs the repository's CI to check it. A fix: `{\"kind\": \"fix\", \"tests\": [...]}` names the test files this change adds or changes that show the bug. CI must fail on the base branch with only those files and pass with the whole change. A refactor: `{\"kind\": \"refactor\"}` changes no test, and CI must pass with it. Every later revision is proved with it too; null stops proving. Leave it out to keep what the review says.",
+          "properties": {
+            "kind": {"type": "string", "enum": ["fix", "refactor"]},
+            "tests": {"type": "array", "maxItems": 20, "items": {"type": "string"}, "description": "For a fix: paths of test files the change adds or changes."}
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false
     },

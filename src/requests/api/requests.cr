@@ -17,6 +17,22 @@ module Vintage
       end
     end
 
+    struct ProofInput
+      include JSON::Serializable
+
+      getter kind : String = ""
+      getter tests : Array(String) = [] of String
+
+      # In a form body the proof is its JSON text.
+      def self.from_www_form(value : String) : self
+        from_json(value)
+      end
+
+      def to_www_form(form : URI::Params::Builder, name : String) : Nil
+        form.add(name, to_json)
+      end
+    end
+
     # A new review, or with `review` a new revision of one.
     struct SubmitRequest
       include Azu::Request
@@ -30,6 +46,11 @@ module Vintage
       getter claims : Array(ClaimInput) = [] of ClaimInput
       getter review : Int32? = nil
       getter answers : Array(Int64) = [] of Int64
+      # Missing: the review keeps what it said about its proof. Null: no proof any more.
+      @[JSON::Field(presence: true)]
+      getter proof : ProofInput? = nil
+      @[JSON::Field(ignore: true)]
+      getter? proof_present : Bool = false
 
       validate repository, size: 0..200
       validate head, size: 0..255

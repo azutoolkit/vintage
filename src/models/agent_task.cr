@@ -15,7 +15,10 @@ class AgentTask
   # Its change failed CI when it was tested for landing.
   CHECKS = "checks"
 
-  REPAIRS = [CONFLICT, CHECKS]
+  # A change that did not prove itself (`Vintage::Proofs`).
+  PROOF = "proof"
+
+  REPAIRS = [CONFLICT, CHECKS, PROOF]
 
   property organization_id : Int64
   property review_id : Int64

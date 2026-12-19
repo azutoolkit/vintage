@@ -89,11 +89,12 @@ module Vintage
 
       # What CI says about the commits being tested for landing, and about the commit that landed last.
       private def checks(repository : ::Repository, token : String) : Bool
-        return false unless repository.landing_enabled
+        proving = Proofs.watched(repository)
+        return false unless repository.landing_enabled || !proving.empty?
         id = repository.id.not_nil!
         testing = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).all.compact_map(&.tip_sha)
         landed = LandingEntry.where(repository_id: id, state: LandingEntry::LANDED).order(id: :desc).first?
-        watched = testing.dup
+        watched = testing + proving
         landed.try { |entry| entry.landed_sha.try { |sha| watched << sha if entry.updated_at.try { |at| at > Time.utc - RECENT } } }
 
         changed = false
@@ -110,6 +111,8 @@ module Vintage
         end
         Live.landing(repository) if changed
         Background.land(id) if step
+        # Also when nothing changed: a proof CI never answers ends when its time is up.
+        Proofs.step(repository, @host) unless proving.empty?
         changed
       end
     end

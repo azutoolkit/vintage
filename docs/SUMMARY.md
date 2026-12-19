@@ -34,6 +34,7 @@
 
 * [Connect an agent](how-to/agents/connect-an-agent.md)
 * [Use the HTTP API](how-to/agents/use-the-http-api.md)
+* [Prove a change](how-to/agents/prove-a-change.md)
 
 ### Landing
 

@@ -21,21 +21,32 @@ module Vintage
       # replace the review's: an instruction can change what the change does.
       def submit(repository : String = "", head : String = "", title : String = "", intent : String = "",
                  why : String = "", claims : Array(Reviews::Claims::Input) = [] of Reviews::Claims::Input,
-                 base : String = "", review : Int32? = nil, answers : Array(Int64) = [] of Int64) : Views::Submitted
+                 base : String = "", review : Int32? = nil, answers : Array(Int64) = [] of Int64,
+                 proof : Proofs::Change = Proofs::Change.keep) : Views::Submitted
         if number = review
           target, _ = own_review!(number)
           tasks = answers.uniq.map { |id| own_task!(id, target).as(AgentTask) }
           described = Reviews::Submit.describes?(target, title, intent, why, claims)
-          result = Reviews::Submit.new.revise(target, author, head, title, intent, why, claims)
+          # Stored first, so the revision's proof (which reading the diff may start) is the one asked for now.
+          before = Proofs.declared(target)
+          Proofs.declare(target, proof.declaration) if proof.given
+          result = begin
+            Reviews::Submit.new.revise(target, author, head, title, intent, why, claims)
+          rescue refused : Reviews::Refused
+            Proofs.declare(target, before) if proof.given
+            raise refused
+          end
+          proved = prove(result, Proofs::Change.keep)
           tasks.each { |task| Tasks.finish(task, result.revision) }
           added = "Added #{result.revision.label} to #{target.label}"
           added += ", with what you now say about it" if described
-          submitted(result, "#{added}. Vintage is reading the diff.", tasks)
+          submitted(result, "#{added}. Vintage is reading the diff#{proved}.", tasks)
         else
           raise Refused.new("`answers` needs `review`: a task is answered with a new revision of its review") unless answers.empty?
           chosen = repository!(repository)
           result = Reviews::Submit.new.open(chosen, author, title, head, base, intent, why, claims)
-          submitted(result, "Opened #{result.review.label}. Vintage is reading the diff.", [] of AgentTask)
+          proved = prove(result, proof)
+          submitted(result, "Opened #{result.review.label}. Vintage is reading the diff#{proved}.", [] of AgentTask)
         end
       rescue ex : Reviews::Refused
         raise Refused.new(ex.message)
@@ -48,7 +59,13 @@ module Vintage
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
           latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
-          review.pull_number.try { |pull| PullRequests.url(repository, pull) })
+          review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest))
+      end
+
+      private def proof_info(review : Review, latest : Revision?) : Views::ProofInfo?
+        declaration = Proofs.declared(review) || return
+        found = latest.try { |revision| Proofs.of(revision) }
+        Views::ProofInfo.new(declaration.kind, declaration.tests, found.try(&.state), found.try(&.reason))
       end
 
       # The next instruction for the agent, waiting up to `wait` for one.
@@ -142,6 +159,16 @@ module Vintage
 
       private def url(review : Review) : String
         "#{Address.base}/#{organization.slug}/reviews/#{review.number}"
+      end
+
+      # Stores what the call said about the proof and, when the revision has been read already, starts proving it
+      # (otherwise reading it starts the proof). Part of the sentence the agent is told.
+      private def prove(result : Reviews::Submit::Result, proof : Proofs::Change) : String
+        Proofs.declare(result.review, proof.declaration) if proof.given
+        declaration = Proofs.declared(result.review) || return ""
+        revision = Revision.find?(result.revision.id.not_nil!)
+        Proofs.start(result.review, revision) if revision && revision.ready?
+        declaration.kind == Proof::FIX ? " and will prove the fix with #{declaration.tests.join(", ")}" : " and will prove the refactor"
       end
 
       private def submitted(result : Reviews::Submit::Result, message : String, tasks : Array(AgentTask)) : Views::Submitted

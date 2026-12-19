@@ -45,6 +45,7 @@ the agent opened. Vintage fetches the commit itself; it never takes code from th
 | `base` | text | The branch the change is for. Defaults to the repository's default branch |
 | `review` | number | The number of a review the agent opened (V-12 is 12), to add a revision to it |
 | `answers` | list of numbers | Task ids from `vintage_wait_for_work` that this revision answers. Needs `review` |
+| `proof` | object or `null` | How the change proves itself: `kind` (`fix` or `refactor`) and, for a fix, `tests` (at most 20 test files the change adds or changes). It belongs to the review: later revisions are proved with it until a call gives a new one, or `null` to remove it. See [Prove a change](../how-to/agents/prove-a-change.md) |
 
 With `review`, a `title`, `intent`, `why` or `claims` given replace what the review says; what is left out
 stays. `claims` is the whole new list.
@@ -63,6 +64,7 @@ Where a review stands. Argument: `review` (number, required).
 | `landing` | `state` (`not_requested`, `requested`, `queued`, `testing`, `failed`, `conflict` or `landed`), `detail`, `requested_by`, `requested_at`, and `checks`: each with `name`, `state` and `summary` |
 | `threads` | Each with `id`, `state`, `outdated`, `path`, `line`, `side`, `snippet`, `comments` (`author`, `by`, `body`, `instruction`, `at`), `task`, `task_state` and `attempts` |
 | `pull_request_url` | Set where the review is mirrored as a GitHub pull request |
+| `proof` | Left out when the review declares none. Otherwise `kind`, `tests`, and for the latest revision `state` (`building`, `testing`, `proved`, `unproved` or `cancelled`; `null` before a proof starts) and `reason`, the sentence that says what it showed |
 
 ### `vintage_wait_for_work`
 
@@ -74,7 +76,7 @@ the agent's once returned, and the agent holds one at a time: asking again befor
 | Field of `task` | Meaning |
 | --- | --- |
 | `id` | The task id, for `answers`, `vintage_report_progress` |
-| `kind` | `instruction` (a reviewer's instruction in a thread), `conflict` (the review no longer merges into the default branch) or `checks` (CI failed on the commit that would have landed) |
+| `kind` | `instruction` (a reviewer's instruction in a thread), `conflict` (the review no longer merges into the default branch), `checks` (CI failed on the commit that would have landed) or `proof` (the latest revision was not proved; the instruction says why) |
 | `review`, `number`, `title`, `repository`, `base`, `branch`, `head_sha` | The review the task is about |
 | `thread`, `path`, `line`, `snippet` | Where the instruction was left. A `conflict` or `checks` task has no thread |
 | `instruction` | What to do |

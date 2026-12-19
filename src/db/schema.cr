@@ -224,6 +224,29 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:installation_id]
   end
 
+  table :proofs do
+    primary :id, Int64
+    bigint :review_id
+    bigint :revision_id
+    bigint :repository_id
+    text :kind
+    text :tests
+    text :without_sha, null: true
+    text :with_sha, null: true
+    text :state
+    text :reason, null: true
+    timestamp :finished_at, null: true
+    timestamps
+    index [:repository_id]
+    index [:repository_id, :state], name: "idx_proofs_repository_state"
+    index [:review_id]
+    index [:revision_id]
+    index [:revision_id], unique: true, name: "uq_proofs_revision"
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+  end
+
   table :repositories do
     primary :id, Int64
     bigint :organization_id
@@ -273,6 +296,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :pull_error, null: true
     timestamp :closed_at, null: true
     text :closed_by, null: true
+    text :proof_kind, null: true
+    text :proof_tests, null: true
     timestamps
     index [:organization_id, :status], name: "idx_reviews_org_status"
     index [:organization_id]

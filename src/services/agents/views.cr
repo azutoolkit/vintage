@@ -46,10 +46,16 @@ module Vintage
         include JSON::Serializable
       end
 
+      # How the review's change proves itself, and what the latest revision's proof showed. `state` is
+      # building, testing, proved, unproved or cancelled; nil before the latest revision is proved.
+      record ProofInfo, kind : String, tests : Array(String), state : String?, reason : String? do
+        include JSON::Serializable
+      end
+
       record Feedback, review : String, number : Int32, title : String, status : String, repository : String,
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
         policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
-        pull_request_url : String? = nil do
+        pull_request_url : String? = nil, proof : ProofInfo? = nil do
         include JSON::Serializable
       end
 

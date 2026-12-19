@@ -68,6 +68,8 @@ module Vintage
     class Local < Host
       # Where the stand-in for CI reads its answer from, in the tested commit.
       CI_FILE = ".vintage/local-ci"
+      # The local CI's tests: see `unmet`. A path under spec/, so a proof can name it.
+      EXPECT_FILE = "spec/local_ci_spec.txt"
 
       getter root : String
 
@@ -79,8 +81,22 @@ module Vintage
       def speculated(repository : Repository, mirror : Git::Mirror, sha : String) : Nil
         return unless @ci
         failing = mirror.file(sha, CI_FILE).try(&.includes?("fail")) || false
-        Landing::Checks.record(repository, sha, "local-ci", failing ? Check::FAILED : Check::PASSED,
-          failing ? "#{CI_FILE} says fail" : nil)
+        unmet = failing ? nil : unmet(mirror, sha)
+        Landing::Checks.record(repository, sha, "local-ci", failing || unmet ? Check::FAILED : Check::PASSED,
+          failing ? "#{CI_FILE} says fail" : unmet)
+      end
+
+      # A test, as far as the local CI runs one: each line `expect <path> contains <text>` of `EXPECT_FILE` fails
+      # the commit when that file does not contain that text. The first unmet expectation, or nil.
+      private def unmet(mirror : Git::Mirror, sha : String) : String?
+        mirror.file(sha, EXPECT_FILE).try do |text|
+          text.each_line do |line|
+            next unless found = line.match(/\Aexpect (\S+) contains (.+)\z/)
+            content = mirror.file(sha, found[1]) || ""
+            return "#{found[1]} does not contain #{found[2]}" unless content.includes?(found[2])
+          end
+        end
+        nil
       end
 
       # `<root>/<owner>/<name>.git`
