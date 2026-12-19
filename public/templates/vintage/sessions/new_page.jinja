@@ -2,7 +2,7 @@
 {% block title %}Sign in{% endblock %}
 {% block content %}
 <section class="card" aria-labelledby="signin">
-  <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Vintage</span>
+  <span class="brand">{% include "partials/_mark.jinja" %}Vintage</span>
   <div class="col gap-8">
     <h1 class="h1" id="signin">Review what your agents and teammates want to land</h1>
     <p class="lead">Vintage uses your GitHub account to know which organizations and repositories you can review.</p>

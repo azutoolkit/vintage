@@ -15,7 +15,7 @@
   --edge: rgba(255, 255, 255, .07); --line: rgba(255, 255, 255, .06); --line-2: rgba(255, 255, 255, .13);
   --text: #edeef0; --muted: #9da3ad; --faint: #828994;
   --solid: #f2f3f5; --on-solid: #0a0b0d;
-  --wine: #e5607c; --wine-2: #8f2f47;
+  --wine: #e5607c; --brand: #b9405e;
   --hi: #ff9466; --hi-bg: rgba(255, 148, 102, .11);
   --med: #e6b84a;
   --ok: #4cc38a; --ok-bg: rgba(76, 195, 138, .11);
@@ -38,7 +38,7 @@
     --edge: rgba(20, 22, 26, .09); --line: rgba(20, 22, 26, .07); --line-2: rgba(20, 22, 26, .17);
     --text: #17181b; --muted: #50555d; --faint: #666c75;
     --solid: #17181b; --on-solid: #ffffff;
-    --wine: #a3324e; --wine-2: #7c2439;
+    --wine: #a3324e;
     --hi: #ad4010; --hi-bg: rgba(173, 64, 16, .08);
     --med: #7d5b00;
     --ok: #176c47; --ok-bg: rgba(23, 108, 71, .09);
@@ -60,7 +60,7 @@
   --edge: rgba(20, 22, 26, .09); --line: rgba(20, 22, 26, .07); --line-2: rgba(20, 22, 26, .17);
   --text: #17181b; --muted: #50555d; --faint: #666c75;
   --solid: #17181b; --on-solid: #ffffff;
-  --wine: #a3324e; --wine-2: #7c2439;
+  --wine: #a3324e;
   --hi: #ad4010; --hi-bg: rgba(173, 64, 16, .08);
   --med: #7d5b00;
   --ok: #176c47; --ok-bg: rgba(23, 108, 71, .09);
@@ -118,7 +118,11 @@ button { cursor: pointer; }
 /* Top bar */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; padding: 0 20px; background: var(--bar); border-bottom: 1px solid var(--line); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -.02em; }
-.brand-mark { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(140deg, var(--wine), var(--wine-2)); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset; }
+/* The mark: six changes narrowing to the one commit that lands (public/assets/logo/ has it as files). */
+.brand-mark { flex: none; width: 18px; height: 18px; }
+.brand-mark .plate { fill: var(--brand); }
+.brand-mark circle { fill: #fff; fill-opacity: .62; }
+.brand-mark .lands { fill-opacity: 1; }
 .sep { color: var(--line-2); font-size: 18px; font-weight: 300; }
 .org { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-radius: 6px; font-weight: 500; }
 .org:hover { background: var(--raised); }

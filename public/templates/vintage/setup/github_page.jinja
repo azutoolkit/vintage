@@ -2,7 +2,7 @@
 {% block title %}Create the GitHub App{% endblock %}
 {% block content %}
 <section class="card" aria-labelledby="create">
-  <a class="brand" href="/setup"><span class="brand-mark" aria-hidden="true"></span>Vintage</a>
+  <a class="brand" href="/setup">{% include "partials/_mark.jinja" %}Vintage</a>
   <div class="col gap-8">
     <h1 class="h1" id="create">Create the app on GitHub</h1>
     <p class="lead">GitHub shows the app's name and permissions{% if owner %} for <span class="mono">{{ owner }}</span>{% else %} for your own account{% endif %}. Confirm there and it sends you back here.</p>
