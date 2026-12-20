@@ -25,6 +25,7 @@ module Vintage
           parts << "any file matching #{paths}"
         end
         parts << "every file has only #{words(rule.only_tags)} changes" unless rule.only_tags.empty?
+        parts << (parts.empty? ? "a change that goes beyond what its review says" : "where it goes beyond what its review says") if rule.beyond_intent
         text = parts.join(", and ")
         "#{text[0].upcase}#{text[1..]}"
       end

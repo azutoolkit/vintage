@@ -378,6 +378,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .files-group { margin: 12px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 500; }
 .files-title + .files-group { margin-top: 0; }
 .claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.intent-match { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); font-size: 13px; }
 .claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .claim .state { flex: none; min-width: 112px; font-weight: 500; }

@@ -39,12 +39,12 @@ module Vintage
       end
 
       # Whether a reviewer agent's `approve` may count for `revision`'s policy at all: the review is an agent's and
-      # the revision's risk is known and not high. `Policy::Status` then counts it only on the line of the
-      # organization's rule with `agent_review`, up to its count.
+      # the revision's risk is known and not high, and it does nothing beyond what its review says (`Intent`).
+      # `Policy::Status` then counts it only on the line of the organization's rule with `agent_review`, up to its count.
       def self.counts?(review : Review, revision : Revision) : Bool
         return false unless review.by_agent? && review.agent_id
         risk = revision.risk || return false
-        !Semantic::Risk.from(risk).high?
+        !Semantic::Risk.from(risk).high? && !Intent.beyond?(revision)
       end
 
       # The names of the reviewer agents whose `approve` on `revision` may be counted, by revision id: verdicts of

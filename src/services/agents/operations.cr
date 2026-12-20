@@ -61,7 +61,13 @@ module Vintage
           review.base_ref, review.source_ref, review.author_name, url(review),
           latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
           review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest),
-          verdicts(review, revisions))
+          verdicts(review, revisions), intent_info(review, revisions))
+      end
+
+      private def intent_info(review : Review, revisions : Array(Revision)) : Views::IntentInfo?
+        target = Reviews::Standing.target(revisions) || return
+        findings = Intent.refresh(target, review).map { |found| Views::FindingInfo.new(found.path, found.tag, found.sentence) }
+        Views::IntentInfo.new(target.label, target.intent_checked == Intent::VERSION, findings)
       end
 
       private def verdicts(review : Review, revisions : Array(Revision)) : Array(Views::VerdictInfo)

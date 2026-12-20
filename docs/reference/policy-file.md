@@ -42,6 +42,7 @@ policy: one approval from anyone with write access.
 | `rules[].when.paths` | list of patterns, at most 20 | The rule applies to files matching any of them |
 | `rules[].when.tags` | list of [tags](risk-and-tags.md) | The rule applies to files carrying any of them |
 | `rules[].when.only_tags` | list of tags | The rule applies only when every file of the change carries nothing but these tags |
+| `rules[].when.beyond_intent` | `true` or `false` | With `true`, the rule applies only to files that go beyond what the review says (see [Intent and claims](../explanation/intent-and-claims.md#what-goes-beyond-what-a-review-says)). Allowed in a repository's file too. Default `false` |
 | `rules[].require` | mapping | Required. What the rule asks for |
 | `rules[].require.team` | text | A team's slug on GitHub, like `sec-team`. A leading `@` is allowed |
 | `rules[].require.approvals` | number | How many approvals. With a team: 1 to 10. Without: 0 to 10, and 0 means nothing is needed. Default 1 |
@@ -120,7 +121,21 @@ rules:
       agent_review: 1
 ```
 
-7. With `reverts`, a revert Vintage built (from **Revert** on a landed review or a landing page) needs
+7. A rule with `when: beyond_intent: true` matches only the files the intent check found to go beyond what the
+   review's title, intent and claims say. With other conditions, a file must meet them all. The review then says
+   why: "the change goes beyond what it says in src/auth/session.cr". It only ever adds a need, so a repository's
+   file may say it.
+
+```yaml
+rules:
+  - name: says-less-than-it-does
+    when:
+      beyond_intent: true
+    require:
+      approvals: 2
+```
+
+8. With `reverts`, a revert Vintage built (from **Revert** on a landed review or a landing page) needs
    `reverts.approvals` from anyone with write access instead of what the rules and `default` ask, and no proof.
    Teams still apply: a revert of a security fix still needs the security team. It counts only while the
    revert's branch holds the exact commit Vintage built: once anyone pushes to it, or for a branch merely named

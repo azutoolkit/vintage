@@ -13,10 +13,10 @@ module Vintage
     # count, raised by the repository's, from anyone instead; without the organization's setting it is judged like
     # any change. Teams still apply; trust and proof do not, as a revert comes from a person and declares no proof.
     module Engine
-      VERSION = 5
+      VERSION = 6
 
-      # One changed file as the rules see it.
-      record Subject, path : String, tags : Array(String), weight : Int32 = 0
+      # One changed file as the rules see it. `beyond` is whether it goes beyond what the review says (`Vintage::Intent`).
+      record Subject, path : String, tags : Array(String), weight : Int32 = 0, beyond : Bool = false
 
       PHRASES = {
         Semantic::Tag::SECURITY   => "security-sensitive code changed in",
@@ -102,13 +102,18 @@ module Vintage
         patterns = rule.paths.map { |path| Glob.regex(path) }
         matched = files.select do |file|
           (patterns.empty? || patterns.any?(&.matches?(file.path))) &&
-            (rule.tags.empty? || rule.tags.any? { |tag| file.tags.includes?(tag) })
+            (rule.tags.empty? || rule.tags.any? { |tag| file.tags.includes?(tag) }) &&
+            (!rule.beyond_intent || file.beyond)
         end
         return if matched.empty?
         because(rule, matched)
       end
 
       private def self.because(rule : Rule, matched : Array(Subject)) : String
+        if rule.beyond_intent
+          rest = matched.size - 1
+          return "the change goes beyond what it says in #{matched.max_by(&.weight).path}#{rest > 0 ? " and #{rest} more file#{rest == 1 ? "" : "s"}" : ""}"
+        end
         wanted = rule.tags.empty? ? rule.only_tags : rule.tags
         tag = Semantic::Tag::ALL.find { |known| wanted.includes?(known) && matched.any?(&.tags.includes?(known)) }
         among = tag ? matched.select(&.tags.includes?(tag)) : matched

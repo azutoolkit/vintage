@@ -232,3 +232,22 @@ describe Vintage::Policy::Document do
       .should eq Vintage::Policy::TrustNeed.new("trusted-agents", 0, 5)
   end
 end
+
+describe "Vintage::Agents::Trust and the intent check" do
+  it "gives no trust to a change that does more than its review says, until the review says it" do
+    yard = yard(after: 1)
+    land(yard, fix(yard, "hello"))
+
+    files = {"src/greet.rb" => "puts \"hi\"\n", EXPECT => "expect src/greet.rb contains hi\n"} of String => String?
+    yard.workshop.commit("hi", "Say hi", files, from: "main")
+    given = Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("fix", [EXPECT]))
+    submitted = yard.operations.submit("acme/platform", "hi", "Fix typo", "Fixes a typo.", proof: given)
+    review = Review.find_by!(organization_id: yard.organization.id.not_nil!, number: submitted.number)
+    status(yard, review).trusted?.should be_false
+    yard.operations.feedback(review.number).intent.not_nil!.findings.map(&.path).should eq ["src/greet.rb"]
+
+    yard.operations.submit(review: review.number, title: "Say hi", intent: "Greets with hi.")
+    status(yard, review).trusted?.should be_true
+    yard.operations.feedback(review.number).intent.not_nil!.findings.should be_empty
+  end
+end

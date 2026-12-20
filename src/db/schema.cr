@@ -389,6 +389,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :repository_policy, null: true
     text :requirements, null: true
     text :policy_digest, null: true
+    text :intent_findings, null: true
+    integer :intent_checked, default: "0"
     timestamps
     index [:review_id]
     index [:review_id, :number], unique: true, name: "uq_revisions_review_number"

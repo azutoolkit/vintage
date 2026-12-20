@@ -60,6 +60,8 @@ There is no appeal and no decay: the agent earns trust again the same way it did
 - **Let an agent approve.** Trust lowers how many approvals a change needs; it never makes an agent's verdict one.
   That is the organization's separate choice, `agent_review`, with its own limits: see
   [Agent review](agent-review.md).
+- **Relax a change that does more than it says.** A revision the intent check finds goes beyond its review's
+  words gets its usual approvals: see [Intent and claims](intent-and-claims.md#what-goes-beyond-what-a-review-says).
 - **Skip the queue.** A trusted change is still tested on top of the default branch and lands only on green.
 
 ## Where to see it

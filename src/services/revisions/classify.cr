@@ -42,9 +42,11 @@ module Vintage
           end
           # Not `save!`: reading a revision is not a change to it, so `updated_at` stays.
           Revision.where(id: revision.id.not_nil!).update_all(risk: summary.risk.key, tags: Semantic::Tag.join(summary.tags),
-            note: summary.note, risky_hunks: summary.risky_hunks, classified: Semantic::VERSION)
+            note: summary.note, risky_hunks: summary.risky_hunks, classified: Semantic::VERSION, intent_checked: 0)
         end
         apply(revision, summary)
+        # The tags changed, so what goes beyond the review's words may have too.
+        revision.intent_checked = 0
       end
 
       private def self.note(files : Array(Diff::FileChange), results : Array(Semantic::Classifier::Result),

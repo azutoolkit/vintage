@@ -87,6 +87,7 @@ module Vintage
         return false unless review.origin == Review::GITHUB && review.open? && !title.empty? && title != review.title
         Review.where(id: review.id.not_nil!).update_all(title: title, updated_at: Time.utc)
         review.title = title
+        Intent.stale(review)
         Live.review(review, "review")
         true
       end

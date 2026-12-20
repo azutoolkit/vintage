@@ -71,6 +71,7 @@ Where a review stands. Argument: `review` (required: `12` or `"V-12"`).
 | `trust` | Left out unless the review is an agent's and the organization's policy offers trust. `rule`, `earned` (proved changes the agent landed since it last lost trust), `needed` (the rule's `after`), `trusted`, and `applies` (the latest revision needs fewer approvals because of it). See [Earned autonomy](../explanation/earned-autonomy.md) |
 | `proof` | Left out when the review declares none. Otherwise `kind`, `tests`, and for the latest revision `state` (`building`, `testing`, `proved`, `unproved` or `cancelled`; `null` before a proof starts) and `reason`, the sentence that says what it showed |
 | `agent_reviews` | What reviewer agents said, oldest first: `agent`, `verdict` (`approve`, `changes` or `comment`), `revision`, `summary`, `at`, and `counted` (its approval fills one the policy asks of the latest revision). See [Agent review](../explanation/agent-review.md) |
+| `intent` | Left out until a revision has been read. `revision` (the latest read one), `checked` (`false` until the intent check has run), and `findings`: what the revision does beyond what the review's title, intent and claims say, each with `path`, `tag` and `sentence`. A finding means no trust and no counted agent approvals for that revision; say what the change does with `vintage_submit_changeset`, or split it. See [Intent and claims](../explanation/intent-and-claims.md#what-goes-beyond-what-a-review-says) |
 
 ### `vintage_wait_for_work`
 

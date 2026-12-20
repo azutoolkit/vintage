@@ -133,3 +133,19 @@ describe "Vintage::Policy::Document agent_review" do
     problems("rules:\n  - name: pair\n    require: {approvals: 2, agent_review: yes}\n").join.should contain "“agent_review”"
   end
 end
+
+describe "Vintage::Policy::Document beyond_intent" do
+  it "reads beyond_intent from either policy, as a condition" do
+    text = "rules:\n  - name: says-less\n    when: {beyond_intent: true}\n    require: {approvals: 2}\n"
+    rule = Vintage::Policy::Document.parse(text, repository: true).rules.first
+    rule.beyond_intent.should be_true
+    rule.unconditional?.should be_false
+    Vintage::Policy::Describe.when(rule).should eq "A change that goes beyond what its review says"
+    with_paths = Vintage::Policy::Document.parse("rules:\n  - name: s\n    when: {paths: [\"src/**\"], beyond_intent: true}\n    require: {approvals: 2}\n").rules.first
+    Vintage::Policy::Describe.when(with_paths).should eq "Any file matching src/**, and where it goes beyond what its review says"
+  end
+
+  it "refuses a beyond_intent that is not true or false" do
+    problems("rules:\n  - name: s\n    when: {beyond_intent: maybe}\n    require: {approvals: 2}\n").join.should contain "“beyond_intent”"
+  end
+end

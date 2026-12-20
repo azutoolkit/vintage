@@ -71,6 +71,7 @@ module Vintage
       selected = @selected
       return unless selected && selected.ready?
       Revisions::Classify.refresh(selected)
+      Intent.refresh(selected, @review)
       stored(selected, file_id)
       if from = @from
         compare(from, selected)

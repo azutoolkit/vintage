@@ -60,13 +60,16 @@ module Vintage
       end
 
       # Whether a review's revision gets the relaxed count of the policy's trust rule: the policy offers trust, the
-      # review is an agent's, the revision is proved and not of high risk, and the agent has earned it.
+      # review is an agent's, the revision is proved, not of high risk and does nothing beyond what its review says
+      # (`Intent`), and the agent has earned it.
       def self.applies?(requirements : Policy::Requirements, review : Review, revision : Revision, proven : Policy::Status::Proven,
                         records : Hash(Int64, Record)) : Bool
         trust = requirements.trust || return false
         agent = review.agent_id || return false
         return false unless proven.proved?
         return false if Semantic::Risk.from(revision.risk).high? || revision.risk.nil?
+        # A change that does more than its review says has not earned the shortcut.
+        return false if Intent.beyond?(revision)
         records[agent]?.try(&.trusted?(trust.after)) || false
       end
 

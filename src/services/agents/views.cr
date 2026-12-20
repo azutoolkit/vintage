@@ -67,7 +67,18 @@ module Vintage
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
         policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
         pull_request_url : String? = nil, proof : ProofInfo? = nil, trust : TrustInfo? = nil,
-        agent_reviews : Array(VerdictInfo) = [] of VerdictInfo do
+        agent_reviews : Array(VerdictInfo) = [] of VerdictInfo, intent : IntentInfo? = nil do
+        include JSON::Serializable
+      end
+
+      # What the intent check found the latest read revision (`revision`) does beyond what the review says. `checked`
+      # is false until it has been checked; an empty `findings` then means it does what the review says.
+      record IntentInfo, revision : String, checked : Bool, findings : Array(FindingInfo) do
+        include JSON::Serializable
+      end
+
+      # One file that goes beyond what the review says: its `path`, the `tag` that does, and a `sentence` saying so.
+      record FindingInfo, path : String, tag : String, sentence : String do
         include JSON::Serializable
       end
 

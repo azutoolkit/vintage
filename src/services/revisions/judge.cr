@@ -3,9 +3,10 @@ require "digest/sha256"
 module Vintage
   module Revisions
     # What the policy asks of a revision, kept on the revision and worked out again when the organization's
-    # policy, the classifier or the engine has changed since.
+    # policy, the classifier, the intent check's findings or the engine has changed since.
     module Judge
       def self.refresh(revision : Revision, organization : Organization, review : Review) : Policy::Requirements
+        Intent.refresh(revision, review)
         revert = revert?(revision, review)
         digest = digest(revision, organization, revert)
         if revision.policy_digest == digest && (stored = Policy::Requirements.read(revision.requirements))
@@ -35,8 +36,10 @@ module Vintage
         own = document(revision.repository_policy, repository: true) do |invalid|
           problems << "This repository's #{Policy::REPOSITORY_FILE} could not be used (#{reasons(invalid)}). Only #{organization.login}'s rules apply."
         end
+        beyond = Intent.findings(revision).map(&.path).to_set
         files = RevisionFile.where(revision_id: revision.id.not_nil!).order(position: :asc).all.map do |file|
-          Policy::Engine::Subject.new(file.path, Semantic::Tag.split(file.tags), file.additions + file.deletions)
+          Policy::Engine::Subject.new(file.path, Semantic::Tag.split(file.tags), file.additions + file.deletions,
+            beyond.includes?(file.path))
         end
         Policy::Engine.evaluate(default || Policy::Document.empty, own, files, problems, revert)
       end
@@ -53,7 +56,7 @@ module Vintage
       end
 
       private def self.digest(revision : Revision, organization : Organization, revert : Bool) : String
-        Digest::SHA256.hexdigest("#{Policy::Engine::VERSION}\0#{revision.classified}\0#{organization.policy}\0#{revision.repository_policy}\0#{revert}")
+        Digest::SHA256.hexdigest("#{Policy::Engine::VERSION}\0#{revision.classified}\0#{Intent.digest(revision)}\0#{organization.policy}\0#{revision.repository_policy}\0#{revert}")
       end
     end
   end

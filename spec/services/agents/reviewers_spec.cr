@@ -176,6 +176,9 @@ describe Vintage::Agents::Reviewers do
     Vintage::Agents::Reviewers.counts?(review, revision).should be_true
     revision.risk = "high"
     Vintage::Agents::Reviewers.counts?(review, revision).should be_false
+    revision.risk = "medium"
+    revision.intent_findings = [Vintage::Intent::Finding.new("src/app.rb", "internal_logic", "Beyond.")].to_json
+    Vintage::Agents::Reviewers.counts?(review, revision).should be_false
 
     yard.workshop.commit("mine", "Mine", {"src/app.rb" => "mine\n"}, from: "main")
     person = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.jonas), "Mine", "mine").review

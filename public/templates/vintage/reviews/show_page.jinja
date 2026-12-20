@@ -78,6 +78,25 @@
         </ol>
       </div>
       {% endif %}
+      {% if intent.shown %}
+      {% if intent.findings | length > 0 %}
+      <div class="claims" id="beyond-intent">
+        <h2 class="cap">Beyond what it says, in {{ intent.label }}</h2>
+        <ul class="claim-list">
+          {% for finding in intent.findings %}
+          <li class="claim">
+            <span class="tag{% if finding.high %} hi{% endif %}">{{ finding.label }}</span>
+            <span class="grow">{{ finding.sentence }}</span>
+            {% if finding.href != "" %}<a class="link mono" href="{{ finding.href }}">{{ finding.path }}</a>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="muted">Checked by rules against the review's words and the classifier's tags. Say what the change does, or split it.</p>
+      </div>
+      {% else %}
+      <p class="intent-match muted">Matches what it says (checked by rules).</p>
+      {% endif %}
+      {% endif %}
       {% if approval.shown and approval.lines | length > 0 %}
       <div class="claims">
         <h2 class="cap">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% else %}What {{ approval.label }} needs before it can land{% endif %}</h2>

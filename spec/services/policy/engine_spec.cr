@@ -298,3 +298,18 @@ describe "Vintage::Policy::Engine agent_review" do
     Vintage::Policy::Status.for(repository, people, teams, agent_votes: ["review-bot"], agents_count: true).lines[0].agents.should be_empty
   end
 end
+
+describe "Vintage::Policy::Engine beyond_intent" do
+  it "matches only the files that go beyond what the review says" do
+    policy = "rules:\n  - name: base\n    require: {approvals: 1}\n"
+    repository = "rules:\n  - name: says-less\n    when: {beyond_intent: true}\n    require: {approvals: 2}\n"
+    plain = [file("src/app.rb", ["internal_logic"], 3)]
+    evaluate(policy, plain, repository).needs.map(&.approvals).should eq [1]
+
+    beyond = [file("src/app.rb", ["internal_logic"], 3), Vintage::Policy::Engine::Subject.new("src/auth/x.rb", ["security_sensitive"], 9, true)]
+    need = evaluate(policy, beyond, repository).needs.first
+    need.rule.should eq "says-less"
+    need.approvals.should eq 2
+    need.because.should eq "the change goes beyond what it says in src/auth/x.rb"
+  end
+end

@@ -61,6 +61,9 @@ agent's. Everywhere else, a reviewer agent's approval is something to read, not 
   is refused.
 - **Never on a change of high risk.** A security-sensitive or public API change needs approvals from people,
   whatever the rule says.
+- **Never on a change that does more than it says.** When the intent check finds the revision goes beyond its
+  review's words, agents' approvals of it do not count (see
+  [Intent and claims](intent-and-claims.md#what-goes-beyond-what-a-review-says)).
 - **Never on a person's change.** Agents review agents. A person's change can still be reviewed by an agent, and its
   verdict is shown, but it does not count.
 - **Never from a repository.** `.vintage/policy.yml` is written by the people, and the agents, who change the

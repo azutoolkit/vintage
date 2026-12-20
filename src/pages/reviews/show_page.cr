@@ -38,6 +38,7 @@ module Vintage
         "risk"       => risk_data(selected),
         "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
         "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
+        "intent"     => intent_data(base, selected),
         "approval"   => approval_data(base, selected),
         "landing"    => landing_data(base),
         "agents"     => agents_data(base),
@@ -483,6 +484,24 @@ module Vintage
         "in_diff" => !anchor.nil?,
         "href"    => anchor && selected ? "#{base}?rev=#{selected.number}##{anchor}" : "",
       }
+    end
+
+    # What the intent check found the selected revision does beyond what the review says. Shown only for a revision
+    # that was read and checked.
+    private def intent_data(base : String, selected : Revision?)
+      return {"shown" => false} unless selected && selected.ready? && selected.intent_checked == Intent::VERSION
+      anchors = @view.stored.to_h { |shown| {shown.change.path, shown.anchor} }
+      findings = Intent.findings(selected).map do |finding|
+        anchor = anchors[finding.path]?
+        {
+          "path"     => finding.path,
+          "label"    => Semantic::Tag.label(finding.tag),
+          "high"     => Semantic::Tag.risk(finding.tag).high?,
+          "sentence" => finding.sentence,
+          "href"     => anchor ? "#{base}?rev=#{selected.number}##{anchor}" : "",
+        }
+      end
+      {"shown" => true, "label" => selected.label, "findings" => findings}
     end
 
     # What a file's change is, in two words: its mechanical tag, or its riskiest one.
