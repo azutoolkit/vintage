@@ -185,13 +185,18 @@ Read it there instead of answering from memory: these libraries change between r
 
 - Styles are hand-written in `public/assets/vintage.css` from the tokens at its top; there is no Node build and no
   CSS framework. Add a class there instead of a `style` attribute (a strict Content-Security-Policy is planned).
-- One typeface (Inter); mono only for code, paths and SHAs. Colour only for risk, agent identity, diff and
-  passed/failed, always with a text label beside it; inside a diff, three quiet hues colour the code itself
-  (`Reviews::Syntax`).
+- One typeface (Inter); mono only for code, paths and SHAs. Colour only for risk, agent identity, what reaches
+  outside the diff (`--reach`), diff and passed/failed, always with a text label beside it; inside a diff, three
+  quiet hues colour the code itself (`Reviews::Syntax`).
 - A page must render completely without JavaScript. `public/assets/vintage.js` adds the palette and shortcuts:
   `data-command="Label"` puts a link or button in the palette, `data-key="g i"` gives it a shortcut,
   `data-row` makes an element a `j`/`k` stop.
 - Signed-in pages extend `app_layout.jinja`; single-card pages extend `blank_layout.jinja`.
+- A review page has one place to approve (the Approval panel; the bar on a phone stands in for it). When the
+  intent check found something (`Reviews::Approve.flagged?`) the approval takes an acknowledgement, which
+  `Approvals::CreateEndpoint` checks, and asking to land is held until the revision has its approvals
+  (`Landing::Queue.held`). A claim is never drawn as verified: it is listed by where it points, and
+  `Reviews::Peek` shows the lines it names outside the diff. `Reviews::Posture` words what to check.
 
 ## Before you say it is done
 

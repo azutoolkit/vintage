@@ -189,6 +189,59 @@ describe "approving a review" do
 end
 
 describe "the policy a review is judged by" do
+  it "asks whoever approves a change that does more than it says to say they read that" do
+    author, organization, repository, workshop = setup(nil)
+    mchen = person(organization, "mchen")
+    workshop.commit("typo", "Typo", {"README.md" => "# App\n\nA smal service.\n", "src/app.rb" => "line 1\nline two\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(author), "Fix typo in README", "typo").review
+    client = Web.signed_in_as(mchen)
+
+    page = Web.get(client, "/acme/reviews/#{review.number}").body
+    page.should contain "Intent mismatch in v1"
+    page.should contain %(<input type="checkbox" name="acknowledged" value="1" required>)
+    page.should contain %(<button class="btn large wide caution" type="submit")
+    page.should contain "Approve despite mismatch"
+    page.should_not contain %(class="btn primary large wide")
+    # The phone bar sends the reader to the form with the tick instead of approving in one tap.
+    page.should contain %(<a class="btn caution" href="#approval">Approve despite mismatch</a>)
+
+    Web.post(client, "/acme/reviews/#{review.number}/approvals", {"revision" => "1"}).status_code.should eq 303
+    Approval.count.should eq 0
+    Web.get(client, "/acme/reviews/#{review.number}").body.should contain "This revision does more than its review says. Tick that you have read that, then approve."
+
+    Web.post(client, "/acme/reviews/#{review.number}/approvals", {"revision" => "1", "acknowledged" => "1"}).status_code.should eq 303
+    Approval.count.should eq 1
+    Web.get(client, "/acme/reviews/#{review.number}").body.should contain "You approved v1."
+  end
+
+  it "asks for no acknowledgement of a change that is what it says" do
+    author, organization, repository, workshop = setup
+    mchen = person(organization, "mchen")
+    team(organization, "sec-team", [mchen])
+    review = auth_review(repository, author, workshop)
+    client = Web.signed_in_as(mchen)
+
+    page = Web.get(client, "/acme/reviews/#{review.number}").body
+    page.should_not contain %(name="acknowledged")
+    page.should contain %(<button class="btn primary large wide" type="submit")
+    Web.post(client, "/acme/reviews/#{review.number}/approvals", {"revision" => "1"}).status_code.should eq 303
+    Approval.count.should eq 1
+  end
+
+  it "leaves a mechanical change that does more than it says out of the batch" do
+    author, organization, repository, workshop = setup(nil)
+    mchen = person(organization, "mchen")
+    review = docs_review(organization, author, "Typo one")
+    revision = Revision.find_by!(review_id: review.id.not_nil!)
+    status = Vintage::Reviews::Standing.of(organization, revision).not_nil!
+    Vintage::Reviews::Approve.batchable?(revision, status).should be_true
+
+    finding = Vintage::Intent::Finding.new("guide.md", Vintage::Semantic::Tag::LOGIC, "The review says it fixes a typo, but guide.md changes logic.")
+    Revision.where(id: revision.id.not_nil!).update_all(intent_findings: [finding].to_json)
+    flagged = Revision.find!(revision.id.not_nil!)
+    Vintage::Reviews::Approve.batchable?(flagged, status).should be_false
+  end
+
   it "adds the repository's own rules as they were at the base commit" do
     author, organization, repository, workshop = setup
     mchen = person(organization, "mchen")

@@ -19,6 +19,10 @@ module Vintage
         refusal = "#{target.label} arrived since you opened the page. Read it, then approve."
       end
 
+      if target && refusal.nil? && Reviews::Approve.flagged?(review, target) && create_request.acknowledged != Reviews::Approve::ACKNOWLEDGED
+        refusal = Reviews::Approve::UNREAD
+      end
+
       if target && refusal.nil?
         Reviews::Approve.give(review, target, user)
         Session.session.flash["notice"] = "You approved #{target.label}."

@@ -65,7 +65,7 @@ returns a task, do what the instruction asks, push, and submit a revision with `
 
 The agent pushes its branch with the access it already has, then submits it. In the **Inbox** the review appears
 with the agent as its author. Open it: the intent, the why and the claims are the agent's, and each claim is
-marked "In the diff" or "Not in the diff".
+listed by where it points: at lines the revision changes, or outside the diff.
 
 ## 4. Send an instruction
 

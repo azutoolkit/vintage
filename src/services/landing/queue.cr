@@ -42,6 +42,17 @@ module Vintage
         waits_on(review, repository)
       end
 
+      # Why asking is held back: the latest revision does more than its review says and does not have what the
+      # policy asks of it yet. Asking ahead of the approvals is for changes that are what they say; once this one
+      # has them (each given knowing the mismatch) it is asked for like any other.
+      def self.held(organization : Organization, review : Review, repository : Repository) : String?
+        return unless review.open?
+        target = target(review) || return
+        return unless Reviews::Approve.flagged?(review, target)
+        return if Reviews::Standing.of(organization, target).try(&.satisfied?)
+        "#{review.label} does more than its review says. It can be asked to land once #{target.label} has its approvals, or once the mismatch is resolved."
+      end
+
       # Records that `by` wants the review landed and queues it if it is ready. Returns what to tell them.
       def self.request(organization : Organization, review : Review, repository : Repository, by : String) : String
         Review.where(id: review.id.not_nil!).update_all(land_requested_at: Time.utc, land_requested_by: by, updated_at: Time.utc)

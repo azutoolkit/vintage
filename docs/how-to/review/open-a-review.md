@@ -36,9 +36,10 @@ An unknown key id is rejected src/auth/verify.rs:36
 No caller relies on verifying against the current key only
 ```
 
-The review marks each claim "In the diff", with a link to the line, or "Not in the diff". That is all Vintage
-checks: whether the line is part of the revision's diff. A claim without a pointer is "Not in the diff" by
-definition, which tells the reader it is theirs to verify. [Intent and claims](../../explanation/intent-and-claims.md)
+The review lists each claim by where it points: at a line the revision changes (with a link to the line),
+outside the diff (with the lines it names, read from Git), or at no line. That is all Vintage checks: where the
+line is. A claim without a pointer is listed as pointing at no line, which tells the reader it is theirs to
+verify. [Intent and claims](../../explanation/intent-and-claims.md)
 says why.
 
 ## Who can open one

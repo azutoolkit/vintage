@@ -18,7 +18,8 @@ module Vintage
       selected = @view.selected
       base = "/#{@organization.slug}/reviews/#{review.number}"
       stepper = @view.stepper
-      files = @view.files.map { |shown| file_data(shown, base, selected, stepper) }
+      findings = selected && selected.ready? && selected.intent_checked == Intent::VERSION ? Intent.findings(selected) : [] of Intent::Finding
+      files = @view.files.map { |shown| file_data(shown, base, selected, stepper, findings) }
       view data: Shell.with(@shell, {
         "base"       => base,
         "messages"   => @messages,
@@ -35,10 +36,12 @@ module Vintage
         "refresh"    => selected.try(&.pending?) == true,
         "files"      => files,
         "groups"     => groups(files),
-        "risk"       => risk_data(selected),
+        "risk"       => risk_data(selected, findings),
         "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
-        "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
-        "intent"     => intent_data(base, selected),
+        "claims"     => claims_data(base, selected),
+        "elsewhere"  => elsewhere_data,
+        "posture"    => posture_data(base, selected, findings),
+        "intent"     => intent_data(base, selected, findings),
         "approval"   => approval_data(base, selected),
         "landing"    => landing_data(base),
         "agents"     => agents_data(base),
@@ -85,6 +88,7 @@ module Vintage
         "others"    => others(status),
         "mine"      => @verdict.mine?,
         "can"       => @verdict.can_approve? && !elsewhere,
+        "flagged"   => Reviews::Approve.flagged?(@view.review, target),
         "note"      => note,
         "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
         "uncounted" => uncounted(status),
@@ -135,6 +139,7 @@ module Vintage
         "checks"     => standing.checks.map { |check| {"name" => check.name, "state" => check.state, "summary" => check.summary || ""} },
         "repair"     => repair_text,
         "can"        => @landing.can_request?,
+        "held"       => @landing.held || "",
         "action"     => @landing.action(@view.review.label),
         "can_cancel" => @landing.can_cancel?,
         "queue"      => "/#{@organization.slug}/landing/#{@view.repository.name}",
@@ -465,10 +470,10 @@ module Vintage
     end
 
     # The risk of the revision on screen, as the classifier stored it. Nothing while it is still being read.
-    private def risk_data(selected : Revision?)
+    private def risk_data(selected : Revision?, findings : Array(Intent::Finding))
       return {"key" => "", "label" => "", "note" => ""} unless selected && selected.ready? && selected.risk
       risk = Semantic::Risk.from(selected.risk)
-      {"key" => risk.key, "label" => "#{risk.label} risk", "note" => selected.note || ""}
+      {"key" => risk.key, "label" => "#{risk.label} risk#{findings.empty? ? "" : " · Mismatch"}", "note" => selected.note || ""}
     end
 
     # The file list, under one heading per risk.
@@ -479,25 +484,87 @@ module Vintage
       end
     end
 
+    # The claims in three groups: those that point at a line this revision changes, those that point at a line
+    # outside its diff (with the lines to peek at, where Git has them), and those that point at no line.
+    private def claims_data(base : String, selected : Revision?)
+      rows = @view.claims.map { |checked| claim_data(checked, base, selected) }
+      {
+        "any"        => !rows.empty?,
+        "changed"    => rows.select { |row| row["kind"] == "changed" },
+        "outside"    => rows.select { |row| row["kind"] == "outside" },
+        "unanchored" => rows.select { |row| row["kind"] == "unanchored" },
+      }
+    end
+
     private def claim_data(checked : Reviews::Claims::Checked, base : String, selected : Revision?)
       claim = checked.claim
       anchor = checked.anchor
       where = claim.path.try { |path| claim.line ? "#{File.basename(path)}:#{claim.line}" : File.basename(path) } || ""
+      peek = @view.peeks.find { |found| found.position == claim.position }
       {
         "body"    => claim.body,
         "where"   => where,
         "path"    => claim.path || "",
         "in_diff" => !anchor.nil?,
+        "kind"    => anchor ? "changed" : (claim.path ? "outside" : "unanchored"),
         "href"    => anchor && selected ? "#{base}?rev=#{selected.number}##{anchor}" : "",
+        "peek"    => peek ? "#peek-#{peek.position}" : "",
+      }
+    end
+
+    # One drawer of lines a claim points at outside the diff.
+    private def peek_data(found : Reviews::Peek::Found)
+      claim = @view.claims.find { |checked| checked.claim.position == found.position }.try(&.claim)
+      {
+        "id"    => "peek-#{found.position}",
+        "where" => "#{File.basename(found.path)}:#{found.line}",
+        "full"  => "#{found.path}:#{found.line}",
+        "body"  => claim.try(&.body) || "",
+        "html"  => Reviews::DiffHtml.context(found.lines, "peek-#{found.position}", found.line, Reviews::Syntax.language(found.path)),
+      }
+    end
+
+    # The drawers for files this revision does not change, or does not show on this page.
+    private def elsewhere_data
+      shown = @view.files.map(&.anchor).to_set
+      @view.peeks.reject { |found| found.anchor.try { |anchor| shown.includes?(anchor) } }.map { |found| peek_data(found) }
+    end
+
+    # The strip above the diff: how carefully to read, and what to check before approving.
+    private def posture_data(base : String, selected : Revision?, findings : Array(Intent::Finding))
+      outside = @view.claims.select { |checked| checked.anchor.nil? && checked.claim.path }.map(&.claim)
+      checks = @view.comparing? ? [] of Reviews::Posture::Check : Reviews::Posture.checks(findings, outside)
+      return {"shown" => false} if checks.empty? || selected.nil?
+      anchors = @view.files.to_h { |shown| {shown.change.path, shown.anchor} }
+      rows = checks.map_with_index do |check, index|
+        href, where = case check.kind
+                      when Reviews::Posture::FINDING
+                        path = check.path.not_nil!
+                        {anchors[path]?.try { |anchor| "##{anchor}" } || "", File.basename(path)}
+                      when Reviews::Posture::OUTSIDE
+                        peek = @view.peeks.find { |found| found.position == check.position }
+                        {peek ? "#peek-#{peek.position}" : "", check.line ? "#{File.basename(check.path.not_nil!)}:#{check.line}" : File.basename(check.path.not_nil!)}
+                      else
+                        {"#mismatch", "The mismatch"}
+                      end
+        {"id" => "check-#{index + 1}", "sentence" => check.sentence, "href" => href, "where" => where, "peek" => href.starts_with?("#peek-")}
+      end
+      risk = selected.risk ? Semantic::Risk.from(selected.risk) : Semantic::Risk::Medium
+      {
+        "shown"   => true,
+        "key"     => "#{@view.review.label}-#{selected.label}",
+        "level"   => Reviews::Posture.level(risk, findings.size),
+        "summary" => Reviews::Posture.summary(findings.size, outside.size),
+        "checks"  => rows,
       }
     end
 
     # What the intent check found the selected revision does beyond what the review says. Shown only for a revision
     # that was read and checked.
-    private def intent_data(base : String, selected : Revision?)
+    private def intent_data(base : String, selected : Revision?, found : Array(Intent::Finding))
       return {"shown" => false} unless selected && selected.ready? && selected.intent_checked == Intent::VERSION
       anchors = @view.stored.to_h { |shown| {shown.change.path, shown.anchor} }
-      findings = Intent.findings(selected).map do |finding|
+      findings = found.map do |finding|
         anchor = anchors[finding.path]?
         {
           "path"     => finding.path,
@@ -507,7 +574,14 @@ module Vintage
           "href"     => anchor ? "#{base}?rev=#{selected.number}##{anchor}" : "",
         }
       end
-      {"shown" => true, "label" => selected.label, "findings" => findings}
+      {"shown" => true, "label" => selected.label, "findings" => findings, "instruction" => instruction(selected, found)}
+    end
+
+    # What the banner's button tells the review's agent: the findings, and the two ways out.
+    private def instruction(selected : Revision, found : Array(Intent::Finding)) : String
+      return "" if found.empty?
+      "#{selected.label} does more than this review says. #{found.first(5).map(&.sentence).join(" ")} " \
+      "Either update the title, the intent and the claims so they say what the change does, or take out what goes beyond them."
     end
 
     # What a file's change is, in two words: its mechanical tag, or its riskiest one.
@@ -516,9 +590,24 @@ module Vintage
       tag == Semantic::Tag::LOGIC ? "" : Semantic::Tag.label(tag)
     end
 
-    private def file_data(shown : Reviews::Workspace::Shown, base : String, selected : Revision?, stepper : Reviews::DiffHtml::Stepper)
+    # Why a file is where it is in the list, said only when there is more to it than its risk group:
+    # "Logic · beyond the description · 1 line outside the diff".
+    private def why(shown : Reviews::Workspace::Shown, finding : Intent::Finding?, outside : Int32) : String
+      return "" unless finding || outside > 0
+      parts = [] of String
+      tag = finding.try(&.tag) || shown.tags.first?
+      parts << Semantic::Tag.label(tag) if tag
+      parts << "beyond the description" if finding
+      parts << "#{outside} #{outside == 1 ? "line" : "lines"} outside the diff" if outside > 0
+      parts.join(" · ")
+    end
+
+    private def file_data(shown : Reviews::Workspace::Shown, base : String, selected : Revision?, stepper : Reviews::DiffHtml::Stepper,
+                          findings : Array(Intent::Finding))
       change = shown.change
       slash = change.path.rindex('/')
+      finding = findings.find { |found| found.path == change.path }
+      peeks = @view.peeks.select { |found| found.anchor == shown.anchor }
       {
         "anchor"    => shown.anchor,
         "path"      => change.path,
@@ -537,6 +626,9 @@ module Vintage
         "risk"      => shown.risk.key,
         "collapsed" => shown.collapsed,
         "kind"      => kind(shown),
+        "flag"      => !finding.nil?,
+        "why"       => why(shown, finding, peeks.size),
+        "peeks"     => peeks.map { |found| peek_data(found) },
       }
     end
   end

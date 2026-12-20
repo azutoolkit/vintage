@@ -21,6 +21,46 @@
   function withScript(scope) { $$("[data-with-js]", scope).forEach(function (el) { el.hidden = false; }); }
   withScript(doc);
 
+  // A link to lines outside the diff opens their drawer (and the file it sits in) before the page scrolls there.
+  function reveal(id) {
+    var target = id && doc.getElementById(id);
+    if (!target || !target.matches("details.peek")) return;
+    for (var el = target; el; el = el.parentElement) { if (el.tagName === "DETAILS") el.open = true; }
+  }
+  doc.addEventListener("click", function (event) {
+    var link = event.target.closest ? event.target.closest("a[data-peek]") : null;
+    if (link) reveal(link.getAttribute("href").slice(1));
+  });
+  if (/^#peek-\d+$/.test(location.hash)) {
+    reveal(location.hash.slice(1));
+    var peeked = doc.getElementById(location.hash.slice(1));
+    if (peeked) peeked.scrollIntoView({ block: "start" });
+  }
+
+  // The checks before approving: a list without JavaScript, tick boxes with it. Ticks are a reading aid kept in
+  // this browser per review and revision; what binds is the acknowledgement in the approval form.
+  $$("[data-checks]").forEach(function (list) {
+    var key = "vintage-checks:" + list.getAttribute("data-checks"), items = $$(".check", list), count = $("[data-checked]", list.parentNode);
+    var ticked = [];
+    try { ticked = JSON.parse(localStorage.getItem(key) || "[]") || []; } catch (e) {}
+    if (!Array.isArray(ticked)) ticked = [];
+    function tell() {
+      ticked = items.filter(function (item) { return item.classList.contains("done"); }).map(function (item) { return item.id; });
+      try { localStorage.setItem(key, JSON.stringify(ticked)); } catch (e) {}
+      if (count) { count.textContent = ticked.length + " of " + items.length + " checked"; count.hidden = false; }
+    }
+    items.forEach(function (item) {
+      var mark = $(".mark", item), say = $("[data-say]", item);
+      if (!mark || !say) return;
+      var box = doc.createElement("input"), label = doc.createElement("label");
+      box.type = "checkbox"; box.checked = ticked.indexOf(item.id) >= 0;
+      item.classList.toggle("done", box.checked);
+      item.replaceChild(label, mark); label.appendChild(box); label.appendChild(say);
+      box.addEventListener("change", function () { item.classList.toggle("done", box.checked); tell(); });
+    });
+    tell();
+  });
+
   // Copy buttons: data-copy names the element whose text goes to the clipboard.
   doc.addEventListener("click", function (event) {
     var button = event.target.closest ? event.target.closest("[data-copy]") : null;

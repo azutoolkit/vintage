@@ -33,11 +33,16 @@ The pause between attempts doubles src/queue/backoff.ts:8
 
 Two things, both by rules.
 
-**That a claim's line is in the diff.** The claim then shows "In the diff" with a link to the line, or "Not in
-the diff". It does not judge whether the claim is true. That stays with the reader, on purpose: a tool that said
-"verified" beside a claim would be trusted more than a rule over paths and lines deserves. "In the diff" means
-only that the author pointed at code this change touches, which is enough to catch a claim about code that was
-never changed, and to take the reviewer to the place where the claim can be checked.
+**Where a claim's line is.** The claim is listed under "At lines this revision changes", with a link to the
+line, under "Outside the diff", or under "Pointing at no line". It does not judge whether the claim is true. That
+stays with the reader, on purpose: a tool that said "verified" beside a claim would be trusted more than a rule
+over paths and lines deserves, which is also why no group carries a green tick. "At lines this revision changes"
+means only that the author pointed at code this change touches, which is enough to take the reviewer to the place
+where the claim can be checked.
+
+A claim "Outside the diff" is the author saying that code the change does not touch is affected by it: callers of
+a function whose behaviour changed, for example. Vintage does not look for callers itself. It shows the lines the
+claim names, read from Git at the revision's commit, so the reviewer can check them without leaving the page.
 
 **That the change does not go beyond what its review says.** See the next section.
 
@@ -76,7 +81,7 @@ checked again; a new commit is not needed.
 
 ## Claims across revisions
 
-Claims are checked again for every revision. A claim that was "In the diff" for `v1` can become "Not in the
+Claims are checked again for every revision. A claim that was at a changed line for `v1` can be "Outside the
 diff" in `v2` when the line moved or the change was reworked.
 
 When a revision changes what the change does, the intent and the claims should change with it. An agent gives

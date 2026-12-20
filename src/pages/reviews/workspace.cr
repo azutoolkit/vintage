@@ -20,6 +20,8 @@ module Vintage
     # Every file of the selected revision, whatever the page is limited to: what claims are checked against.
     getter stored : Array(Shown)
     getter claims : Array(Claims::Checked)
+    # The lines that claims point at outside the diff, read from Git. Empty while two revisions are compared.
+    getter peeks : Array(Peek::Found)
     getter? base_moved : Bool = false
     getter? truncated : Bool = false
     # The one file the page is limited to.
@@ -31,8 +33,12 @@ module Vintage
       @files = [] of Shown
       @stored = [] of Shown
       @claims = [] of Claims::Checked
+      @peeks = [] of Peek::Found
       load(file_id)
       @claims = Claims.check(Claim.where(review_id: @review.id.not_nil!).order(position: :asc).all, @stored)
+      if (selected = @selected) && !comparing?
+        @peeks = Peek.for(@repository, selected, @claims, @stored)
+      end
     end
 
     # The highest risk among the files on the page.

@@ -1,6 +1,7 @@
 /* Vintage design system. Hand-written: no build step.
    Rules: one typeface (mono only for code, paths and SHAs), panels without outlines,
-   colour only where it carries meaning (risk, agent identity, diff, code syntax, passed/failed).
+   colour only where it carries meaning (risk, agent identity, what reaches outside the diff, diff, code syntax,
+   passed/failed).
    The look: near-black or warm-white surfaces, hairlines, 32px controls, 10px cards, one accent. */
 
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/assets/fonts/inter.woff2") format("woff2"); }
@@ -22,6 +23,7 @@
   --ok: #4cc38a; --ok-bg: rgba(76, 195, 138, .11);
   --bad: #f5828a; --bad-bg: rgba(245, 130, 138, .11);
   --agent: #b7a3ff; --agent-bg: rgba(183, 163, 255, .12);
+  --reach: #6cb6ff; --reach-bg: rgba(108, 182, 255, .1);
   --scrim: rgba(4, 5, 6, .66);
   --bar: rgba(17, 19, 22, .8);
   --shade: 0 1px 0 rgba(255, 255, 255, .03) inset;
@@ -46,6 +48,7 @@
     --ok: #176c47; --ok-bg: rgba(23, 108, 71, .09);
     --bad: #b0222e; --bad-bg: rgba(176, 34, 46, .07);
     --agent: #5a3fcf; --agent-bg: rgba(90, 63, 207, .08);
+    --reach: #1b5fa6; --reach-bg: rgba(27, 95, 166, .07);
     --scrim: rgba(23, 24, 27, .32);
     --bar: rgba(255, 255, 255, .85);
     --shade: 0 1px 2px rgba(20, 22, 26, .05);
@@ -69,6 +72,7 @@
   --ok: #176c47; --ok-bg: rgba(23, 108, 71, .09);
   --bad: #b0222e; --bad-bg: rgba(176, 34, 46, .07);
   --agent: #5a3fcf; --agent-bg: rgba(90, 63, 207, .08);
+  --reach: #1b5fa6; --reach-bg: rgba(27, 95, 166, .07);
   --scrim: rgba(23, 24, 27, .32);
   --bar: rgba(255, 255, 255, .85);
   --shade: 0 1px 2px rgba(20, 22, 26, .05);
@@ -634,6 +638,58 @@ form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 
   .settings-nav a { min-height: 32px; margin: 0; padding: 0 10px; border-bottom: 0; border-radius: 7px; }
   .settings-nav a:hover { background: var(--raised); }
   .settings-nav a[aria-current="page"] { background: var(--raised-2); border-bottom: 0; }
+}
+
+/* Review page: a change that does more than it says. Three tiers, each with its own weight: the mismatch (the
+   risk hue, first on the page), what reaches outside the diff (the reach hue), and what to check before approving. */
+.brief-stack { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 60px; }
+.mismatch { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 16px 21px; border-radius: 10px; background: var(--hi-bg); box-shadow: inset 3px 0 0 var(--hi); scroll-margin-top: 60px; }
+.mismatch-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--hi); }
+.mismatch-title .icon { width: 16px; height: 16px; flex: none; }
+.mismatch-ask { padding: 10px 12px; border-radius: 8px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
+.claims.plain { border-top: 0; padding-top: 18px; }
+.impact { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.impact-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border-radius: 8px; background: var(--well); border: 1px solid var(--line); }
+.impact-part.reach { background: var(--reach-bg); border-color: color-mix(in srgb, var(--reach) 28%, transparent); }
+.impact-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.impact-part > .muted + .impact-title { margin-top: 6px; }
+.impact .claim { flex-wrap: nowrap; }
+.impact .claim > .mono { flex: none; font-size: 12px; }
+.tag.reach { color: var(--reach); }
+.dot.reach { background: var(--reach); }
+.file-link .why { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.file-link .why > .dot { flex: 0 0 6px; width: 6px; height: 6px; }
+.posture .panel-head { align-items: center; padding-bottom: 6px; }
+.posture .panel-text { padding-top: 0; }
+.posture .panel-text:last-of-type { padding-bottom: 4px; }
+.checks { margin: 0; padding: 4px 0 8px; list-style: none; }
+.check { display: flex; align-items: baseline; gap: 12px; padding: 7px 20px; scroll-margin-top: 104px; }
+.check > .mark { flex: 0 0 12px; width: 12px; height: 12px; align-self: center; border-radius: 3px; border: 1.5px solid var(--faint); }
+.check > label { display: flex; align-items: baseline; gap: 12px; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.check input { flex: none; width: 14px; height: 14px; margin: 0; align-self: center; accent-color: var(--solid); }
+.check.done [data-say] { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-3); }
+.check > .mono { flex: none; font-size: 12px; }
+.posture .panel-foot { align-items: center; }
+.peek { border-top: 1px solid color-mix(in srgb, var(--reach) 28%, transparent); scroll-margin-top: 104px; }
+.peek-head { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; padding: 9px 16px; font-size: 12px; background: var(--reach-bg); cursor: pointer; list-style: none; }
+.peek-head::-webkit-details-marker { display: none; }
+.peek-head::after { content: "Show"; flex: none; color: var(--reach); font-weight: 500; }
+.peek[open] > .peek-head::after { content: "Hide"; }
+.peek-head > .grow { min-width: 160px; }
+.peek:target > .peek-head, .peek-head:focus-visible { box-shadow: inset 2px 0 0 var(--reach); outline: none; }
+.peek > .diff { padding: 4px 0; }
+.diff-line.at { background: var(--reach-bg); box-shadow: inset 2px 0 0 var(--reach); }
+.diff-line.at > .n { color: var(--reach); font-weight: 600; }
+.ack { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--text); cursor: pointer; }
+.ack input { flex: none; width: 14px; height: 14px; margin: 2px 0 0; accent-color: var(--hi); }
+.btn.caution { border-color: color-mix(in srgb, var(--hi) 60%, transparent); background: var(--hi-bg); color: var(--hi); font-weight: 600; }
+.btn.caution:hover { border-color: var(--hi); background: var(--hi-bg); }
+.btn.agent.lead { border-color: var(--agent); background: var(--agent); color: var(--surface); font-weight: 600; }
+.btn.agent.lead:hover { background: var(--agent); opacity: .9; }
+@media (max-width: 640px) {
+  .mismatch { padding: 14px 16px 14px 17px; }
+  .check { padding-left: 16px; padding-right: 16px; }
+  .impact .claim { flex-wrap: wrap; }
 }
 
 /* The search for the commit a default branch started failing with, above the suspects it is choosing among. */

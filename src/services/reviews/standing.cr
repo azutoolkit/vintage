@@ -61,10 +61,19 @@ module Vintage
         nil
       end
 
-      # A revision may be approved in a batch when all of it is mechanical and it waits only for approvals
-      # that anyone with write access can give.
+      # Whether `revision` does more than its review says (`Intent`). Approving it then takes saying so:
+      # `ACKNOWLEDGED` in the approval form, checked by the endpoint that writes the approval.
+      def self.flagged?(review : Review, revision : Revision) : Bool
+        !Intent.refresh(revision, review).empty?
+      end
+
+      ACKNOWLEDGED = "1"
+      UNREAD       = "This revision does more than its review says. Tick that you have read that, then approve."
+
+      # A revision may be approved in a batch when all of it is mechanical, it waits only for approvals that
+      # anyone with write access can give, and it does nothing beyond what its review says.
       def self.batchable?(revision : Revision, status : Policy::Status) : Bool
-        Semantic::Risk.from(revision.risk).low? && !revision.risk.nil? && status.anyone_only?
+        Semantic::Risk.from(revision.risk).low? && !revision.risk.nil? && status.anyone_only? && !Intent.beyond?(revision)
       end
 
       def self.by(revision : Revision, user : User) : Approval?

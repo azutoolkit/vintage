@@ -23,12 +23,20 @@ narrows the list. `J` and `K` move between rows, `Enter` opens one.
 
 ## Read in this order
 
-1. **What changes** and **Why**: what the author says the change is for. A review without them says so:
+1. **Intent mismatch**, when there is one: a banner at the top says what the revision does beyond what the
+   review says, file by file. On an agent's review its button hands the agent the instruction to fix the
+   description or the diff.
+2. **What changes** and **Why**: what the author says the change is for. A review without them says so:
    read the diff with that in mind.
-2. **Claims**: each is "In the diff", with a link to its line, or "Not in the diff".
-3. **What the revision needs before it can land**: one line per requirement, with the rule that asks for it
+3. **Claims**, in up to three groups: **At lines this revision changes** (each links to its line),
+   **Outside the diff** (the author points at a line the revision does not change; the link opens those lines,
+   read from Git, under the file) and **Pointing at no line**. Vintage never marks a claim as true.
+4. **What the revision needs before it can land**: one line per requirement, with the rule that asks for it
    and, for a repository rule, the file it came from.
-4. **The files**, in the left column and in the page, grouped by risk:
+5. **Required carefulness**, when there is a mismatch or a claim outside the diff: what to check before
+   approving, each with a link to the place. The ticks are yours, kept in your browser; they are a reading aid.
+6. **The files**, in the left column and in the page, grouped by risk. A file the mismatch is about, or one with
+   lines the author points at outside the diff, says so under its name:
 
 | Group | Risk | Tags |
 | :--- | :--- | :--- |
@@ -39,6 +47,14 @@ narrows the list. `J` and `K` move between rows, `Enter` opens one.
 Mechanical files are folded. A line above the diff counts the risky hunks ("5 risky hunks to read closely");
 **Go to the first** jumps there, and `]` / `[` step through them. [Risk and tags](../../reference/risk-and-tags.md)
 says how each tag is decided.
+
+## Approve a change that does more than it says
+
+When the intent check found something, the approval button reads **Approve despite mismatch** and asks you to
+tick "I have read what v1 does beyond its description" first. Vintage refuses the approval without it, and
+leaves such a review out of **Approve all** in the inbox. Until the revision has its approvals, **Land when
+approved** is held: asking ahead is for changes that are what they say. The better way out is usually the
+banner's: have the description say what the change does, or have the change do only what it says.
 
 ## Compare revisions
 

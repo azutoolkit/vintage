@@ -6,6 +6,9 @@ module Vintage
       # The agent's repair of a change that did not land, when one was asked for.
       getter repair : AgentTask?
       getter? can_request : Bool
+      # Why the viewer cannot ask yet although they otherwise could: the revision does more than its review says
+      # and is not approved (`Queue.held`).
+      getter held : String?
       getter? can_cancel : Bool
       # What asking would do now: land at once, or wait for approvals.
       getter? ready : Bool
@@ -17,7 +20,9 @@ module Vintage
         @repair = AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::LANDING_REPAIRS).order(id: :desc).first
         open = review.open? && Queue.blocker(review, repository).nil?
         asked = !review.land_requested_at.nil?
-        @can_request = can_write && open && !standing.live? && (!asked || standing.stopped?)
+        requestable = can_write && open && !standing.live? && (!asked || standing.stopped?)
+        @held = requestable ? Queue.held(organization, review, repository) : nil
+        @can_request = requestable && @held.nil?
         @can_cancel = can_write && review.open? && (standing.live? || standing.state == "requested")
         @ready = open && Queue.refusal(organization, review, repository).nil?
         landed = standing.state == "landed" ? standing.entry.try(&.landed_sha) : nil
@@ -25,12 +30,12 @@ module Vintage
       end
 
       def shown? : Bool
-        !standing.state.in?("none", "off") || can_request?
+        !standing.state.in?("none", "off") || can_request? || !held.nil?
       end
 
       def headline : String
         {"landed" => "Landed", "testing" => "Testing", "queued" => "Queued", "failed" => "Did not land",
-         "conflict" => "Conflict", "requested" => "Waiting for approval"}.fetch(standing.state, "Not queued")
+         "conflict" => "Conflict", "requested" => "Waiting for approval"}.fetch(standing.state, held ? "Held by mismatch" : "Not queued")
       end
 
       def action(label : String) : String

@@ -17,8 +17,7 @@
     </p>
   </div>
   <div class="review-actions">
-  {% if threads.instruct %}<a class="btn agent large" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
-  {% if approval.shown and approval.can %}<form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary large" type="submit">Approve {{ approval.label }}</button></form>{% endif %}
+  {% if threads.instruct %}<a class="btn agent large{% if intent.shown and intent.findings | length > 0 %} lead{% endif %}" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
   {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
   </div>
 </header>
@@ -42,6 +41,7 @@
       <span class="mono name">{{ f.name }}</span>
       <span class="mono counts">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>
       {% if f.dir != "" %}<span class="mono dir">{{ f.dir }}</span>{% endif %}
+      {% if f.why != "" %}<span class="why">{% if f.flag %}<span class="dot hi" aria-hidden="true"></span>{% elif f.peeks | length > 0 %}<span class="dot reach" aria-hidden="true"></span>{% endif %}{{ f.why }}</span>{% endif %}
     </a>
     {% endfor %}
     {% endfor %}
@@ -58,34 +58,10 @@
 
     <p class="note agent" id="arrived" role="status" hidden><span class="grow" data-text></span><a class="btn small" data-compare href="{{ base }}">See what changed</a><a class="btn small" data-open href="{{ base }}">Open it</a></p>
 
-    <section class="panel brief" id="intent" aria-label="What this change is for" data-live="brief">
-      {% if review.intent != "" or review.why != "" %}
-      <div class="brief-grid">
-        <div class="col gap-8"><h2 class="cap">What changes</h2><p class="brief-text">{{ review.intent }}</p></div>
-        {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><p class="brief-why">{{ review.why }}</p></div>{% endif %}
-      </div>
-      {% else %}
-      <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
-      {% endif %}
-      {% if claims | length > 0 %}
-      <div class="claims">
-        <h2 class="cap">Claims by {{ review.author }}, checked against {% if revision %}{{ revision.label }}{% else %}the diff{% endif %}</h2>
-        <ol class="claim-list">
-          {% for c in claims %}
-          <li class="claim">
-            {% if c.in_diff %}<span class="state ok" title="The line this claim points at is part of this revision's diff."><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>In the diff</span>
-            {% else %}<span class="state unsure" title="{% if c.where != "" %}{{ c.where }} is not part of this revision's diff.{% else %}This claim points at no line.{% endif %} Check it yourself."><svg class="icon waiting" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>Not in the diff</span>{% endif %}
-            <span class="grow">{{ c.body }}</span>
-            {% if c.href != "" %}<a class="link mono" href="{{ c.href }}">{{ c.where }}</a>{% elif c.where != "" %}<span class="mono muted">{{ c.where }}</span>{% endif %}
-          </li>
-          {% endfor %}
-        </ol>
-      </div>
-      {% endif %}
-      {% if intent.shown %}
-      {% if intent.findings | length > 0 %}
-      <div class="claims" id="beyond-intent">
-        <h2 class="cap">Beyond what it says, in {{ intent.label }}</h2>
+    <div class="brief-stack" id="intent" data-live="brief">
+      {% if intent.shown and intent.findings | length > 0 %}
+      <section class="mismatch" id="mismatch" role="status" aria-labelledby="mismatch-title">
+        <h2 class="mismatch-title" id="mismatch-title"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2.2 14.2 13H1.8Z"/><path d="M8 6.6v3.2M8 11.6v.1"/></svg>Intent mismatch in {{ intent.label }}</h2>
         <ul class="claim-list">
           {% for finding in intent.findings %}
           <li class="claim">
@@ -96,28 +72,88 @@
           {% endfor %}
         </ul>
         <p class="muted">Checked by rules against the review's words and the classifier's tags. Say what the change does, or split it.</p>
-      </div>
-      {% else %}
-      <p class="intent-match muted">Matches what it says (checked by rules).</p>
+        {% if threads.instruct %}
+        <details class="reveal">
+          <summary class="btn small agent">Instruct {{ threads.agent }} to fix the description or the diff</summary>
+          <form class="reveal-body col gap-8" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
+            <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="mode" value="instruct"><input type="hidden" name="body" value="{{ intent.instruction }}">
+            <p class="mismatch-ask">{{ intent.instruction }}</p>
+            <div class="row gap-8 wrap"><button class="btn small agent" type="submit">Send to {{ threads.agent }}</button><a class="link" href="#thread-body">Write your own</a></div>
+          </form>
+        </details>
+        {% endif %}
+      </section>
       {% endif %}
-      {% endif %}
+      <section class="panel brief" aria-label="What this change is for">
+        {% if review.intent != "" or review.why != "" %}
+        <div class="brief-grid">
+          <div class="col gap-8"><h2 class="cap">{% if intent.shown and intent.findings | length > 0 %}What it says it changes{% else %}What changes{% endif %}</h2><p class="brief-text">{{ review.intent }}</p></div>
+          {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><p class="brief-why">{{ review.why }}</p></div>{% endif %}
+        </div>
+        {% else %}
+        <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
+        {% endif %}
+        {% if claims.any %}
+        <div class="claims">
+          <h2 class="cap">Claims by {{ review.author }}, checked against {% if revision %}{{ revision.label }}{% else %}the diff{% endif %}</h2>
+          <div class="impact">
+            {% if claims.changed | length > 0 %}
+            <div class="impact-part">
+              <h3 class="impact-title">At lines this revision changes <span class="count">{{ claims.changed | length }}</span></h3>
+              <ol class="claim-list">
+                {% for c in claims.changed %}
+                <li class="claim"><span class="grow">{{ c.body }}</span><a class="link mono" title="The line this claim points at is part of this revision's diff. Vintage checks nothing else about it." href="{{ c.href }}">{{ c.where }}</a></li>
+                {% endfor %}
+              </ol>
+            </div>
+            {% endif %}
+            {% if claims.outside | length > 0 or claims.unanchored | length > 0 %}
+            <div class="impact-part{% if claims.outside | length > 0 %} reach{% endif %}">
+              {% if claims.outside | length > 0 %}
+              <h3 class="impact-title"><span class="tag reach">Outside the diff</span> <span class="count">{{ claims.outside | length }}</span></h3>
+              <ol class="claim-list">
+                {% for c in claims.outside %}
+                <li class="claim"><span class="grow">{{ c.body }}</span>{% if c.peek != "" %}<a class="link mono" href="{{ c.peek }}" data-peek title="{{ c.where }} is not part of this revision's diff. Open the lines it points at.">{{ c.where }}</a>{% else %}<span class="mono muted" title="{{ c.where }} is not part of this revision's diff.">{{ c.where }}</span>{% endif %}</li>
+                {% endfor %}
+              </ol>
+              <p class="muted">The author says these lines are affected. They are not in the diff: check them yourself.</p>
+              {% endif %}
+              {% if claims.unanchored | length > 0 %}
+              <h3 class="impact-title">Pointing at no line <span class="count">{{ claims.unanchored | length }}</span></h3>
+              <ol class="claim-list">
+                {% for c in claims.unanchored %}
+                <li class="claim"><span class="grow">{{ c.body }}</span></li>
+                {% endfor %}
+              </ol>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+        {% if intent.shown and intent.findings | length == 0 %}
+        <p class="intent-match muted">Matches what it says (checked by rules).</p>
+        {% endif %}
+      </section>
       {% if approval.shown and approval.lines | length > 0 %}
-      <div class="claims">
-        <h2 class="cap">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% else %}What {{ approval.label }} needs before it can land{% endif %}</h2>
-        <ul class="claim-list">
-          {% for n in approval.lines %}
-          <li class="need plain{% if n.met %} met{% endif %}">
-            <span class="mark" aria-hidden="true"></span>
-            <span class="col gap-4 grow"><span>{{ n.sentence }}</span>
-              {% if n.unknown != "" %}<span class="t-hi">{{ n.unknown }}</span>{% endif %}</span>
-            <span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · <span class="mono">{{ n.source }}</span>{% endif %}</span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% for problem in approval.problems %}<p class="t-hi">{{ problem }}</p>{% endfor %}
-      </div>
+      <section class="panel" aria-labelledby="needs-title">
+        <div class="claims plain">
+          <h2 class="cap" id="needs-title">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% else %}What {{ approval.label }} needs before it can land{% endif %}</h2>
+          <ul class="claim-list">
+            {% for n in approval.lines %}
+            <li class="need plain{% if n.met %} met{% endif %}">
+              <span class="mark" aria-hidden="true"></span>
+              <span class="col gap-4 grow"><span>{{ n.sentence }}</span>
+                {% if n.unknown != "" %}<span class="t-hi">{{ n.unknown }}</span>{% endif %}</span>
+              <span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · <span class="mono">{{ n.source }}</span>{% endif %}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% for problem in approval.problems %}<p class="t-hi">{{ problem }}</p>{% endfor %}
+        </div>
+      </section>
       {% endif %}
-    </section>
+    </div>
 
     {% if not revision %}
     <section class="panel"><div class="empty"><h2 class="h2">No revision yet</h2><p class="lead">This review has no commit to show.</p></div></section>
@@ -139,7 +175,21 @@
     <section class="panel"><div class="empty"><h2 class="h2">No files changed</h2><p class="lead">{{ revision.label }} has the same content as <span class="mono">{{ review.target }}</span>.</p></div></section>
     {% endif %}
 
-    {% if stepper.total > 0 %}
+    {% if posture.shown %}
+    <section class="panel posture" aria-labelledby="posture-title">
+      <div class="panel-head"><h2 class="h2" id="posture-title">Required carefulness</h2>
+        <span class="row gap-8">{% if posture.level != "" %}<span class="chip hi">{{ posture.level }}</span>{% endif %}<span class="muted" data-checked hidden></span></span></div>
+      {% if posture.summary != "" %}<p class="panel-text muted">{{ posture.summary }}. Before approving:</p>{% endif %}
+      <ol class="checks" data-checks="{{ posture.key }}">
+        {% for c in posture.checks %}
+        <li class="check" id="{{ c.id }}"><span class="mark" aria-hidden="true"></span><span class="grow" data-say>{{ c.sentence }}</span>{% if c.href != "" %}<a class="link mono" href="{{ c.href }}"{% if c.peek %} data-peek{% endif %}>{{ c.where }}</a>{% endif %}</li>
+        {% endfor %}
+      </ol>
+      {% if stepper.total > 0 %}
+      <p class="panel-foot row gap-12"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
+      {% endif %}
+    </section>
+    {% elif stepper.total > 0 %}
     <p class="note stepbar"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
     {% endif %}
     {% if files | length > 0 %}
@@ -155,9 +205,26 @@
       {% elif f.empty %}<p class="file-note">{% if f.change == "Renamed" %}Moved without changes.{% elif f.change == "Copied" %}Copied without changes.{% else %}No lines changed.{% endif %}</p>
       {% elif not f.drawn %}<p class="file-note"><a class="link" href="{{ f.alone }}">Show this file</a> · {{ f.additions + f.deletions }} changed lines</p>
       {% else %}{{ f.html | safe }}{% endif %}
+      {% for p in f.peeks %}
+      <details class="peek" id="{{ p.id }}">
+        <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.where }}</span></summary>
+        {{ p.html | safe }}
+      </details>
+      {% endfor %}
     </details>
     {% endfor %}
     </div>
+    {% endif %}
+    {% if elsewhere | length > 0 %}
+    <section class="panel" id="outside" aria-labelledby="outside-title">
+      <div class="panel-head"><h2 class="h2" id="outside-title">Outside the diff</h2><span class="muted">Lines the author points at in files this page does not show as changed</span></div>
+      {% for p in elsewhere %}
+      <details class="peek" id="{{ p.id }}">
+        <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.full }}</span></summary>
+        {{ p.html | safe }}
+      </details>
+      {% endfor %}
+    </section>
     {% endif %}
     {% endif %}
 
@@ -246,8 +313,13 @@
       {% if approval.uncounted != "" %}<p class="panel-text muted">{{ approval.uncounted }}</p>{% endif %}
       <div class="panel-foot col gap-8">
         {% if approval.can %}
-        <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
-          <button class="btn primary large wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button></form>
+        <form class="col gap-8" action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
+          {% if approval.flagged %}
+          <label class="ack"><input type="checkbox" name="acknowledged" value="1" required><span>I have read what {{ approval.label }} does beyond its description.</span></label>
+          <button class="btn large wide caution" type="submit" data-command="Approve {{ approval.label }} despite the mismatch" data-key="a">Approve despite mismatch</button>
+          {% else %}
+          <button class="btn primary large wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button>
+          {% endif %}</form>
         {% elif approval.mine %}
         <form action="{{ base }}/approvals/withdraw" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
           <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
@@ -310,8 +382,9 @@
     {% if landing.shown %}
     <section class="panel" id="landing" aria-labelledby="landing-title">
       <div class="panel-head"><h2 class="h2" id="landing-title">Landing</h2>
-        <span class="chip {% if landing.state == "landed" %}ok{% elif landing.state == "failed" or landing.state == "conflict" %}hi{% else %}waiting{% endif %}">{{ landing.headline }}</span></div>
+        <span class="chip {% if landing.state == "landed" %}ok{% elif landing.state == "failed" or landing.state == "conflict" or landing.held != "" %}hi{% else %}waiting{% endif %}">{{ landing.headline }}</span></div>
       {% if landing.sentence != "" %}<p class="panel-text" role="status">{{ landing.sentence }}</p>{% endif %}
+      {% if landing.held != "" %}<p class="panel-text muted" role="status">{{ landing.held }}</p>{% endif %}
       {% if landing.checks | length > 0 %}
       <ul class="needs">
         {% for c in landing.checks %}
@@ -325,6 +398,7 @@
       {% endif %}
       {% if landing.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
       <div class="panel-foot row gap-8">
+        {% if landing.held != "" %}<button class="btn" type="button" disabled>{{ landing.action }}</button>{% endif %}
         {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
         {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
         {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small danger" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
@@ -399,7 +473,8 @@
 {% if approval.shown and approval.can %}
 <div class="approve-bar">
   <span class="grow muted">{{ approval.note }}</span>
-  <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit">Approve {{ approval.label }}</button></form>
+  {% if approval.flagged %}<a class="btn caution" href="#approval">Approve despite mismatch</a>
+  {% else %}<form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit">Approve {{ approval.label }}</button></form>{% endif %}
 </div>
 {% endif %}
 </div>
