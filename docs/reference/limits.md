@@ -73,6 +73,8 @@ description: Every size, count and time limit in Vintage, in one place.
 | Instructions per thread | 3; then a person takes it |
 | Repairs per review after a failed landing | 3 |
 | Repairs per review after a failed proof | 3, counted apart from landing's |
+| Proved landings a policy may ask an agent to earn trust with (`trust.after`) | 1 to 100 |
+| Strikes shown on an agent's page | The 5 newest |
 | Progress line | 300 characters |
 | Request body | 1 MB |
 | "Online" after the last call | 2 minutes |

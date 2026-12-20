@@ -46,6 +46,9 @@ policy: one approval from anyone with write access.
 | `rules[].require.approvals` | number | How many approvals. With a team: 1 to 10. Without: 0 to 10, and 0 means nothing is needed. Default 1 |
 | `rules[].require.supervisor_counts` | `true` or `false` | Whether the approval of the supervisor of the agent that wrote the change counts for this team. Default `false` |
 | `rules[].require.proof` | `true` or `false` | Whether the change must also be proved: its latest revision needs a proof that passed (see [Prove a change](../how-to/agents/prove-a-change.md)). A change that declares no proof cannot meet it. Default `false` |
+| `rules[].trust` | mapping | Organization rules without a team only. Lowers what the rule asks of a proved change from an agent that has earned trust (see [Earned autonomy](../explanation/earned-autonomy.md)) |
+| `rules[].trust.approvals` | 0 to one less than `require.approvals` | The approvals such a change needs from this rule instead |
+| `rules[].trust.after` | 1 to 100 | How many proved changes the agent must have landed since it last lost trust |
 
 `paths` and `tags` given together must both hold **in the same file**. A list of one may be written as plain
 text.
@@ -80,6 +83,24 @@ rules:
       proof: true
 ```
 
+5. When the rule that decided the approvals from anyone with write access has `trust`, a change gets its
+   `trust.approvals` instead when all of these hold: the change was opened by an agent; its latest revision is
+   proved; it is not of high risk (no security-sensitive or public API change); and the agent has landed
+   `trust.after` proved changes since it last lost trust. Teams are never relaxed, and a repository rule that
+   raises the count takes the trust away.
+
+```yaml
+rules:
+  - name: trusted-agents
+    when:
+      only_tags: [internal_logic, test_only]
+    require:
+      approvals: 1
+    trust:
+      approvals: 0
+      after: 5
+```
+
 ## A repository's file
 
 `.vintage/policy.yml` is read **at the commit the change started from**, not from the change itself.
@@ -88,6 +109,7 @@ rules:
 - A repository rule without a team applies only when it asks for more approvals than the organization does.
 - A repository rule may ask for a proof the organization does not.
 - A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
+- A repository rule cannot say `trust`: the file is refused.
 - A file that cannot be used is left out, and the review says so.
 
 ## Strict reading

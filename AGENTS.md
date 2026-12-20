@@ -148,6 +148,11 @@ Read it there instead of answering from memory: these libraries change between r
   (they run on CI's landing pattern) and unpublished once it is decided. A revision has at most one proof; starting
   one stops the review's earlier live ones. A failed proof hands the agent a task of kind `proof`, counted apart
   from the landing repairs (`AgentTask::LANDING_REPAIRS`).
+- Trust is decided only by `Agents::Trust` (`applies?`, from the stored `Requirements#trust`, the proof and the
+  agent's record), and strikes are written only by `Trust.strike`/`withdraw`, each telling the supervisor. Trust
+  never relaxes a team, a change of high risk, a person's review or a repository rule; `trust` in a repository's
+  policy file is refused. A new kind of strike gets a constant in `AgentStrike`, a sentence in `Notify::Lines`
+  and words on the agent page.
 - GitHub is written to only through `Vintage::GitHub::Api` (the fake in `spec/support/fake_github.cr` implements every
   method), and a pull request only by `PullRequests::Publish`, for a repository whose `pull_requests` switch is on.
   It is triggered by `Live.review` (kinds in `PullRequests::KINDS`), is safe to repeat (it compares a digest of what
