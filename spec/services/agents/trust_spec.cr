@@ -107,6 +107,8 @@ describe Vintage::Agents::Trust do
     standing(yard).earned.should eq 1
 
     revert = Vintage::Landing::Revert.new(yard.organization, yard.repository).open(sha, yard.ben)
+    # main is not failing, so the revert does not say it was.
+    revert.why.should eq "@ben asked to take it back out of main. The change can come back as a new review."
     Vintage::Reviews::Approve.give(revert, Vintage::Landing::Queue.target(revert).not_nil!, yard.ana)
     landed?(revert).should be_true
 

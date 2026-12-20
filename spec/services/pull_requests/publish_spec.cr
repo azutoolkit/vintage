@@ -125,8 +125,8 @@ describe Vintage::PullRequests::Publish do
   it "names the revision it judges, not a later one that could not be read" do
     yard = yard()
     review = opened(yard)
-    # Asking again with nothing new pushed fails: v2 is not a revision anyone can review.
-    Vintage::Reviews::Submit.new.revise(fresh(review), Fixtures.author(yard.ana))
+    # A branch that was never pushed cannot be read: v2 is not a revision anyone can review.
+    Vintage::Reviews::Submit.new.revise(fresh(review), Fixtures.author(yard.ana), "not-pushed")
     Revision.where(review_id: review.id.not_nil!).order(number: :asc).all.map(&.state).should eq [Revision::READY, Revision::FAILED]
 
     pull(yard).body.should contain "· v1 ·"

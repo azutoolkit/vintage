@@ -46,12 +46,22 @@ module Vintage
         @mirror.publish(remote, reverted, head)
         review = Reviews::Submit.new.open(@repository, author, title, head,
           intent: "Takes #{sha[0, 7]} back out of #{branch}.",
-          why: "#{branch} started failing with it. The change can come back as a new review once it is fixed.").review
+          why: why(sha, branch, user)).review
         Feed.add(@repository, "revert", "#{review.label} reverts #{sha[0, 7]}, opened by #{user.handle}.", review)
         Queue.request(@organization, Review.find!(review.id.not_nil!), @repository, user.handle)
         review
       rescue ex : Reviews::Refused
         raise Refused.new(ex.message)
+      end
+
+      # The reason the revert gives: the branch's own failure when CI points at this commit, else who asked.
+      private def why(sha : String, branch : String, user : User) : String
+        health = Health.of(Board.commits(@repository))
+        if health.failing? && health.suspects.any? { |suspect| suspect.sha == sha }
+          "#{branch} started failing with it. The change can come back as a new review once it is fixed."
+        else
+          "#{user.handle} asked to take it back out of #{branch}. The change can come back as a new review."
+        end
       end
     end
   end

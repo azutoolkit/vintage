@@ -42,7 +42,8 @@ module Vintage
                raise Failed.new("This change shares no history with “#{review.base_ref}”")
         raise Failed.new("Everything on #{revision.requested_ref} is already in “#{review.base_ref}”") if base == head
         if kept = Revision.where(review_id: review.id.not_nil!, head_sha: head, state: Revision::READY).first?
-          return merge(revision, kept, review) if repeats_a_notice?(revision, kept, review)
+          return merge(revision, kept, review, take_author: true) if repeats_a_notice?(revision, kept, review)
+          return merge(revision, kept, review, take_author: false) if asked_for_the_branch?(revision, review)
           raise Failed.new("Commit #{head[0, 7]} is already a revision of #{review.label}")
         end
 
@@ -64,12 +65,19 @@ module Vintage
         Reviews::Submit.noticed?(review, kept) || Reviews::Submit.noticed?(review, revision)
       end
 
-      # One commit is one revision: `revision` goes, and `kept` belongs to whoever submitted it.
-      private def merge(revision : Revision, kept : Revision, review : Review) : Nil
+      # Someone asked for the tip of the review's branch ("Check for new commits") and it has not moved: there
+      # is nothing new, so no revision is added and nothing failed.
+      private def asked_for_the_branch?(revision : Revision, review : Review) : Bool
+        revision.requested_ref == review.source_ref
+      end
+
+      # One commit is one revision: `revision` goes. `kept` belongs to whoever submitted it when they named
+      # its commit after Vintage noticed it (`take_author`); a request for an unmoved branch leaves it as it was.
+      private def merge(revision : Revision, kept : Revision, review : Review, take_author : Bool) : Nil
         id = revision.id.not_nil!
         VintageDB.transaction do
           AgentTask.where(result_revision_id: id).update_all(result_revision_id: kept.id.not_nil!)
-          unless Reviews::Submit.noticed?(review, revision)
+          if take_author && !Reviews::Submit.noticed?(review, revision)
             Revision.where(id: kept.id.not_nil!).update_all(author_name: revision.author_name, updated_at: Time.utc)
           end
           Revision.where(id: id).delete_all

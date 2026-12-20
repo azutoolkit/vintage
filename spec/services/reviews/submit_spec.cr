@@ -94,6 +94,23 @@ describe Vintage::Reviews::Submit do
     Review.find!(review.id).revision_count.should eq 2
   end
 
+  it "adds nothing when asked for the branch's tip and the branch has not moved" do
+    mchen, organization, repository, workshop = setup
+    first = workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")
+    submit = Vintage::Reviews::Submit.new
+    review = submit.open(repository, Fixtures.author(mchen), "A", "feature").review
+    olga = Fixtures.user("olga")
+
+    result = submit.revise(Review.find!(review.id), Fixtures.author(olga))
+
+    result.revision.number.should eq 1
+    revisions = Revision.where(review_id: review.id.not_nil!).all
+    revisions.map(&.head_sha).should eq [first]
+    revisions.map(&.state).should eq [Revision::READY]
+    revisions.first.author_name.should eq "mchen"
+    Review.find!(review.id).revision_count.should eq 1
+  end
+
   it "says why a revision could not be read" do
     mchen, organization, repository, workshop = setup
     workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")
@@ -110,10 +127,6 @@ describe Vintage::Reviews::Submit do
 
     unrelated = submit.open(repository, author, "Orphan", "orphan").revision
     Revision.find!(unrelated.id).error.not_nil!.should contain "shares no history"
-
-    review = submit.open(repository, author, "A", "feature").review
-    same = submit.revise(Review.find!(review.id), author).revision
-    Revision.find!(same.id).error.not_nil!.should contain "already a revision"
 
     gone = submit.open(repository, author, "Unknown commit", "0123456789abcdef0123456789abcdef01234567").revision
     Revision.find!(gone.id).error.not_nil!.should contain "Push it first"
