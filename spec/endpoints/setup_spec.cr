@@ -11,6 +11,7 @@ describe "first-run setup" do
     page.body.should contain "Create the GitHub App"
     page.body.should contain %(action="/setup")
     page.body.should_not contain "Install on GitHub"
+    page.body.should contain %(<h2 class="h2 is-next">Connect your first agent</h2>)
   end
 
   it "hands the browser a manifest form for GitHub, for the organization that was named" do
@@ -110,6 +111,8 @@ describe "first-run setup" do
     page = Web.html("/setup")
     page.body.should contain "First sync"
     page.body.should contain "1 repository"
+    page.body.should match(/<li class="step is-current"><span class="step-n" aria-hidden="true">4<\/span>\s*<div class="col gap-12 grow">\s*<div class="col gap-4"><h2 class="h2">Connect your first agent/)
+    page.body.should contain %(href="/login">Sign in with GitHub</a>)
   end
 
   it "survives an installation id GitHub does not know" do

@@ -2,7 +2,7 @@
 {% block title %}Set up{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="col gap-4"><h1 class="h1">Set up Vintage</h1><p class="lead">Three steps. The first two happen on GitHub; Vintage brings you back after each one.</p></div>
+<div class="col gap-4"><h1 class="h1">Set up Vintage</h1><p class="lead">Four steps. The first two happen on GitHub; Vintage brings you back after each one.</p></div>
 {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
 <div class="split">
@@ -53,7 +53,6 @@
       <div class="col gap-12 grow">
         <div class="col gap-4"><h2 class="h2">First sync <span class="cap t-ok">Done</span></h2>
           <p class="muted">{{ repositories }} {% if repositories == 1 %}repository{% else %}repositories{% endif %} and {{ members }} {% if members == 1 %}member{% else %}members{% endif %} are in.</p></div>
-        <div>{% if viewer %}<a class="btn primary" href="/orgs">Open Vintage</a>{% else %}<a class="btn primary" href="/login">Sign in with GitHub</a>{% endif %}</div>
       </div></li>
     {% elif organizations > 0 %}
     <li class="step is-current"><span class="step-n" aria-hidden="true">3</span>
@@ -62,6 +61,17 @@
     {% else %}
     <li class="step"><span class="step-n" aria-hidden="true">3</span>
       <div class="col gap-4 grow"><h2 class="h2 is-next">First sync</h2><p class="muted">Vintage reads the repositories, members and teams you allowed.</p></div></li>
+    {% endif %}
+    {% if organizations > 0 and synced == organizations %}
+    <li class="step is-current"><span class="step-n" aria-hidden="true">4</span>
+      <div class="col gap-12 grow">
+        <div class="col gap-4"><h2 class="h2">Connect your first agent</h2>
+          <p class="muted">In Settings, Agents: create an agent, copy its token, and add Vintage to it as an MCP server. People can start reviewing now; an agent can be connected at any time.</p></div>
+        <div>{% if viewer %}<a class="btn primary" href="/orgs">Open Vintage</a>{% else %}<a class="btn primary" href="/login">Sign in with GitHub</a>{% endif %}</div>
+      </div></li>
+    {% else %}
+    <li class="step"><span class="step-n" aria-hidden="true">4</span>
+      <div class="col gap-4 grow"><h2 class="h2 is-next">Connect your first agent</h2><p class="muted">Give a coding agent its own token and let it submit changes for review.</p></div></li>
     {% endif %}
   </ol>
 

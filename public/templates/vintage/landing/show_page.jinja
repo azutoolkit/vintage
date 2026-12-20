@@ -136,7 +136,7 @@
 
   <aside class="split-aside col gap-16" aria-label="{{ repository.branch }}" data-live="branch">
     <section class="panel" aria-labelledby="branch-title">
-      <div class="panel-head"><div class="col gap-2"><h2 class="h2 mono" id="branch-title">{{ repository.branch }}</h2>
+      <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="branch-title"><span class="mono">{{ repository.branch }}</span>, newest first</h2>
         <span class="row gap-6 muted"><span class="dot {{ health.dot }}" aria-hidden="true"></span><span>{{ health.text }}</span></span></div></div>
       {% if commits | length > 0 %}
       <ol class="commits">
