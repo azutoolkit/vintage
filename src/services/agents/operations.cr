@@ -59,7 +59,16 @@ module Vintage
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
           latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
-          review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest))
+          review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest))
+      end
+
+      private def trust_info(review : Review, latest : Revision?) : Views::TrustInfo?
+        agent = review.agent_id || return
+        offer = Trust.offer(organization) || return
+        needed = offer.trust.not_nil!.after
+        record = Trust.of(agent)
+        applies = latest.try { |revision| Reviews::Standing.of(organization, revision) }.try(&.trusted?) || false
+        Views::TrustInfo.new(offer.name, record.earned, needed, record.trusted?(needed), applies)
       end
 
       private def proof_info(review : Review, latest : Revision?) : Views::ProofInfo?

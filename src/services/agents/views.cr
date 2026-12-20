@@ -52,10 +52,16 @@ module Vintage
         include JSON::Serializable
       end
 
+      # The trust the policy offers the review's agent: `earned` proved landings since its last strike, of `needed`;
+      # `applies` when it lowered what the latest revision needs.
+      record TrustInfo, rule : String, earned : Int32, needed : Int32, trusted : Bool, applies : Bool do
+        include JSON::Serializable
+      end
+
       record Feedback, review : String, number : Int32, title : String, status : String, repository : String,
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
         policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
-        pull_request_url : String? = nil, proof : ProofInfo? = nil do
+        pull_request_url : String? = nil, proof : ProofInfo? = nil, trust : TrustInfo? = nil do
         include JSON::Serializable
       end
 

@@ -43,6 +43,18 @@ module Vintage
         result
       end
 
+      # The organization's rule that offers trust, when its policy has one: the first, as the engine reads them.
+      def self.offer(organization : Organization) : Policy::Rule?
+        Policy::Document.parse(organization.policy).rules.find(&.trust)
+      rescue Policy::Invalid
+        nil
+      end
+
+      # The newest strikes against an agent.
+      def self.strikes(agent_id : Int64, limit : Int32 = 5) : Array(AgentStrike)
+        AgentStrike.where(agent_id: agent_id).order(id: :desc).limit(limit).all
+      end
+
       def self.of(agent_id : Int64) : Record
         self.for([agent_id])[agent_id]? || Record.none(agent_id)
       end

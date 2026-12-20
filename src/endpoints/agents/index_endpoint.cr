@@ -15,7 +15,7 @@ module Vintage
       # A token is shown on the first page after it was made, and never again.
       token = live ? nil : Session.session.flash["agent_token"]?
       Agents::IndexPage.new(shell(user, organization, "settings", access), organization, organization_admin?(organization),
-        index_request.agent.downcase, token, live ? {} of String => String : flash_messages)
+        index_request.agent.downcase, token, live ? {} of String => String : flash_messages, user.github_id)
     end
   end
 end

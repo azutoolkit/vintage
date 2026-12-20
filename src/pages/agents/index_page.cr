@@ -14,8 +14,14 @@ module Vintage
       "vintage_request_land"        => "Ask for a review to be landed once its policy is satisfied",
     }
 
+    STRIKES = {
+      AgentStrike::REVERT    => "was reverted",
+      AgentStrike::RED       => "turned the default branch red",
+      AgentStrike::WITHDRAWN => "withdrawn",
+    }
+
     def initialize(@shell : Shell::Data, @organization : Organization, @admin : Bool, @selected : String,
-                   @token : String?, @messages : Hash(String, String))
+                   @token : String?, @messages : Hash(String, String), @viewer : Int64? = nil)
     end
 
     def render_html : String
@@ -121,6 +127,35 @@ module Vintage
         "command"    => "claude mcp add --transport http vintage \\\n  #{Address.mcp} \\\n  --header \"Authorization: Bearer #{shown}\"",
         "config"     => config(shown),
         "action"     => "#{base}/#{agent.name}",
+        "trust"      => trust(agent),
+      }
+    end
+
+    # How far the agent is from the trust the policy offers, its last strikes, and whether the viewer may take
+    # the trust away (owners and the agent's supervisor).
+    private def trust(agent : Agent)
+      id = agent.id.not_nil!
+      record = Agents::Trust.of(id)
+      offer = Agents::Trust.offer(@organization)
+      after = offer.try(&.trust).try(&.after) || 0
+      labels = Review.where(id: Agents::Trust.strikes(id).compact_map(&.review_id)).all.to_h { |review| {review.id.not_nil!, review} }
+      {
+        "offered"   => !offer.nil?,
+        "rule"      => offer.try(&.name) || "",
+        "earned"    => record.earned,
+        "after"     => after,
+        "trusted"   => !offer.nil? && record.trusted?(after),
+        "approvals" => offer.try(&.trust).try(&.approvals) || 0,
+        "strikes"   => Agents::Trust.strikes(id).map do |strike|
+          review = strike.review_id.try { |rid| labels[rid]? }
+          {
+            "what" => strike.kind == AgentStrike::WITHDRAWN ? "Withdrawn by @#{strike.by_login}" : "#{review.try(&.label) || "A change"} #{STRIKES[strike.kind]? || strike.kind}",
+            "href" => review ? "/#{@organization.slug}/reviews/#{review.number}" : "",
+            "sha"  => strike.sha.try(&.[0, 7]) || "",
+            "at"   => strike.created_at,
+          }
+        end,
+        "can_withdraw" => agent.active? && (@admin || @viewer == agent.supervisor_github_id) && record.earned > 0,
       }
     end
 

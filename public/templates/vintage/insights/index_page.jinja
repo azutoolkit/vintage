@@ -43,6 +43,7 @@
       <span><span class="strong{% if landings.stopped > 0 %} t-hi{% endif %}">{{ landings.stopped }}</span> did not land{% if landings.share != "" %} <span class="muted">({{ landings.share }}%)</span>{% endif %}</span>
       <span><span class="strong">{{ landings.cancelled }}</span> taken out of the queue</span>
       {% if landings.proved > 0 %}<span><span class="strong t-ok">{{ landings.proved }}</span> landed proved{% if landings.proved_share != "" %} <span class="muted">({{ landings.proved_share }}% of those landed)</span>{% endif %}</span>{% endif %}
+      {% if landings.trusted > 0 %}<span><span class="strong">{{ landings.trusted }}</span> landed on trust <span class="muted">(no approval needed)</span></span>{% endif %}
     </div>
     {% if landings.reasons | length > 0 %}
     <div class="list-head wide-only" aria-hidden="true"><span class="grow">Why it did not land</span><span class="w-96">Times</span><span class="w-120">Latest</span></div>

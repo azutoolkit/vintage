@@ -152,6 +152,26 @@
       {% else %}
       <div class="agent-step" data-live="first-call"><span class="muted">Nothing to connect while the token is revoked.</span></div>
       {% endif %}
+
+      <div class="agent-step" data-live="trust">
+        <h3 class="cap">Earned trust</h3>
+        {% set tr = detail.trust %}
+        {% if not tr.offered %}
+        <span class="muted">The policy offers no trust: every change needs its approvals. A rule with <span class="mono">trust</span> lets a proved change from an agent with a clean record need fewer.</span>
+        {% elif tr.trusted %}
+        <p class="note ok" role="status"><span class="dot ok" aria-hidden="true"></span><span>Trusted under rule “{{ tr.rule }}”: {{ tr.earned }} proved change{% if tr.earned != 1 %}s{% endif %} landed since its last strike. Its proved changes need {% if tr.approvals == 0 %}no approval{% else %}{{ tr.approvals }} approval{% if tr.approvals != 1 %}s{% endif %}{% endif %} from that rule.</span></p>
+        {% else %}
+        <span>{{ tr.earned }} of {{ tr.after }} proved landings to earn trust under rule “{{ tr.rule }}”.</span>
+        {% endif %}
+        {% if tr.strikes | length > 0 %}
+        <ul class="needs">
+          {% for s in tr.strikes %}<li class="row between"><span>{% if s.href != "" %}<a class="link" href="{{ s.href }}">{{ s.what }}</a>{% else %}{{ s.what }}{% endif %}{% if s.sha != "" %} <span class="mono muted">{{ s.sha }}</span>{% endif %}</span>{% if s.at %}<span class="muted">{{ s.at | time_ago }}</span>{% endif %}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if tr.can_withdraw %}
+        <form action="{{ detail.action }}/trust/withdraw" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit">Withdraw trust</button></form>
+        {% endif %}
+      </div>
     </section>
     {% elif agents | length > 0 %}
     <section class="panel split-aside agent-side" aria-label="How to connect">

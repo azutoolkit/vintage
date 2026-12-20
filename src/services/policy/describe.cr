@@ -32,6 +32,10 @@ module Vintage
       def self.then(rule : Rule) : String
         text = approvals(rule.team, rule.approvals)
         text += rule.approvals == 0 ? ", but a proved revision" : ", and a proved revision" if rule.proof
+        rule.trust.try do |trust|
+          fewer = trust.approvals == 0 ? "no approval" : "#{trust.approvals} approval#{trust.approvals == 1 ? "" : "s"}"
+          text += "; #{fewer} for a proved change from an agent that has landed #{trust.after} proved change#{trust.after == 1 ? "" : "s"} since it last lost trust"
+        end
         text + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
       end
 

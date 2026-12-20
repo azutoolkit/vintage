@@ -33,8 +33,10 @@ module Vintage
 
     record Reason, kind : String, count : Int32, latest : Review?
 
-    # `proved` counts the landings whose revision was proved.
-    record Landings, landed : Int32, stopped : Int32, cancelled : Int32, reasons : Array(Reason), proved : Int32 = 0 do
+    # `proved` counts the landings whose revision was proved; `trusted` those of them that landed with no person's
+    # approval because the policy trusted their agent.
+    record Landings, landed : Int32, stopped : Int32, cancelled : Int32, reasons : Array(Reason), proved : Int32 = 0,
+      trusted : Int32 = 0 do
       # The share of finished landings that did not land, 0 to 100; nil when nothing finished.
       def stopped_share : Int32?
         total = landed + stopped
@@ -153,7 +155,18 @@ module Vintage
         reasons.sort_by! { |reason| {-reason.count, Landing::Failure::ALL.index(reason.kind) || 99} }
         landed = finished.select { |entry| entry.state == LandingEntry::LANDED }
         Landings.new(landed.size, stopped.size, finished.count { |entry| entry.state == LandingEntry::CANCELLED }, reasons,
-          landed.count { |entry| @data.proved.includes?(entry.revision_id) })
+          landed.count { |entry| @data.proved.includes?(entry.revision_id) }, trusted(landed))
+      end
+
+      # Proved landings that no person approved although the policy asked for approvals: trust let them through.
+      private def trusted(landed : Array(LandingEntry)) : Int32
+        approved = @data.approvals.map(&.revision_id).to_set
+        revisions = @data.revisions.index_by(&.id.not_nil!)
+        landed.count do |entry|
+          next false unless @data.proved.includes?(entry.revision_id) && !approved.includes?(entry.revision_id)
+          asked = revisions[entry.revision_id]?.try { |revision| Policy::Requirements.read(revision.requirements) }
+          !asked.nil? && !asked.trust.nil? && !asked.needs.empty?
+        end
       end
 
       private def waits : Array(Wait)

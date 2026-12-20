@@ -41,7 +41,7 @@ module Vintage
     #           proof: true
     #       - name: trusted-agents
     #         when:
-    #           only_tags: [internal_logic, tests_only]
+    #           only_tags: [internal_logic, test_only]
     #         require:
     #           approvals: 1
     #         trust:
