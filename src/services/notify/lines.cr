@@ -17,13 +17,17 @@ module Vintage
         "#{review.label} did not land. #{reason}"
       end
 
+      def self.unproved(review : Review, revision : Revision, reason : String) : String
+        "#{revision.label} of #{review.label} was not proved: #{title(review)}. #{reason}".strip
+      end
+
       def self.agent_stuck(review : Review, task : AgentTask) : String
         why = task.failure.try(&.presence)
         "#{review.author_name} gave up on a task for #{review.label}#{why ? ": #{why}" : "."}"
       end
 
-      def self.approved(review : Review) : String
-        "#{review.label} has its approvals: #{title(review)}."
+      def self.approved(review : Review, proved : Bool = false) : String
+        "#{review.label} has its approvals#{proved ? " and its proof" : ""}: #{title(review)}."
       end
 
       def self.landed(review : Review, repository : Repository, sha : String) : String

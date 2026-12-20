@@ -54,6 +54,7 @@ module Vintage
         Threads::Reanchor.new.run(review, revision, repository)
         Live.review(review, "revision")
         Notify.approval_needed(review, revision, organization)
+        Proofs.start(review, revision)
         Landing::Queue.revised(review)
       end
 

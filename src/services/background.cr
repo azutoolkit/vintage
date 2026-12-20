@@ -68,6 +68,15 @@ module Vintage
       end
     end
 
+    # Builds the commits a revision is proved on.
+    def self.prove(proof_id : Int64) : Nil
+      if inline?
+        Proofs::Build.new.run(proof_id)
+      else
+        ProveJob.enqueue(proof_id: proof_id)
+      end
+    end
+
     def self.derive_revision(revision_id : Int64) : Nil
       if inline?
         DeriveRevisionJob.new(revision_id).perform

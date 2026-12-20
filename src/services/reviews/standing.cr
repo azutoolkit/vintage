@@ -11,10 +11,13 @@ module Vintage
         teams = Policy::Teams.for(organization)
         approvals = Approval.where(revision_id: ready.map(&.id.not_nil!)).order(created_at: :asc).all.group_by(&.revision_id)
         supervisors = Agents::Registry.supervisors(Review.where(id: ready.map(&.review_id).uniq).all)
+        proofs = Proof.where(revision_id: ready.map(&.id.not_nil!)).all.index_by(&.revision_id)
         ready.each do |revision|
           id = revision.id.not_nil!
           requirements = Revisions::Judge.refresh(revision, organization)
-          result[id] = Policy::Status.for(requirements, approvals[id]? || [] of Approval, teams, excluded(supervisors[revision.review_id]?))
+          proven = proofs[id]?.try { |proof| Policy::Status::Proven.new(proof.state, proof.reason) } || Policy::Status::Proven.none
+          result[id] = Policy::Status.for(requirements, approvals[id]? || [] of Approval, teams,
+            excluded(supervisors[revision.review_id]?), proven)
         end
         result
       end

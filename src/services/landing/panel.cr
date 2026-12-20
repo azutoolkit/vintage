@@ -12,7 +12,7 @@ module Vintage
 
       def initialize(organization : Organization, review : Review, repository : Repository, can_write : Bool)
         @standing = standing = Standing.of(review, repository)
-        @repair = AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::REPAIRS).order(id: :desc).first
+        @repair = AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::LANDING_REPAIRS).order(id: :desc).first
         open = review.open? && Queue.blocker(review, repository).nil?
         asked = !review.land_requested_at.nil?
         @can_request = can_write && open && !standing.live? && (!asked || standing.stopped?)

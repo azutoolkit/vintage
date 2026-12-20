@@ -112,6 +112,7 @@ module Vintage
         Landing::Health.noticed(repository, sha, name) if state == Check::FAILED
         Live.landing(repository)
         Background.land(repository.id.not_nil!) if LandingBatch.where(repository_id: repository.id.not_nil!, tip_sha: sha, state: LandingBatch::TESTING).exists?
+        Proofs.step(repository) if Proofs.watched(repository).includes?(sha)
         WebhookDelivery::PROCESSED
       end
 

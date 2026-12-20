@@ -162,9 +162,11 @@ module Vintage
               description = "Approved in Vintage"
             else
               open = standing.open.map(&.sentence)
+              standing.proof_line.try { |line| open << line.sentence unless line.met? }
               open.each { |sentence| lines << "- #{Body.quiet(sentence)}" }
               description = open.join(" ")
             end
+            proof(target, standing).try { |words| lines << words }
             target.head_sha.try do |sha|
               status = Status.new(sha, standing.satisfied? ? "success" : "pending", description[0, DESCRIPTION_MAX])
             end
@@ -175,6 +177,17 @@ module Vintage
         end
         lines << "<sub>The review, its threads and its approvals are in Vintage; this pull request mirrors them.</sub>"
         Desired.new(review.title, lines, review.open?, status, farewell)
+      end
+
+      # Where the revision's proof stands, unless the list of what is missing already says it.
+      private def proof(revision : Revision, standing : Policy::Status) : String?
+        return if standing.proof_line.try { |line| !line.met? }
+        proof = Proofs.of(revision) || return
+        case proof.state
+        when Proof::PROVED                   then "**Proof:** proved. #{proof.reason}"
+        when Proof::UNPROVED                 then "**Proof:** not proved. #{Body.quiet(proof.reason || "")}".strip
+        when Proof::BUILDING, Proof::TESTING then "**Proof:** being proved."
+        end
       end
 
       # Why the last try to land `revision` stopped; nil when none was made, or it is under way. A new

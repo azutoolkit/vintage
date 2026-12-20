@@ -45,6 +45,7 @@ policy: one approval from anyone with write access.
 | `rules[].require.team` | text | A team's slug on GitHub, like `sec-team`. A leading `@` is allowed |
 | `rules[].require.approvals` | number | How many approvals. With a team: 1 to 10. Without: 0 to 10, and 0 means nothing is needed. Default 1 |
 | `rules[].require.supervisor_counts` | `true` or `false` | Whether the approval of the supervisor of the agent that wrote the change counts for this team. Default `false` |
+| `rules[].require.proof` | `true` or `false` | Whether the change must also be proved: its latest revision needs a proof that passed (see [Prove a change](../how-to/agents/prove-a-change.md)). A change that declares no proof cannot meet it. Default `false` |
 
 `paths` and `tags` given together must both hold **in the same file**. A list of one may be written as plain
 text.
@@ -66,6 +67,18 @@ A pattern is at most 200 characters. A leading `/` is ignored.
 2. Of the organization's rules **without a team**, the first that matches decides how many approvals from
    anyone with write access are needed.
 3. `default` applies when no rule asked for anything.
+4. When any matching rule, of either file, says `proof: true`, the change needs a proof as well. A proof is never
+   waived: a rule with `approvals: 0` and `proof: true` still needs the proof.
+
+```yaml
+rules:
+  - name: prove-logic
+    when:
+      tags: [internal_logic]
+    require:
+      approvals: 1
+      proof: true
+```
 
 ## A repository's file
 
@@ -73,7 +86,8 @@ A pattern is at most 200 characters. A leading `/` is ignored.
 
 - A repository rule with a team adds that team, or raises its count.
 - A repository rule without a team applies only when it asks for more approvals than the organization does.
-- A repository rule cannot remove a team or lower a count.
+- A repository rule may ask for a proof the organization does not.
+- A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
 - A file that cannot be used is left out, and the review says so.
 
 ## Strict reading

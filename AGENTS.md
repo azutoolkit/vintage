@@ -89,6 +89,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1` |
+| `src/services/proofs/` | Proof-carrying changes: `Proofs` (a review's declaration, starting a revision's proof), `Build` (the commits, `Mirror#overlay`), `Step` (deciding from the checks), `Words` |
 | `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
@@ -144,6 +145,11 @@ Read it there instead of answering from memory: these libraries change between r
   for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Why a landing stopped is written by `Landing::Failure`
   (a new reason gets a builder, a `kind` and a label in `Insights::Words`). Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
+- A proof is decided only by `Proofs::Step` (`Step.finish`, a conditional update on a live proof), from what CI
+  said about its commits. Its commits are pushed only as `vintage/landing/proof-<review>-<revision>-with|without`
+  (they run on CI's landing pattern) and unpublished once it is decided. A revision has at most one proof; starting
+  one stops the review's earlier live ones. A failed proof hands the agent a task of kind `proof`, counted apart
+  from the landing repairs (`AgentTask::LANDING_REPAIRS`).
 - GitHub is written to only through `Vintage::GitHub::Api` (the fake in `spec/support/fake_github.cr` implements every
   method), and a pull request only by `PullRequests::Publish`, for a repository whose `pull_requests` switch is on.
   It is triggered by `Live.review` (kinds in `PullRequests::KINDS`), is safe to repeat (it compares a digest of what

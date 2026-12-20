@@ -72,7 +72,7 @@ module Vintage
             "rule"     => "#{line.need.rule} · #{line.have} of #{line.need.approvals}",
             "source"   => line.need.source == Policy::Need::REPOSITORY ? "#{row.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
           }
-        end,
+        end + (status.proof_line.try { |line| [{"met" => line.met?, "sentence" => line.sentence, "rule" => "#{line.rule} · a proof", "source" => ""}] } || [] of Hash(String, String | Bool)),
       }
     end
   end

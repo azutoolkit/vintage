@@ -53,6 +53,22 @@ describe Vintage::Git::Mirror do
     mirror.branch("gone").should be_nil
   end
 
+  it "lays files of one commit over another, also in a mirror named by a relative path" do
+    organization, repository, workshop, mirror = setup
+    base = workshop.tip("main").not_nil!
+    head = workshop.commit("tests", "Add a test", {"spec/app_spec.rb" => "it works\n", "src/app.rb" => "changed\n"}, from: "main")
+    mirror.fetch(Vintage::Hosts.current.remote(organization, repository))
+
+    relative = Vintage::Git::Mirror.new(Path[mirror.path].relative_to(Dir.current).to_s)
+    relative.path.should_not start_with "/"
+    tree = relative.overlay(base, head, ["spec/app_spec.rb"])
+    listed = Vintage::Git::Command.run(["ls-tree", "-r", "--name-only", tree], dir: mirror.path).lines
+    listed.should contain "spec/app_spec.rb"
+    Vintage::Git::Command.run(["show", "#{tree}:src/app.rb"], dir: mirror.path).should_not eq "changed\n"
+    Dir.children(mirror.path).none?(&.starts_with?("overlay")).should be_true
+    expect_raises(Vintage::Git::Error, /Not every file/) { relative.overlay(base, head, ["spec/gone_spec.rb"]) }
+  end
+
   it "keeps a pinned commit after its branch is gone" do
     organization, repository, workshop, mirror = setup
     commit = workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")

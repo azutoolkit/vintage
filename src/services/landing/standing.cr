@@ -43,7 +43,8 @@ module Vintage
         end
         if review.land_requested_at
           by = review.land_requested_by
-          return new("requested", "Lands as soon as it has its approvals#{by ? ", asked by #{by}" : ""}.")
+          awaited = Organization.find?(review.organization_id).try { |organization| Queue.awaited(organization, review) } || "its approvals"
+          return new("requested", "Lands as soon as it has #{awaited}#{by ? ", asked by #{by}" : ""}.")
         end
         new("none", "")
       end

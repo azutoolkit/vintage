@@ -231,6 +231,29 @@
       </div>
     </section>
     {% endif %}
+    {% if proof.shown %}
+    <section class="panel" id="proof" aria-labelledby="proof-title">
+      <div class="panel-head"><h2 class="h2" id="proof-title">Proof</h2>
+        <span class="chip {% if proof.state == "proved" %}ok{% elif proof.state == "unproved" %}hi{% else %}waiting{% endif %}">{{ proof.headline }}</span></div>
+      <p class="panel-text">{{ proof.kind }}{% if proof.tests | length > 0 %}:{% else %}.{% endif %}</p>
+      {% if proof.tests | length > 0 %}
+      <ul class="proof-tests">{% for path in proof.tests %}<li class="mono clip">{{ path }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if proof.sides | length > 0 %}
+      <ul class="needs">
+        {% for side in proof.sides %}
+        <li class="need{% if side.good == "yes" %} met{% endif %}">
+          <span class="mark{% if side.good == "no" %} bad{% endif %}" aria-hidden="true"></span>
+          <span class="col gap-4 grow"><span class="row between proof-side"><span>{{ side.name }}</span><span class="muted">{{ side.said }}</span></span>
+            {% if side.sha != "" %}<span class="muted">{% if side.href != "" %}<a class="link mono" href="{{ side.href }}" rel="noopener">{{ side.sha }}</a>{% else %}<span class="mono">{{ side.sha }}</span>{% endif %}{% for c in side.checks %} · <span class="mono"{% if c.summary != "" %} title="{{ c.summary }}"{% endif %}>{{ c.name }}</span> {{ c.state }}{% endfor %}</span>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if proof.reason != "" %}<p class="panel-text{% if proof.state == "unproved" %} t-hi{% else %} muted{% endif %}" role="status">{{ proof.reason }}</p>{% endif %}
+      {% if proof.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ proof.repair }}</p>{% endif %}
+    </section>
+    {% endif %}
     {% if landing.shown %}
     <section class="panel" id="landing" aria-labelledby="landing-title">
       <div class="panel-head"><h2 class="h2" id="landing-title">Landing</h2>

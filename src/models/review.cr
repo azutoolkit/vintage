@@ -42,6 +42,10 @@ class Review
   property pull_branch : String?
   property pull_digest : String?
   property pull_error : String?
+  # How the change proves itself (`Proof::FIX` or `Proof::REFACTOR`), when its author said; `proof_tests` is the
+  # JSON array of test files a fix is proved with. Every revision is proved again with them.
+  property proof_kind : String?
+  property proof_tests : String?
   property closed_at : Time?
   property closed_by : String?
   property created_at : Time?

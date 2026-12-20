@@ -36,7 +36,7 @@ module Vintage
         return "" unless github_id = user.github_id
         mine = Approval.new(review.id.not_nil!, target.id.not_nil!, github_id, user.login || "you")
         after = Policy::Status.for(status.requirements, status.approvals + [mine], Policy::Teams.for(organization),
-          Standing.excluded(review))
+          Standing.excluded(review), status.proven)
         after.open.map { |line| line.ask(line.missing) }.join(" and ")
       end
     end

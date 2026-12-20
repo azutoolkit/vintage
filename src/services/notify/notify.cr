@@ -13,6 +13,7 @@ module Vintage
     APPROVED        = "approved"
     LANDED          = "landed"
     RED             = "red"
+    UNPROVED        = "unproved"
 
     # Shown on the "For you" page.
     SHOWN = 100
@@ -47,6 +48,15 @@ module Vintage
       end
     end
 
+    # A revision's proof failed: the person the review belongs to.
+    def self.unproved(review : Review, proof : Proof) : Nil
+      quietly(UNPROVED) do
+        revision = Revision.find?(proof.revision_id) || next
+        event = Event.new(review.organization_id, UNPROVED, "#{UNPROVED}:#{proof.id}", Lines.unproved(review, revision, proof.reason || ""))
+        tell(event, [Recipients.owner(review)].compact, review: review)
+      end
+    end
+
     # An agent gave up on a task: the person who answers for it.
     def self.agent_stuck(review : Review, task : AgentTask) : Nil
       quietly(AGENT_STUCK) do
@@ -56,13 +66,14 @@ module Vintage
     end
 
     # An approval was given. Tells the review's owner when it was the last one the policy asked for.
-    def self.approved(review : Review, revision : Revision, by : User) : Nil
+    # `by` is whoever gave what was still missing: an approval, or nobody when it was the proof.
+    def self.approved(review : Review, revision : Revision, by : User? = nil) : Nil
       quietly(APPROVED) do
         organization = Organization.find?(review.organization_id) || next
         status = Reviews::Standing.of(organization, revision)
         next unless status && status.satisfied?
-        event = Event.new(review.organization_id, APPROVED, "#{APPROVED}:#{revision.id}", Lines.approved(review))
-        tell(event, [Recipients.owner(review)].compact, review: review, actor: by.github_id)
+        event = Event.new(review.organization_id, APPROVED, "#{APPROVED}:#{revision.id}", Lines.approved(review, status.proof_line.try(&.met?) || false))
+        tell(event, [Recipients.owner(review)].compact, review: review, actor: by.try(&.github_id))
       end
     end
 

@@ -79,6 +79,37 @@ describe Vintage::PullRequests::Publish do
     github.calls.size.should eq before
   end
 
+  it "says on the pull request whether the change proved itself" do
+    yard = yard()
+    expect = Vintage::Hosts::Local::EXPECT_FILE
+    yard.workshop.commit("main", "Greet", {"src/greet.rb" => "puts \"helo\"\n"})
+    yard.workshop.commit("fix", "Fix", {"src/greet.rb" => "puts \"hello\"\n", expect => "expect src/greet.rb contains hello\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ana), "Fix the greeting", "fix").review
+    Vintage::Proofs.declare(review, Vintage::Proofs.declaration("fix", [expect]))
+    Vintage::Proofs.start(review, Vintage::Landing::Queue.target(review).not_nil!)
+
+    pull(yard).body.should contain "**Proof:** proved. The tests fail without the change and pass with it."
+  end
+
+  it "lists a missing proof among what the review needs, when the policy asks for one" do
+    yard = yard()
+    yard.organization.policy = "rules:\n  - name: prove-it\n    require: {proof: true}\n"
+    yard.organization.save!
+    expect = Vintage::Hosts::Local::EXPECT_FILE
+    yard.workshop.commit("main", "Greet", {"src/greet.rb" => "puts \"hello\"\n"})
+    yard.workshop.commit("fix", "Test", {expect => "expect src/greet.rb contains hello\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ana), "Fix the greeting", "fix").review
+    Vintage::Proofs.declare(review, Vintage::Proofs.declaration("fix", [expect]))
+    Vintage::Proofs.start(review, Vintage::Landing::Queue.target(review).not_nil!)
+    approve(yard, review)
+
+    body = pull(yard).body
+    body.should contain "- Needs a proof, because rule “prove-it” asks for one. The tests pass without the change"
+    body.should_not contain "Approved in Vintage."
+    body.should_not contain "**Proof:**"
+    github.statuses.last[1].should eq "pending"
+  end
+
   it "reports success and says approved once the review has its approvals" do
     yard = yard()
     review = opened(yard)

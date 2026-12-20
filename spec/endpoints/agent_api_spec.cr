@@ -108,6 +108,7 @@ describe "what an agent calls" do
     revised = client.post "/api/v1/changesets", headers: headers, json: {"head" => "work", "review" => 1, "answers" => [task]}
     revised.status_code.should eq 201
     revised.json["revision"].should eq 2
+
     AgentTask.find!(task).state.should eq AgentTask::DONE
 
     client.post("/api/v1/threads/#{thread.id}/replies", headers: headers, json: {"body" => "Undone in v2."}).status_code.should eq 200
@@ -120,6 +121,17 @@ describe "what an agent calls" do
     land.status_code.should eq 422
     error(land).should eq "refused"
     land.json["error"]["message"].as_s.should contain "Landing through Vintage is off"
+
+    # `proof`: missing keeps the declaration, an object sets it, null removes it; a bad one is a 422.
+    refused = client.post "/api/v1/changesets", headers: headers, json: {"head" => "work", "review" => 1, "proof" => {"kind" => "guess"}}
+    refused.status_code.should eq 422
+    client.post("/api/v1/changesets", headers: headers, json: {"head" => "work", "review" => 1, "proof" => {"kind" => "refactor"}})
+      .json["message"].as_s.should contain "will prove the refactor"
+    client.get("/api/v1/reviews/1", headers: headers).json["proof"]["kind"].should eq "refactor"
+    client.post("/api/v1/changesets", headers: headers, json: {"head" => "work", "review" => 1})
+      .json["message"].as_s.should contain "will prove the refactor"
+    client.post("/api/v1/changesets", headers: headers, json: {"head" => "work", "review" => 1, "proof" => nil}).status_code.should eq 201
+    client.get("/api/v1/reviews/1", headers: headers).json["proof"]?.should be_nil
   end
 
   it "answers every mistake in one shape" do

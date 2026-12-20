@@ -341,4 +341,54 @@ describe Vintage::Agents::Operations do
     counted = Organization.find!(world.organization.id.not_nil!)
     Vintage::Reviews::Standing.of(counted, Revision.find!(revision.id.not_nil!)).not_nil!.satisfied?.should be_true
   end
+
+  it "proves a submitted fix, says so, and shows the proof in the feedback" do
+    world = world()
+    expect = Vintage::Hosts::Local::EXPECT_FILE
+    world.workshop.commit("main", "Greet", {"src/greet.rb" => "puts \"helo\"\n"})
+    world.workshop.commit("fix", "Fix", {"src/greet.rb" => "puts \"hello\"\n", expect => "expect src/greet.rb contains hello\n"}, from: "main")
+    proof = Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("fix", [expect]))
+
+    submitted = world.operations.submit("acme/platform", "fix", "Fix the greeting", proof: proof)
+    submitted.message.should contain "will prove the fix with #{expect}"
+    info = world.operations.feedback(submitted.number).proof.not_nil!
+    info.kind.should eq "fix"
+    info.tests.should eq [expect]
+    info.state.should eq Proof::PROVED
+
+    # A later revision keeps the declaration unless the call says otherwise; `null` removes it.
+    world.workshop.commit("fix", "Again", {"src/greet.rb" => "puts \"hello!\"\n"})
+    world.operations.submit("acme/platform", "fix", "Fix the greeting", review: submitted.number).message.should contain "will prove the fix"
+
+    # A revision that says how it proves itself now is proved that way, even though reading it starts the proof.
+    world.workshop.commit("fix", "Tidy", {"src/greet.rb" => "puts(\"hello!\")\n"})
+    switched = world.operations.submit("acme/platform", "fix", "Fix the greeting", review: submitted.number,
+      proof: Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("refactor", [] of String)))
+    switched.message.should contain "will prove the refactor"
+    latest = Revision.where(review_id: Review.find_by!(number: submitted.number).id.not_nil!).order(number: :desc).first!
+    Vintage::Proofs.of(latest).not_nil!.kind.should eq Proof::REFACTOR
+    removed = world.operations.submit("acme/platform", "fix", "Fix the greeting", review: submitted.number,
+      proof: Vintage::Proofs::Change.new(true, nil))
+    removed.message.should_not contain "prove"
+    world.operations.feedback(submitted.number).proof.should be_nil
+  end
+
+  it "gives the agent a repair task when its proof fails" do
+    world = world()
+    expect = Vintage::Hosts::Local::EXPECT_FILE
+    world.workshop.commit("main", "Greet", {"src/greet.rb" => "puts \"hello\"\n"})
+    world.workshop.commit("fix", "Test", {expect => "expect src/greet.rb contains hello\n"}, from: "main")
+
+    submitted = world.operations.submit("acme/platform", "fix", "Fix the greeting",
+      proof: Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("fix", [expect])))
+    world.operations.feedback(submitted.number).proof.not_nil!.state.should eq Proof::UNPROVED
+    task = AgentTask.where(agent_id: world.agent.id.not_nil!).first!
+    task.kind.should eq AgentTask::PROOF
+    task.instruction.should contain "do not show what it fixes"
+
+    # A failed proof is counted apart from a landing that failed: it neither uses up nor blocks those tries.
+    review = Review.find_by!(number: submitted.number)
+    Vintage::Agents::Tasks.repair(review, AgentTask::PROOF, "again").should be_nil
+    Vintage::Agents::Tasks.repair(review, AgentTask::CHECKS, "CI failed on main").not_nil!.round.should eq 1
+  end
 end

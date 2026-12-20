@@ -41,6 +41,26 @@ module Vintage
       getter number : String = ""
     end
 
+    # Strict: a key it does not know (a misspelt `tests`) is refused, not dropped.
+    struct ProofInput
+      include JSON::Serializable
+      include JSON::Serializable::Strict
+
+      @[Azu::Doc("`fix` or `refactor`.")]
+      getter kind : String = ""
+      @[Azu::Doc("For a fix: paths of test files the change adds or changes, at most 20.")]
+      getter tests : Array(String) = [] of String
+
+      # In a form body the proof is its JSON text.
+      def self.from_www_form(value : String) : self
+        from_json(value)
+      end
+
+      def to_www_form(form : URI::Params::Builder, name : String) : Nil
+        form.add(name, to_json)
+      end
+    end
+
     # A new review, or with `review` a new revision of one.
     struct SubmitRequest
       include Azu::Request
@@ -63,6 +83,12 @@ module Vintage
       getter review : Int32? = nil
       @[Azu::Doc("Task ids from `vintage_wait_for_work` that this revision answers. Needs `review`.")]
       getter answers : Array(Int64) = [] of Int64
+      # Missing: the review keeps what it said about its proof. Null: no proof any more.
+      @[Azu::Doc("How the change proves itself; Vintage then runs the repository's CI to check it. A fix: `{\"kind\": \"fix\", \"tests\": [...]}` names the test files this change adds or changes that show the bug. CI must fail on the base branch with only those files and pass with the whole change. A refactor: `{\"kind\": \"refactor\"}` changes no test, and CI must pass with it. Every later revision is proved with it too; null stops proving. Leave it out to keep what the review says.")]
+      @[JSON::Field(presence: true)]
+      getter proof : ProofInput? = nil
+      @[JSON::Field(ignore: true)]
+      getter? proof_present : Bool = false
 
       validate repository, size: 0..200
       validate head, size: 0..255

@@ -67,7 +67,7 @@ module Vintage
         entries = stopped_entries(repositories.map(&.id.not_nil!))
         return [] of Stopped if entries.empty?
         reviews = Review.where(id: entries.map(&.review_id)).all.index_by(&.id.not_nil!)
-        tasks = AgentTask.where(review_id: entries.map(&.review_id), kind: AgentTask::REPAIRS).order(id: :asc).all.group_by(&.review_id)
+        tasks = AgentTask.where(review_id: entries.map(&.review_id), kind: AgentTask::LANDING_REPAIRS).order(id: :asc).all.group_by(&.review_id)
         entries.compact_map do |entry|
           reviews[entry.review_id]?.try { |review| Stopped.new(entry, review, tasks[entry.review_id]?.try(&.last?)) }
         end

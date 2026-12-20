@@ -17,6 +17,7 @@ in the header; an organization can also send every event to one Slack channel.
 | A review landed | The person it belongs to, and whoever asked to land it |
 | A review did not land (its checks failed, or it conflicts) | The same, with the reason |
 | An agent gave up on a task | The agent's supervisor |
+| A revision's proof failed ([Prove a change](../agents/prove-a-change.md)) | The person the review belongs to, with the reason |
 | The default branch turned red | Whoever asked for the landing that put the failing commit there |
 
 Nobody is told about what they did themselves, and nobody about a repository they cannot read on GitHub. An
