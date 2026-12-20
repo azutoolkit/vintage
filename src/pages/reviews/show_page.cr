@@ -76,7 +76,7 @@ module Vintage
         "label"     => target.label,
         "revision"  => target.number,
         "state"     => state,
-        "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => "Approved", "waiting" => waiting}[state],
+        "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => trusted_only?(status) ? "No approval needed" : "Approved", "waiting" => waiting}[state],
         "waived_by" => status.requirements.waived_by || "",
         "lines"     => status.lines.map { |line| line_data(line) } + proof_rows(status),
         "problems"  => status.requirements.problems,
@@ -103,6 +103,7 @@ module Vintage
         "action"     => @landing.action(@view.review.label),
         "can_cancel" => @landing.can_cancel?,
         "queue"      => "/#{@organization.slug}/landing/#{@view.repository.name}",
+        "revert"     => @landing.revertible.try { |sha| {"sha" => sha, "short" => sha[0, 7], "action" => "/#{@organization.slug}/landing/#{@view.repository.name}/reverts"} },
       }
     end
 
@@ -251,13 +252,18 @@ module Vintage
       end
     end
 
+    # Met only because the policy trusted the agent: every line asks for nothing and nobody approved.
+    private def trusted_only?(status : Policy::Status) : Bool
+      status.trusted? && status.lines.all? { |line| line.need.approvals == 0 } && status.approvals.empty?
+    end
+
     private def line_data(line : Policy::Status::Line)
       need = line.need
       {
         "met"      => line.met?,
         "sentence" => line.sentence,
-        "who"      => need.team ? "@#{need.team}" : "Anyone with write access",
-        "short"    => line.met? ? line.approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ") : "#{line.have} of #{need.approvals}",
+        "who"      => need.team ? "@#{need.team}" : (line.trusted && need.approvals == 0 ? "Its agent's earned trust" : "Anyone with write access"),
+        "short"    => line.trusted && need.approvals == 0 && line.approvers.empty? ? "trusted" : line.met? ? line.approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ") : "#{line.have} of #{need.approvals}",
         "rule"     => need.rule,
         "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
         "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",

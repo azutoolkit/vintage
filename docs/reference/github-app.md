@@ -67,7 +67,7 @@ without a webhook and without events, and the worker asks GitHub instead:
 | --- | --- | --- |
 | A branch under test | `vintage/landing/<number>` | A batch of the landing queue. CI has to run on these branches |
 | The default branch | | Moved to the tested commit, by a push that names the commit it expects to replace |
-| A revert branch | `vintage/revert/<first 12 characters of the commit>` | "Revert" on a landing page |
+| A revert branch | `vintage/revert/<first 12 characters of the commit>` | "Revert" on a landing page or a landed review |
 | A branch for a review of a bare commit | `vintage/review/<review number>` | Where the repository mirrors reviews as pull requests. Removed when the review ends |
 | A commit status | `vintage/review` | Where the repository mirrors reviews: pending with what the policy still needs, success with "Approved in Vintage" |
 | A pull request | | Where the repository mirrors reviews: title, body, and a comment when it lands |

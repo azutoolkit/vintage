@@ -274,6 +274,7 @@
       <div class="panel-foot row gap-8">
         {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
         {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
+        {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
         {% if landing.state != "none" %}<a class="link" href="{{ landing.queue }}">Open the queue</a>{% endif %}
       </div>
     </section>

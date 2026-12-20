@@ -1,13 +1,21 @@
 ---
-description: Take a commit back out of a failing default branch with a revert that is reviewed and landed like any change.
+description: Take a landed change back out of the default branch, failing or not, with a revert that is reviewed and landed like any change.
 ---
 
 # Revert a change
 
+There are two ways in:
+
+- **The change landed through Vintage and turned out wrong,** whether or not CI noticed: press **Revert** in
+  the Landing panel of its review. Go to [Open the revert](#open-the-revert).
+- **The default branch is failing:** the landing page helps you find the commit, as below.
+
+## When the default branch is failing
+
 The landing page of a repository shows what CI said about the newest commits of its default branch. When the
 newest one fails, the top bar marks **Landing** with a red dot and the page says "`main` is failing".
 
-## Find the commit
+### Find the commit
 
 The page names where it started:
 
@@ -19,14 +27,17 @@ The page names where it started:
 
 ## Open the revert
 
-Press **Revert** beside the commit. It needs write access to the repository.
+Press **Revert** beside the commit on the landing page, or in the Landing panel of the review that landed it.
+It needs write access to the repository.
 
 Vintage builds the revert in its mirror, pushes it to `vintage/revert/<commit>` and opens a review:
 
 - Title: `Revert "<the commit's subject>"`, with you as the author.
 - It is asked to land as soon as it has its approvals.
 
-A revert is approved, tested and landed like any other change, so someone else approves it.
+A revert is approved, tested and landed like any other change, so someone else approves it. When the reverted
+change was an agent's, the agent loses the trust it had earned once the revert lands
+([Earned autonomy](../../explanation/earned-autonomy.md)).
 
 ## When Vintage cannot build it
 

@@ -42,7 +42,7 @@ Each of these is a **strike**. A strike sets the agent's record back to zero and
 
 | Strike | When |
 | --- | --- |
-| Reverted | A review that reverts one of the agent's landed changes lands |
+| Reverted | A review that reverts one of the agent's landed changes lands (**Revert** on the landed review, or on the landing page) |
 | Red | The default branch fails a check on a commit the agent landed **alone**. In a batch the cause is not certain, so nobody is struck |
 | Withdrawn | An owner or the agent's supervisor presses **Withdraw trust** on the agent's settings page |
 

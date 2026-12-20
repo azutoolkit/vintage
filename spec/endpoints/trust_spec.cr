@@ -73,3 +73,37 @@ describe "earned trust on the pages" do
     Web.get(ana, "/acme/reviews/#{fix(scene, "hey")}").body.should_not contain "No approval needed"
   end
 end
+
+describe "reverting a landed review" do
+  it "offers Revert on a landed review, and its landing takes the agent's trust away and tells its supervisor" do
+    scene = scene()
+    first = Review.find_by!(number: fix(scene, "hello"))
+    Vintage::Reviews::Approve.give(first, Vintage::Landing::Queue.target(first).not_nil!, scene.ben)
+    scene.operations.land(first.number)
+    second = fix(scene, "hi")
+    scene.operations.land(second)
+    landed = LandingEntry.find_by!(review_id: Review.find_by!(number: second).id.not_nil!, state: LandingEntry::LANDED).landed_sha.not_nil!
+
+    ben = Web.signed_in_as(scene.ben)
+    page = Web.get(ben, "/acme/reviews/#{second}").body
+    page.should contain %(<span class="chip ok">No approval needed</span>)
+    page.should contain "earned trust"
+    page.should_not contain "Anyone with write access"
+    page.should contain %(name="sha" value="#{landed}")
+    # An open review offers no revert.
+    Web.get(ben, "/acme/reviews/#{fix(scene, "hey")}").body.should_not contain "/landing/platform/reverts"
+
+    reverted = Web.post(ben, "/acme/landing/platform/reverts", {"sha" => landed})
+    reverted.status_code.should eq 303
+    revert = Review.find_by!(source_ref: "vintage/revert/#{landed[0, 12]}")
+    reverted.location.should eq "/acme/reviews/#{revert.number}"
+    Vintage::Reviews::Approve.give(revert, Vintage::Landing::Queue.target(revert).not_nil!, scene.olga)
+    Review.find!(revert.id.not_nil!).status.should eq Review::LANDED
+
+    AgentStrike.find_by!(agent_id: scene.agent.id.not_nil!).kind.should eq AgentStrike::REVERT
+    for_you = Web.get(Web.signed_in_as(scene.ana), "/acme/for-you").body
+    for_you.should contain "Trust lost"
+    for_you.should contain "V-#{second} (#{landed[0, 7]}) was reverted"
+    Web.get(Web.signed_in_as(scene.olga), "/acme/settings/agents?agent=refactor-bot").body.should contain "0 of 1 proved landings"
+  end
+end

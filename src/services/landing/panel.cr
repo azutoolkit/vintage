@@ -9,6 +9,8 @@ module Vintage
       getter? can_cancel : Bool
       # What asking would do now: land at once, or wait for approvals.
       getter? ready : Bool
+      # The landed commit a viewer with write access may take back out, when the review has landed.
+      getter revertible : String?
 
       def initialize(organization : Organization, review : Review, repository : Repository, can_write : Bool)
         @standing = standing = Standing.of(review, repository)
@@ -18,6 +20,8 @@ module Vintage
         @can_request = can_write && open && !standing.live? && (!asked || standing.stopped?)
         @can_cancel = can_write && review.open? && (standing.live? || standing.state == "requested")
         @ready = open && Queue.refusal(organization, review, repository).nil?
+        landed = standing.state == "landed" ? standing.entry.try(&.landed_sha) : nil
+        @revertible = landed if can_write && repository.landing_enabled && !repository.archived
       end
 
       def shown? : Bool
