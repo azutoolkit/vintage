@@ -38,6 +38,7 @@ module Vintage
         "waits"        => waits,
         "checks"       => repository.waits_for_checks?,
         "required"     => repository.required_checks,
+        "bisect"       => repository.bisect_enabled,
         "action"       => "/#{@organization.slug}/settings/repositories/#{repository.name}/landing",
         "pulls"        => repository.pull_requests,
         "pulls_action" => "/#{@organization.slug}/settings/repositories/#{repository.name}/pull-requests",

@@ -37,6 +37,12 @@
       <div class="panel-head"><div class="col gap-2 grow"><h2 class="h2" id="red-title">{{ repository.branch }} is failing</h2>
         <span class="muted">{{ red.sentence }}{% if red.suspects | length > 0 %} A revert opens a review that takes the commit back out; it is approved and tested like any change.{% endif %}</span></div>
         <span class="chip hi fit">Failing</span></div>
+      {% if red.bisect.shown %}
+      <div class="panel-text row between gap-8 bisect" id="bisect">
+        <span>{{ red.bisect.line }}{% if red.bisect.revert %} <a class="link" href="{{ red.bisect.revert.href }}">{{ red.bisect.revert.label }} takes it back out</a>.{% endif %}</span>
+        <span class="chip {% if red.bisect.state == "running" %}waiting{% elif red.bisect.state == "found" %}ok{% else %}hi{% endif %} fit">{{ red.bisect.chip }}</span>
+      </div>
+      {% endif %}
       {% if red.suspects | length > 0 %}
       <div class="list">
         {% for c in red.suspects %}

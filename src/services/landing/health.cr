@@ -35,14 +35,18 @@ module Vintage
         end
       end
 
-      # Says once, in the repository's feed, that a commit on the default branch failed a check.
+      # Says once, in the repository's feed, that a commit on the default branch failed a check, and looks for
+      # the commit it started with when CI did not say (`Bisect`).
       def self.noticed(repository : Repository, sha : String, name : String) : Nil
         return unless repository.landing_enabled && Board.tip(repository) == sha
         line = "#{repository.default_branch} is failing: the check #{name} failed on #{sha[0, 7]}."
-        return if LandingEvent.where(repository_id: repository.id.not_nil!, kind: "red", line: line).exists?
-        Feed.add(repository, "red", line)
-        Notify.red(repository, sha, line)
-        Agents::Trust.red(repository, sha)
+        unless LandingEvent.where(repository_id: repository.id.not_nil!, kind: "red", line: line).exists?
+          Feed.add(repository, "red", line)
+          Notify.red(repository, sha, line)
+          Agents::Trust.red(repository, sha)
+        end
+        # Also when the failure was known: a search starts once per failing commit, and only while none runs.
+        Bisect.consider(repository)
       end
     end
   end

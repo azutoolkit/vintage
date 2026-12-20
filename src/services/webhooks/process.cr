@@ -113,6 +113,7 @@ module Vintage
         Live.landing(repository)
         Background.land(repository.id.not_nil!) if LandingBatch.where(repository_id: repository.id.not_nil!, tip_sha: sha, state: LandingBatch::TESTING).exists?
         Proofs.step(repository) if Proofs.watched(repository).includes?(sha)
+        Landing::Bisect.step(repository)
         WebhookDelivery::PROCESSED
       end
 

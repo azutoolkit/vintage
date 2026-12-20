@@ -22,6 +22,9 @@ class Repository
   property ci_mode : String = Repository::CHECKS
   # The checks that must pass, one name per line. Empty: every check that reports.
   property required_checks : String = ""
+  # When the default branch fails and CI did not say with which commit, Vintage asks CI about the commits in
+  # between and opens the revert of the one it finds (`Vintage::Landing::Bisect`).
+  property bisect_enabled : Bool = true
   # Reviews are mirrored as GitHub pull requests, and pull requests opened on GitHub become reviews.
   property pull_requests : Bool = false
   property state : String = Repository::ACTIVE

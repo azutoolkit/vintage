@@ -74,6 +74,14 @@ repository's **landing queue**:
 A batch that fails is taken apart and each change tested alone. A change that fails alone, or no longer merges,
 stays open with the reason on its page. If an agent wrote it, the agent gets the repair as a task.
 
+## When the default branch goes red
+
+The queue tests what it lands, but a direct push or a check that fails later can still break the branch. Vintage
+then finds the commit it started with: at once when CI says so, and otherwise by bisect, asking CI about the
+commits it did not run on until one is left. It opens that commit's revert as a review, and tells whoever landed
+it. The revert moves through steps 3 to 7 like any other change
+([Find the failing commit](../how-to/landing/find-the-failing-commit.md)).
+
 ## The states you will see
 
 | Thing | States |

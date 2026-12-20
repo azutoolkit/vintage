@@ -33,6 +33,7 @@ Open **Settings**, **Repositories**, and press **Change** beside the repository.
 | Wait for CI on the commit it would become | The default. A batch lands when its checks pass |
 | Do not wait: this repository has no CI | A change lands at once, untested |
 | Checks that must pass | One name per line, as GitHub shows them (for example `unit`), at most 20. Empty: wait for every check that reports |
+| When `main` starts failing, find the commit and open its revert | On by default. See [Find the failing commit](find-the-failing-commit.md) |
 
 Press **Save**. The row shows "Lands through Vintage" and what it waits for.
 

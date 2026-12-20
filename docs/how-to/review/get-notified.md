@@ -20,6 +20,7 @@ in the header; an organization can also send every event to one Slack channel.
 | A revision's proof failed ([Prove a change](../agents/prove-a-change.md)) | The person the review belongs to, with the reason |
 | An agent lost the trust it had earned ([Earned autonomy](../../explanation/earned-autonomy.md)): one of its landed changes was reverted, the default branch went red on a change it landed alone, or someone withdrew it | The agent's supervisor |
 | The default branch turned red | Whoever asked for the landing that put the failing commit there |
+| The commit it started failing with was found, and its revert opened ([Find the failing commit](../landing/find-the-failing-commit.md)) | Whoever asked for the landing of that commit, and the supervisor of the agent that wrote it |
 | A reviewer agent gave its verdict on a review ([Ask an agent to review](ask-an-agent-to-review.md)) | The person the review belongs to, and whoever asked for the review |
 
 Nobody is told about what they did themselves, and nobody about a repository they cannot read on GitHub. An

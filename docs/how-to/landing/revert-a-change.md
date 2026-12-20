@@ -8,7 +8,9 @@ There are two ways in:
 
 - **The change landed through Vintage and turned out wrong,** whether or not CI noticed: press **Revert** in
   the Landing panel of its review. Go to [Open the revert](#open-the-revert).
-- **The default branch is failing:** the landing page helps you find the commit, as below.
+- **The default branch is failing:** Vintage looks for the commit and opens its revert by itself
+  ([Find the failing commit](find-the-failing-commit.md)). Where that is turned off, or it could not tell, the
+  landing page helps you find the commit, as below.
 
 ## When the default branch is failing
 
@@ -22,7 +24,7 @@ The page names where it started:
 | The page says | Meaning |
 | :--- | :--- |
 | "It started failing with `<commit>`." | One suspect: the first failing commit after the last one that passed |
-| "It started failing somewhere in these N commits. CI did not run on each of them." | CI skipped commits (a direct push of several). You pick |
+| "It started failing somewhere in these N commits. CI did not run on each of them." | CI skipped commits (a direct push of several). Bisect asks CI about them; you pick when it is off or gave up |
 | "No commit among the newest ones passed, so where it started is further back." | Look in the repository's history |
 
 ## Open the revert
@@ -67,5 +69,6 @@ The reverted change can come back as a new review once it is fixed.
 
 ## See also
 
+- [Find the failing commit](find-the-failing-commit.md)
 - [When a landing fails](when-a-landing-fails.md)
 - [The landing queue](../../explanation/the-landing-queue.md)

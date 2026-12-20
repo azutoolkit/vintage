@@ -41,6 +41,7 @@
 
 * [Turn on landing](how-to/landing/turn-on-landing.md)
 * [When a landing fails](how-to/landing/when-a-landing-fails.md)
+* [Find the failing commit](how-to/landing/find-the-failing-commit.md)
 * [Revert a change](how-to/landing/revert-a-change.md)
 
 ### Pull requests

@@ -635,3 +635,6 @@ form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 
   .settings-nav a:hover { background: var(--raised); }
   .settings-nav a[aria-current="page"] { background: var(--raised-2); border-bottom: 0; }
 }
+
+/* The search for the commit a default branch started failing with, above the suspects it is choosing among. */
+.bisect { padding: 12px 20px; border-top: 1px solid var(--line); align-items: flex-start; }

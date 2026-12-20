@@ -1,6 +1,27 @@
 module Vintage
   # Wording the landing pages share.
   module Landing::Words
+    # What a search for the failing commit is doing, or how it ended, in one sentence.
+    def self.bisect(bisection : Bisection, branch : String) : String
+      left = bisection.range.size
+      case bisection.state
+      when Bisection::RUNNING
+        if sha = bisection.testing_sha
+          "Bisect is asking CI about #{sha[0, 7]}, commit #{bisection.steps} of this search. #{left} of #{bisection.candidates} commits can still be the one."
+        else
+          "Bisect is looking for the commit among #{left} of #{bisection.candidates}."
+        end
+      when Bisection::FOUND
+        culprit = bisection.culprit_sha.try(&.[0, 7]) || "a commit"
+        found = "Bisect found it: #{branch} started failing with #{culprit}."
+        bisection.reason.try { |reason| "#{found} #{reason}" } || found
+      when Bisection::CANCELLED
+        "Bisect stopped: #{bisection.reason}"
+      else
+        "Bisect could not tell which commit it was. #{bisection.reason} Pick the commit to revert below."
+      end
+    end
+
     def self.health(verdict : Landing::Checks::Verdict, branch : String) : {String, String}
       case verdict
       when .passed?  then {"ok", "#{branch} is passing"}
