@@ -489,6 +489,24 @@ describe Vintage::Landing::Orchestrator do
     failed.failure.not_nil!.should contain "vintage/landing/*"
   end
 
+  # Found by the landing simulation (sim/landing_sim.cr, with faults): an unlock that failed left the lock with a
+  # pooled connection, and every later step on another connection was refused.
+  it "does not keep later steps out when its lock cannot be given back" do
+    key = Vintage::Landing::Orchestrator::LOCK + 999
+    VintageDB.exec_query do |connection|
+      connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true
+      # An aborted transaction refuses the unlock, as a cancelled query or a timeout would.
+      connection.exec("BEGIN")
+      expect_raises(Exception) { connection.exec("SELECT 1 / 0") }
+      Vintage::Landing::Orchestrator.unlock(connection, key)
+    end
+
+    DB.connect(ENV["DATABASE_URL"]) do |other|
+      other.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true
+      other.exec("SELECT pg_advisory_unlock($1)", key)
+    end
+  end
+
   it "refuses what cannot land" do
     yard = yard(landing: false)
     review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")

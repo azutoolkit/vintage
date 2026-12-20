@@ -28,9 +28,18 @@ module Vintage
             new(repository).step
             true
           ensure
-            connection.exec("SELECT pg_advisory_unlock($1)", key)
+            unlock(connection, key)
           end
         end
+      end
+
+      # Gives the lock back. A lock that cannot be given back stays with its pooled connection and keeps every
+      # later step out, so that connection is closed instead: the server releases a session's locks with it.
+      def self.unlock(connection : ::DB::Connection, key : Int64) : Nil
+        connection.exec("SELECT pg_advisory_unlock($1)", key)
+      rescue ex
+        Log.warn { "landing: lock #{key} could not be released (#{ex.message}); its connection is closed" }
+        connection.close
       end
 
       # The repositories with something queued or under test: the worker looks at them now and then, so a
