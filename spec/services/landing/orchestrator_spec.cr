@@ -518,6 +518,24 @@ describe Vintage::Landing::Orchestrator do
     status(docs).should eq Review::LANDED
   end
 
+  # Found by the landing simulation (sim/landing_sim.cr, with faults): the push to main went through and the step
+  # stopped before closing the batch; the next step saw main moved, called the batch stale and queued the change again.
+  it "records a landing whose push went through when the step stopped right after it" do
+    yard = yard(ci: false)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review)
+    tip = entry(review).merge_sha.not_nil!
+    batch = entry(review).batch_id.not_nil!
+    yard.git(["update-ref", "refs/heads/main", tip])
+    Vintage::Landing::Orchestrator.sweep
+
+    LandingBatch.find!(batch).state.should eq LandingBatch::LANDED
+    entry(review).state.should eq LandingEntry::LANDED
+    entry(review).landed_sha.should eq tip
+    status(review).should eq Review::LANDED
+    yard.main.should eq tip
+  end
+
   # Found by the landing simulation (sim/landing_sim.cr, with faults): an unlock that failed left the lock with a
   # pooled connection, and every later step on another connection was refused.
   it "does not keep later steps out when its lock cannot be given back" do

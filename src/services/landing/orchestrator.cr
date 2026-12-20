@@ -82,7 +82,11 @@ module Vintage
       private def settle(batch : LandingBatch, main : String) : Bool
         members = LandingEntry.where(batch_id: batch.id.not_nil!).order(id: :asc).all
         entries = members.select { |entry| entry.state == LandingEntry::TESTING }
-        return stale(batch, entries, "#{@repository.default_branch} moved") if main != batch.base_sha
+        if main != batch.base_sha
+          # The push went through and the step stopped before writing it down: the batch is on the branch.
+          return landed(batch, entries) if @mirror.merge_base(batch.tip_sha, main) == batch.tip_sha
+          return stale(batch, entries, "#{@repository.default_branch} moved")
+        end
         # The tip carries every member's commit: one taken out (cancelled) would land with the others.
         taken_out = entries.empty? || entries.size != members.size
         return stale(batch, entries, "a change in it was taken out or updated") if taken_out || entries.any? { |entry| ineligible(entry) }
@@ -115,9 +119,15 @@ module Vintage
           return
         end
 
+        landed(batch, entries)
+      end
+
+      # The default branch has the batch's tip: what the batch carried has landed.
+      private def landed(batch : LandingBatch, entries : Array(LandingEntry)) : Bool
         close(batch, LandingBatch::LANDED)
         @mirror.fetch(remote)
         entries.each { |entry| landed(entry, batch) }
+        true
       end
 
       private def landed(entry : LandingEntry, batch : LandingBatch) : Nil
