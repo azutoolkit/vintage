@@ -23,12 +23,15 @@ request that names another site's `Origin` is refused.
 | `POST /api/v1/changesets` | `vintage_submit_changeset` | `repository`, `head`, `title`, `intent`, `why`, `base`, `claims`, `review`, `answers`, `proof` |
 | `GET /api/v1/reviews/{number}` | `vintage_get_review_feedback` | |
 | `POST /api/v1/reviews/{number}/land` | `vintage_request_land` | |
-| `POST /api/v1/work` | `vintage_wait_for_work` | `wait`: seconds, 0 to 50. Default 0 |
+| `POST /api/v1/work` | `vintage_wait_for_work` | `wait`: seconds, 0 to 50. Default 20 |
 | `POST /api/v1/tasks/{id}/progress` | `vintage_report_progress` | `message`, `failed` |
 | `POST /api/v1/threads/{id}/replies` | `vintage_reply_to_thread` | `body`, `finish_task` |
 
 The fields mean what the arguments of the [MCP tools](mcp-tools.md) mean, and the answers are the same records.
-Two names differ: the wait is `wait` here and `wait_seconds` there, and it defaults to 0 here and to 20 there.
+Each endpoint is also the tool it names: the tool's description and the field descriptions in the OpenAPI document
+come from the same declarations. Four names differ: the wait is `wait` here and `wait_seconds` there, the review in
+the path is `review` there, the task `task` and the thread `thread`. The wait defaults to 20 seconds in both: send
+`{"wait": 0}` for an answer at once.
 
 Bodies are JSON (`Content-Type: application/json`). What a body may hold:
 

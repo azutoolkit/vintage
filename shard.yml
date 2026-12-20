@@ -16,10 +16,11 @@ dependencies:
     version: ~> 2.0
 
   # The Azu and CQL releases the generated code is compiled and run against by the e2e gates
-  # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on.
+  # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on. azu 1.7.0 is the first with
+  # azu/mcp, which serves the agent tools at /mcp.
   azu:
     github: azutoolkit/azu
-    version: ">= 1.6.1, < 2.0"
+    version: ">= 1.7.0, < 2.0"
 
   cql:
     github: azutoolkit/cql
