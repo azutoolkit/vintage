@@ -33,11 +33,17 @@ module Vintage
 
     record Reason, kind : String, count : Int32, latest : Review?
 
-    record Landings, landed : Int32, stopped : Int32, cancelled : Int32, reasons : Array(Reason) do
+    # `proved` counts the landings whose revision was proved.
+    record Landings, landed : Int32, stopped : Int32, cancelled : Int32, reasons : Array(Reason), proved : Int32 = 0 do
       # The share of finished landings that did not land, 0 to 100; nil when nothing finished.
       def stopped_share : Int32?
         total = landed + stopped
         total.zero? ? nil : (stopped * 100.0 / total).round.to_i
+      end
+
+      # The share of landings whose revision was proved, 0 to 100; nil when nothing landed.
+      def proved_share : Int32?
+        landed.zero? ? nil : (proved * 100.0 / landed).round.to_i
       end
     end
 
@@ -55,7 +61,7 @@ module Vintage
     # The rows a report is computed from. `open_reviews` are those open now, whenever they were opened.
     record Data, repositories : Array(Repository), reviews : Array(Review), open_reviews : Array(Review),
       linked : Array(Review), revisions : Array(Revision), approvals : Array(Approval), entries : Array(LandingEntry),
-      teams : Policy::Teams, supervisors : Hash(Int64, Int64), capped : Set(Int64)
+      teams : Policy::Teams, supervisors : Hash(Int64, Int64), capped : Set(Int64), proved : Set(Int64) = Set(Int64).new
 
     def self.for(organization : Organization, repositories : Array(Repository), window : Window) : Report
       Report.build(load(organization, repositories, window), window)
@@ -83,8 +89,10 @@ module Vintage
       # for the link.
       missing = entries.map(&.review_id).uniq - review_ids
       linked = missing.empty? ? [] of Review : Review.where(id: missing).all
+      landed = entries.select { |entry| entry.state == LandingEntry::LANDED }.map(&.revision_id)
+      proved = landed.empty? ? Set(Int64).new : Proof.where(revision_id: landed, state: Proof::PROVED).all.map(&.revision_id).to_set
       Data.new(repositories, reviews, open_reviews, linked, revisions, approvals, entries,
-        Policy::Teams.for(organization), Agents::Registry.supervisors(all + linked), capped)
+        Policy::Teams.for(organization), Agents::Registry.supervisors(all + linked), capped, proved)
     end
 
     struct Report
@@ -143,8 +151,9 @@ module Vintage
           Reason.new(kind, entries.size, @reviews[latest.review_id]?)
         end
         reasons.sort_by! { |reason| {-reason.count, Landing::Failure::ALL.index(reason.kind) || 99} }
-        Landings.new(finished.count { |entry| entry.state == LandingEntry::LANDED }, stopped.size,
-          finished.count { |entry| entry.state == LandingEntry::CANCELLED }, reasons)
+        landed = finished.select { |entry| entry.state == LandingEntry::LANDED }
+        Landings.new(landed.size, stopped.size, finished.count { |entry| entry.state == LandingEntry::CANCELLED }, reasons,
+          landed.count { |entry| @data.proved.includes?(entry.revision_id) })
       end
 
       private def waits : Array(Wait)

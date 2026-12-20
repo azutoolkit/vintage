@@ -136,7 +136,8 @@ module Vintage
         unless files.size == paths.size && files.map(&.split('\t', 2).last).sort == paths.sort
           raise Error.new("Not every file is at #{head[0, 7]}")
         end
-        index = File.tempname("overlay", ".index", dir: path)
+        # Absolute: git runs inside the mirror, so a relative mirror path would be read from there twice.
+        index = File.expand_path(File.tempname("overlay", ".index", dir: path))
         env = {"GIT_INDEX_FILE" => index}
         begin
           git(["read-tree", base], env: env)

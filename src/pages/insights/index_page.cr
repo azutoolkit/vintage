@@ -62,12 +62,14 @@ module Vintage
 
     private def landings(landings : Insights::Landings)
       {
-        "landed"    => landings.landed,
-        "stopped"   => landings.stopped,
-        "cancelled" => landings.cancelled,
-        "share"     => landings.stopped_share.try(&.to_s) || "",
-        "any"       => landings.landed + landings.stopped + landings.cancelled > 0,
-        "reasons"   => landings.reasons.map do |reason|
+        "landed"       => landings.landed,
+        "stopped"      => landings.stopped,
+        "cancelled"    => landings.cancelled,
+        "share"        => landings.stopped_share.try(&.to_s) || "",
+        "proved"       => landings.proved,
+        "proved_share" => landings.proved_share.try(&.to_s) || "",
+        "any"          => landings.landed + landings.stopped + landings.cancelled > 0,
+        "reasons"      => landings.reasons.map do |reason|
           {"label" => Insights::Words.reason(reason.kind), "count" => reason.count, "latest" => review_link(reason.latest)}
         end,
       }

@@ -11,6 +11,7 @@ module Vintage
       Notify::APPROVED        => {"Approved", "ok"},
       Notify::LANDED          => {"Landed", "ok"},
       Notify::RED             => {"Branch is red", "hi"},
+      Notify::UNPROVED        => {"Not proved", "hi"},
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @rows : Array(Notification), @github : Bool,

@@ -385,5 +385,10 @@ describe Vintage::Agents::Operations do
     task = AgentTask.where(agent_id: world.agent.id.not_nil!).first!
     task.kind.should eq AgentTask::PROOF
     task.instruction.should contain "do not show what it fixes"
+
+    # A failed proof is counted apart from a landing that failed: it neither uses up nor blocks those tries.
+    review = Review.find_by!(number: submitted.number)
+    Vintage::Agents::Tasks.repair(review, AgentTask::PROOF, "again").should be_nil
+    Vintage::Agents::Tasks.repair(review, AgentTask::CHECKS, "CI failed on main").not_nil!.round.should eq 1
   end
 end

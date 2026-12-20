@@ -355,6 +355,11 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
   end
 
+  table :seed_versions do
+    primary :seed_name, String, auto_increment: false
+    text :executed_at
+  end
+
   table :settings do
     primary :id, Int64
     text :key, unique: true

@@ -4,7 +4,7 @@ module Vintage
   # Comments stay in Vintage.
   module PullRequests
     # The kinds of change (`Live.review`) that can alter what a pull request says.
-    KINDS = {"revision", "approval", "landing", "review"}
+    KINDS = {"revision", "approval", "landing", "review", "proof"}
     # The commit status Vintage reports on a review's head commit.
     CONTEXT = "vintage/review"
 

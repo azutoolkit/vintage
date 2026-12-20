@@ -40,13 +40,15 @@ module Vintage
         task
       end
 
-      # Hands a review that did not land back to the agent that wrote it: it conflicts with the default branch,
-      # or failed its checks there. nil when there is no agent to ask, one is already on it, or it has had its tries.
+      # Hands a review back to the agent that wrote it: it did not land (it conflicts with the default branch, or
+      # failed its checks there), or its proof failed. nil when there is no agent to ask, one is already on it,
+      # or it has had its tries. A proof's tries are counted apart from a landing's.
       def self.repair(review : Review, kind : String, instruction : String) : AgentTask?
         agent_id = review.agent_id
         return unless review.by_agent? && agent_id && review.open?
         return unless Agent.find?(agent_id).try(&.active?)
-        earlier = AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::REPAIRS).all
+        family = kind == AgentTask::PROOF ? [AgentTask::PROOF] : AgentTask::LANDING_REPAIRS
+        earlier = AgentTask.where(review_id: review.id.not_nil!, kind: family).all
         return if earlier.any?(&.live?) || earlier.size >= MAX_ROUNDS
 
         task = AgentTask.new(review.organization_id, review.id.not_nil!, agent_id, instruction)

@@ -40,6 +40,7 @@ module Vintage
         "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
         "approval"   => approval_data(base, selected),
         "landing"    => landing_data(base),
+        "proof"      => proof_data(selected),
         "threads"    => threads_data(base, selected),
         "live"       => live_data(base, selected),
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
@@ -109,6 +110,19 @@ module Vintage
     private def repair_text : String
       task = @landing.repair
       return "" unless task && @landing.standing.stopped?
+      repairing(task)
+    end
+
+    # Where the agent's repair of a proof that failed stands, while the latest proof is the failed one.
+    private def proof_repair(proof : Proof?) : String
+      return "" unless proof && proof.state == Proof::UNPROVED
+      task = AgentTask.where(review_id: @view.review.id.not_nil!, kind: AgentTask::PROOF).order(id: :desc).first || return ""
+      # A task older than the failure was for an earlier proof: this one handed nothing back (it had its tries).
+      given, failed = task.created_at, proof.finished_at
+      given && failed && given >= failed - 1.second ? repairing(task) : ""
+    end
+
+    private def repairing(task : AgentTask) : String
       agent = @view.review.author_name
       case task.state
       when AgentTask::QUEUED  then waiting(agent, absence).sub("pick this up", "repair it").sub("picks this up", "repairs it")
@@ -248,6 +262,60 @@ module Vintage
         "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
         "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",
       }
+    end
+
+    PROOF_HEADLINES = {
+      Proof::BUILDING => "Being proved", Proof::TESTING => "Being proved", Proof::PROVED => "Proved",
+      Proof::UNPROVED => "Not proved", Proof::CANCELLED => "Stopped",
+    }
+
+    # The proof panel: what the change says proves it, and what CI said on the commits built for the revision
+    # being read. Shown when the review declares a proof or the revision has one.
+    private def proof_data(selected : Revision?)
+      declared = Proofs.declared(@view.review)
+      proof = selected.try { |revision| Proofs.of(revision) }
+      return {"shown" => false} unless declared || proof
+      kind = proof.try(&.kind) || declared.not_nil!.kind
+      tests = proof.try(&.test_paths) || declared.try(&.tests) || [] of String
+      state = proof.try(&.state) || "none"
+      {
+        "shown"    => true,
+        "state"    => state,
+        "headline" => PROOF_HEADLINES[state]? || "Not started",
+        "kind"     => kind == Proof::FIX ? "A fix, shown by its tests" : "A refactor: the tests stay as they were",
+        "tests"    => tests,
+        "reason"   => proof.try(&.reason) || (proof ? "" : "#{selected.try(&.label) || "This revision"} has no proof yet."),
+        "sides"    => proof ? proof_sides(proof) : [] of Hash(String, String | Array(Hash(String, String))),
+        "repair"   => proof_repair(proof),
+      }
+    end
+
+    # One row per commit built: what CI must say there, and what it said.
+    private def proof_sides(proof : Proof)
+      repository = @view.repository
+      sides = [] of {String, String?, String}
+      sides << {"Without the change", proof.without_sha, Check::FAILED} if proof.fix?
+      sides << {"With the change", proof.with_sha, Check::PASSED}
+      sides.map do |name, sha, wanted|
+        checks = sha ? Landing::Checks.of(repository, sha) : [] of Check
+        verdict = sha ? Landing::Checks.verdict(repository, sha) : Landing::Checks::Verdict::None
+        said, good = case verdict
+                     when Landing::Checks::Verdict::Passed
+                       wanted == Check::PASSED ? {"Passed, as it should", "yes"} : {"Passed: it should fail", "no"}
+                     when Landing::Checks::Verdict::Failed
+                       wanted == Check::FAILED ? {"Failed, as it should", "yes"} : {"Failed", "no"}
+                     else
+                       {sha ? "Waiting for CI" : "Not built", ""}
+                     end
+        {
+          "name"   => name,
+          "said"   => said,
+          "good"   => good,
+          "sha"    => sha.try(&.[0, 7]) || "",
+          "href"   => sha && Hosts.current.is_a?(Hosts::GitHubApp) ? "#{GitHub::WEB_URL}/#{repository.full_name}/commit/#{sha}" : "",
+          "checks" => checks.map { |check| {"name" => check.name, "state" => check.state, "summary" => check.summary || ""} },
+        }
+      end
     end
 
     # The policy's ask for a proof, drawn like an approval row.

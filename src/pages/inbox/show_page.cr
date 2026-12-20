@@ -48,14 +48,28 @@ module Vintage
       {"Needs #{status.waiting_for}", false}
     end
 
+    PROOF_WORDS = {
+      Proof::BUILDING => {"Being proved", ""}, Proof::TESTING => {"Being proved", ""},
+      Proof::PROVED => {"Proved", "ok"}, Proof::UNPROVED => {"Not proved", "bad"},
+    }
+
+    # What the row says about the proof of the revision it shows, and its tone: "ok", "bad" or "".
+    private def proof(row : Reviews::Listing::Row) : {String, String}
+      state = status(row).try(&.proven.state) || return {"", ""}
+      PROOF_WORDS[state]? || {"", ""}
+    end
+
     private def row(row : Reviews::Listing::Row)
       review = row.review
+      proof, proof_tone = proof(row)
       revision = row.revision
       risk = row.risk
       approval, approved = approval(row)
       {
         "approval"    => approval,
         "approved"    => approved,
+        "proof"       => proof,
+        "proof_tone"  => proof_tone,
         "risk"        => risk.try(&.key) || "",
         "risk_label"  => risk.try(&.label) || "",
         "note"        => row.rated.try(&.note) || "",

@@ -18,7 +18,8 @@ class AgentTask
   # A change that did not prove itself (`Vintage::Proofs`).
   PROOF = "proof"
 
-  REPAIRS = [CONFLICT, CHECKS, PROOF]
+  # Tasks that hand a change back because it did not land.
+  LANDING_REPAIRS = [CONFLICT, CHECKS]
 
   property organization_id : Int64
   property review_id : Int64

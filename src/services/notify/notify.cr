@@ -13,6 +13,7 @@ module Vintage
     APPROVED        = "approved"
     LANDED          = "landed"
     RED             = "red"
+    UNPROVED        = "unproved"
 
     # Shown on the "For you" page.
     SHOWN = 100
@@ -44,6 +45,15 @@ module Vintage
       quietly(DID_NOT_LAND) do
         event = Event.new(review.organization_id, DID_NOT_LAND, "#{DID_NOT_LAND}:#{entry.id}", Lines.did_not_land(review, reason))
         tell(event, Recipients.landing(review, entry), review: review)
+      end
+    end
+
+    # A revision's proof failed: the person the review belongs to.
+    def self.unproved(review : Review, proof : Proof) : Nil
+      quietly(UNPROVED) do
+        revision = Revision.find?(proof.revision_id) || next
+        event = Event.new(review.organization_id, UNPROVED, "#{UNPROVED}:#{proof.id}", Lines.unproved(review, revision, proof.reason || ""))
+        tell(event, [Recipients.owner(review)].compact, review: review)
       end
     end
 

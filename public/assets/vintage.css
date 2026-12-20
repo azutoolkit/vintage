@@ -520,6 +520,9 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .repo-form > .reveal-more { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .plain-list { margin: 0; padding: 4px 20px 16px 38px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
 .need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
+.proof-tests { margin: 0; padding: 6px 20px 2px 36px; font-size: 13px; }
+.proof-tests li + li { margin-top: 2px; }
+.proof-side { gap: 2px 12px; }
 .needs.ruled { border-top: 1px solid var(--line); }
 .stop-row, .land-row { align-items: flex-start; }
 /* Insights: rows of figures, a label before each figure on narrow screens, a bar for the median wait. */
