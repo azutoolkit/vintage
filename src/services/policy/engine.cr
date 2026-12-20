@@ -20,6 +20,8 @@ module Vintage
 
       PHRASES = {
         Semantic::Tag::SECURITY   => "security-sensitive code changed in",
+        Semantic::Tag::CONTRACT   => "a contract changed in",
+        Semantic::Tag::WEAKENED   => "tests were weakened in",
         Semantic::Tag::API        => "the public API changed in",
         Semantic::Tag::LOGIC      => "logic changed in",
         Semantic::Tag::TESTS      => "tests changed in",

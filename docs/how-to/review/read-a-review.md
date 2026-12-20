@@ -12,7 +12,7 @@ The **Inbox** lists the open reviews of the repositories you can read, riskiest 
 
 | Group | Holds |
 | :--- | :--- |
-| Security and high-risk logic | High risk: security-sensitive code or the public API changed |
+| Security and high-risk logic | High risk: security-sensitive code, a contract or the public API changed, or tests were weakened |
 | Quick intent check | Medium risk: logic changed |
 | Mechanical | Low risk: tests, moved code, generated files, formatting, comments and docs |
 | Not read yet | The revision is still being read from Git |

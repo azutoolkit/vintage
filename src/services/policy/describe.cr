@@ -4,6 +4,8 @@ module Vintage
     module Describe
       WORDS = {
         Semantic::Tag::SECURITY   => "security-sensitive",
+        Semantic::Tag::CONTRACT   => "contract",
+        Semantic::Tag::WEAKENED   => "weakened-test",
         Semantic::Tag::API        => "public API",
         Semantic::Tag::LOGIC      => "logic",
         Semantic::Tag::TESTS      => "test",
