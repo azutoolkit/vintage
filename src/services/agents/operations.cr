@@ -2,7 +2,8 @@ module Vintage
   module Agents
     # Everything a connected agent can do, for one agent. The MCP tools and the REST API both end here, so
     # they cannot drift apart. An agent reads the reviews of the repositories it was given and changes only
-    # the reviews it opened. It cannot approve.
+    # the reviews it opened. It cannot approve; asked to review someone else's review (`Reviewers`), it opens threads
+    # on it and gives a verdict, which counts only where the policy says `agent_review`.
     class Operations
       getter agent : Agent
       @organization : Organization?
@@ -59,7 +60,161 @@ module Vintage
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
           latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
-          review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest))
+          review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest),
+          verdicts(review, revisions), intent_info(review, revisions))
+      end
+
+      private def intent_info(review : Review, revisions : Array(Revision)) : Views::IntentInfo?
+        target = Reviews::Standing.target(revisions) || return
+        findings = Intent.refresh(target, review).map { |found| Views::FindingInfo.new(found.path, found.tag, found.sentence) }
+        Views::IntentInfo.new(target.label, target.intent_checked == Intent::VERSION, findings)
+      end
+
+      private def verdicts(review : Review, revisions : Array(Revision)) : Array(Views::VerdictInfo)
+        found = AgentVerdict.where(review_id: review.id.not_nil!).order(id: :asc).all
+        return [] of Views::VerdictInfo if found.empty?
+        names = Agent.where(id: found.map(&.agent_id).uniq).all.to_h { |reviewer| {reviewer.id.not_nil!, reviewer.name} }
+        numbers = revisions.to_h { |revision| {revision.id.not_nil!, revision.number} }
+        counted = Reviews::Standing.target(revisions).try { |revision| Reviews::Standing.of(organization, revision) }
+          .try(&.counted_agents) || [] of String
+        target = Reviews::Standing.target(revisions).try(&.id)
+        found.map do |verdict|
+          name = names[verdict.agent_id]? || "agent"
+          Views::VerdictInfo.new(name, verdict.verdict, numbers[verdict.revision_id]? || 0, verdict.summary,
+            verdict.revision_id == target && counted.includes?(name), verdict.updated_at || verdict.created_at)
+        end
+      end
+
+      DIFF_LINES = 4_000
+
+      # The diff of the revision approvals and verdicts are given to, for any agent that may read the review.
+      def diff(number : Int32, path : String = "") : Views::Diff
+        review, _ = review!(number)
+        revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
+        target = Reviews::Standing.target(revisions) || raise Refused.new("#{review.label}'s latest revision has not been read yet. Try again shortly.")
+        scope = RevisionFile.where(revision_id: target.id.not_nil!)
+        wanted = path.strip
+        scope = scope.where(path: wanted) unless wanted.empty?
+        records = scope.order(position: :asc).all
+        raise Missing.new("#{wanted} is not a file of #{review.label}'s #{target.label}") if records.empty? && !wanted.empty?
+        files = [] of Views::DiffFile
+        left_out = [] of String
+        shown = 0
+        records.each do |record|
+          change = record.to_change
+          size = change.hunks.sum(&.lines.size)
+          if shown > 0 && shown + size > DIFF_LINES
+            left_out << record.path
+            next
+          end
+          shown += size
+          hunks = change.hunks.map do |hunk|
+            lines = hunk.lines.map { |line| Views::DiffLine.new(line.kind.sign, line.old_no, line.new_no, line.text) }
+            Views::DiffHunk.new(hunk.old_start, hunk.new_start, hunk.section, hunk.tags, lines)
+          end
+          files << Views::DiffFile.new(record.path, record.old_path, record.change, record.risk, Semantic::Tag.split(record.tags),
+            record.additions, record.deletions, record.is_binary, record.too_large, hunks)
+        end
+        Views::Diff.new(review.label, target.number, target.head_sha || "", target.base_sha, target.risk, files,
+          !left_out.empty? || target.truncated, left_out)
+      end
+
+      # A thread on a line of the review's diff, by an agent reviewing it.
+      def open_thread(number : Int32, body : String, path : String? = nil, line : Int32? = nil,
+                      side : String = ReviewThread::NEW_SIDE) : Views::Opened
+        review, _ = review!(number)
+        review_task!(review)
+        revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
+        target = Reviews::Standing.target(revisions) || raise Refused.new("#{review.label}'s latest revision has not been read yet.")
+        thread = Threads::Open.new.call(review, target, author, body, path.try(&.strip.presence), side, line)
+        Views::Opened.new(true, thread.id.not_nil!, "Opened thread #{thread.id} on #{target.label}. Give your verdict when you have read the whole diff.")
+      rescue ex : Threads::Refused
+        raise Refused.new(ex.message)
+      end
+
+      # The reviewer's verdict on the revision it read (`head`). `changes` on an agent's review hands each open
+      # thread the reviewer opened on that revision to the author as an instruction.
+      def give_verdict(number : Int32, verdict : String, summary : String, head : String, task_id : Int64? = nil) : Views::Done
+        review, _ = review!(number)
+        task = review_task!(review, task_id)
+        if refused = Reviewers.refusal(review, agent)
+          raise Refused.new(refused)
+        end
+        verdict = verdict.strip.downcase
+        raise Refused.new("`verdict` is one of #{AgentVerdict::ALL.join(", ")}") unless AgentVerdict::ALL.includes?(verdict)
+        text = summary.gsub("\r\n", "\n").strip
+        raise Refused.new("Say in `summary` what you found, in a few sentences") if text.empty?
+        raise Refused.new("Keep `summary` under #{AgentVerdict::SUMMARY_MAX} characters") if text.size > AgentVerdict::SUMMARY_MAX
+        revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
+        target = Reviews::Standing.target(revisions) || raise Refused.new("#{review.label}'s latest revision has not been read yet.")
+        sha = target.head_sha || ""
+        given = head.strip.downcase
+        unless Git.sha?(given) && sha.starts_with?(given)
+          raise Refused.new("#{review.label} is now at #{target.label} (#{sha[0, 12]}), not #{given.empty? ? "the commit you name" : given[0, 12]}. Read its diff again and give your verdict on it.")
+        end
+
+        stored = AgentVerdict.find_by(revision_id: target.id.not_nil!, agent_id: agent.id.not_nil!) ||
+                 AgentVerdict.new(review.organization_id, review.id.not_nil!, target.id.not_nil!, agent.id.not_nil!, verdict, text)
+        stored.verdict = verdict
+        stored.summary = text
+        stored.task_id = task.id
+        stored.save!
+        Tasks.finish(task, target)
+        review.touch
+        # An approval may change what the policy says, which a mirrored pull request shows (`PullRequests::KINDS`).
+        Live.review(review, verdict == AgentVerdict::APPROVE ? "approval" : "verdict")
+        handed = verdict == AgentVerdict::CHANGES ? instruct_author(review, target) : 0
+        Notify.agent_reviewed(review, stored, agent, task)
+        if verdict == AgentVerdict::APPROVE
+          Notify.approved(review, target)
+          Landing::Queue.consider(review)
+        end
+        Views::Done.new(true, verdict_message(review, target, verdict, handed))
+      end
+
+      private def verdict_message(review : Review, target : Revision, verdict : String, handed : Int32) : String
+        case verdict
+        when AgentVerdict::APPROVE
+          counted = Reviews::Standing.of(organization, target).try(&.counted_agents.includes?(agent.name)) || false
+          "Recorded your approval of #{target.label}. #{counted ? "It counts for the policy." : "It is shown to the reviewers; the policy does not count it for this change."}"
+        when AgentVerdict::CHANGES
+          handed > 0 ? "Recorded. #{handed} of your threads went to #{review.author_name} as instructions." : "Recorded. The people on #{review.label} see what you asked for."
+        else
+          "Recorded your comment on #{target.label}."
+        end
+      end
+
+      # Each open thread this reviewer opened on `target` becomes an instruction for the review's agent, where it
+      # can take one more. Returns how many did.
+      private def instruct_author(review : Review, target : Revision) : Int32
+        return 0 unless review.by_agent? && review.agent_id
+        threads = ReviewThread.where(review_id: review.id.not_nil!, revision_id: target.id.not_nil!, agent_id: agent.id.not_nil!,
+          state: ReviewThread::OPEN).order(id: :asc).all
+        handed = 0
+        threads.each do |thread|
+          next if Tasks.refusal(review, thread, true)
+          comment = Comment.where(thread_id: thread.id.not_nil!).order(id: :asc).first? || next
+          comment.instruction = true
+          comment.save!
+          Tasks.request(review, thread, comment)
+          handed += 1
+        end
+        review.agent_id.try { |author| Live.work(author) } if handed > 0
+        handed
+      end
+
+      # The live review task this agent holds on `review` (the one named, when `id` is given).
+      private def review_task!(review : Review, id : Int64? = nil) : AgentTask
+        if id
+          task = AgentTask.find?(id)
+          raise Missing.new("There is no task #{id} for you") unless task && task.agent_id == agent.id
+          raise Refused.new("Task #{id} is not a review of #{review.label}") unless task.review? && task.review_id == review.id
+          raise Refused.new("Task #{id} is already #{task.state}") unless task.live?
+          return task
+        end
+        AgentTask.where(review_id: review.id.not_nil!, agent_id: agent.id.not_nil!, kind: AgentTask::REVIEW,
+          state: [AgentTask::QUEUED, AgentTask::CLAIMED]).order(id: :asc).first? ||
+          raise Refused.new("Nobody asked you to review #{review.label}. A person asks on the review page, or the policy does.")
       end
 
       private def trust_info(review : Review, latest : Revision?) : Views::TrustInfo?
@@ -84,7 +239,13 @@ module Vintage
         task, resumed = found
         info = task_info(task, resumed)
         note = resumed ? "You already hold this task. Finish it before asking for more." : "Claimed for you."
-        ways = task.thread_id ? "Answer with a new revision (`answers`), or reply in the thread with `finish_task`, or report that you cannot." : "Answer with a new revision (`answers`), or report that you cannot."
+        ways = if task.review?
+                 "Read the diff (vintage_get_review_diff), open a thread (vintage_open_thread) on each line that should change, then give your verdict (vintage_give_verdict) with the head you read. You cannot change this review; report that you cannot if you cannot review it."
+               elsif task.thread_id
+                 "Answer with a new revision (`answers`), or reply in the thread with `finish_task`, or report that you cannot."
+               else
+                 "Answer with a new revision (`answers`), or report that you cannot."
+               end
         Views::Work.new(info, "#{note} #{ways}")
       end
 
@@ -107,7 +268,9 @@ module Vintage
         thread = ReviewThread.find?(thread_id)
         review = thread.try { |found| Review.find?(found.review_id) }
         raise Missing.new("There is no thread #{thread_id} for you") unless thread && review && review.organization_id == agent.organization_id
-        raise Refused.new("You can reply only in threads of reviews you opened; #{review.label} is #{review.author_name}'s") unless review.agent_id == agent.id
+        unless review.agent_id == agent.id || thread.agent_id == agent.id
+          raise Refused.new("You can reply only in threads of reviews you opened, or in threads you opened; #{review.label} is #{review.author_name}'s")
+        end
         Threads::Open.new.reply(review, thread, author, body)
         if finish_task
           AgentTask.where(thread_id: thread_id, agent_id: agent.id.not_nil!, state: AgentTask::CLAIMED).all.each { |task| Tasks.finish(task) }
@@ -161,6 +324,7 @@ module Vintage
       private def own_task!(id : Int64, review : Review) : AgentTask
         task = AgentTask.find?(id)
         raise Missing.new("There is no task #{id} for you") unless task && task.agent_id == agent.id
+        raise Refused.new("Task #{id} asks you to review a change; answer it with vintage_give_verdict") if task.review?
         raise Refused.new("Task #{id} belongs to another review, not #{review.label}") unless task.review_id == review.id
         raise Refused.new("Task #{id} is already #{task.state}") unless task.live?
         task

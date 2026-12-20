@@ -257,3 +257,59 @@ describe "Vintage::Policy::Engine, reverts" do
     alone.waived_by.should be_nil
   end
 end
+
+describe "Vintage::Policy::Engine agent_review" do
+  policy = "rules:\n  - name: pair\n    when: {tags: [internal_logic]}\n    require: {approvals: 2, agent_review: 1}\n"
+  files = [file("src/app.rb", ["internal_logic"])]
+
+  it "keeps agent_review while its rule is the one asking anyone, and drops it otherwise" do
+    evaluate(policy, files).agent_review.should eq Vintage::Policy::AgentReviewNeed.new("pair", 1)
+    evaluate(policy, [file("README.md", ["comments_only"])]).agent_review.should be_nil
+    raised = evaluate(policy, files, "rules:\n  - name: three\n    require: {approvals: 3}\n")
+    raised.agent_review.should be_nil
+    raised.needs.map(&.approvals).should eq [3]
+    revert = Vintage::Policy::Engine.evaluate(doc("reverts: {approvals: 1}\n" + policy), nil, files, revert: true)
+    revert.agent_review.should be_nil
+  end
+
+  it "counts reviewer agents only on that rule's line, up to its count, and only when allowed" do
+    teams = Vintage::Policy::Teams.new({"sec-team" => Set{1_i64}})
+    needs = [
+      Vintage::Policy::Need.new("sec", "organization", "sec-team", 1, false, ""),
+      Vintage::Policy::Need.new("pair", "organization", nil, 2, false, ""),
+    ]
+    requirements = Vintage::Policy::Requirements.new(needs, agent_review: Vintage::Policy::AgentReviewNeed.new("pair", 1))
+    people = [Approval.new(1_i64, 1_i64, 7_i64, "ana")]
+
+    counted = Vintage::Policy::Status.for(requirements, people, teams, agent_votes: ["review-bot", "other-bot"], agents_count: true)
+    counted.lines[0].agents.should be_empty
+    counted.lines[0].met?.should be_false
+    counted.lines[1].agents.should eq ["review-bot"]
+    counted.lines[1].met?.should be_true
+    counted.lines[1].sentence.should eq "Approved by @ana, agent review-bot."
+    counted.counted_agents.should eq ["review-bot"]
+
+    Vintage::Policy::Status.for(requirements, people, teams, agent_votes: ["review-bot"], agents_count: false).lines[1].met?.should be_false
+    Vintage::Policy::Status.for(requirements, [] of Approval, teams, agent_votes: ["review-bot"], agents_count: true)
+      .lines[1].sentence.should eq "Needs 2 approvals from a member with write access (1 so far)."
+
+    repository = Vintage::Policy::Requirements.new([needs[1].copy_with(source: "repository")],
+      agent_review: Vintage::Policy::AgentReviewNeed.new("pair", 1))
+    Vintage::Policy::Status.for(repository, people, teams, agent_votes: ["review-bot"], agents_count: true).lines[0].agents.should be_empty
+  end
+end
+
+describe "Vintage::Policy::Engine beyond_intent" do
+  it "matches only the files that go beyond what the review says" do
+    policy = "rules:\n  - name: base\n    require: {approvals: 1}\n"
+    repository = "rules:\n  - name: says-less\n    when: {beyond_intent: true}\n    require: {approvals: 2}\n"
+    plain = [file("src/app.rb", ["internal_logic"], 3)]
+    evaluate(policy, plain, repository).needs.map(&.approvals).should eq [1]
+
+    beyond = [file("src/app.rb", ["internal_logic"], 3), Vintage::Policy::Engine::Subject.new("src/auth/x.rb", ["security_sensitive"], 9, true)]
+    need = evaluate(policy, beyond, repository).needs.first
+    need.rule.should eq "says-less"
+    need.approvals.should eq 2
+    need.because.should eq "the change goes beyond what it says in src/auth/x.rb"
+  end
+end

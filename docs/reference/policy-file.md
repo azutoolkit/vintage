@@ -42,11 +42,13 @@ policy: one approval from anyone with write access.
 | `rules[].when.paths` | list of patterns, at most 20 | The rule applies to files matching any of them |
 | `rules[].when.tags` | list of [tags](risk-and-tags.md) | The rule applies to files carrying any of them |
 | `rules[].when.only_tags` | list of tags | The rule applies only when every file of the change carries nothing but these tags |
+| `rules[].when.beyond_intent` | `true` or `false` | With `true`, the rule applies only to files that go beyond what the review says (see [Intent and claims](../explanation/intent-and-claims.md#what-goes-beyond-what-a-review-says)). Allowed in a repository's file too. Default `false` |
 | `rules[].require` | mapping | Required. What the rule asks for |
 | `rules[].require.team` | text | A team's slug on GitHub, like `sec-team`. A leading `@` is allowed |
 | `rules[].require.approvals` | number | How many approvals. With a team: 1 to 10. Without: 0 to 10, and 0 means nothing is needed. Default 1 |
 | `rules[].require.supervisor_counts` | `true` or `false` | Whether the approval of the supervisor of the agent that wrote the change counts for this team. Default `false` |
 | `rules[].require.proof` | `true` or `false` | Whether the change must also be proved: its latest revision needs a proof that passed (see [Prove a change](../how-to/agents/prove-a-change.md)). A change that declares no proof cannot meet it. Default `false` |
+| `rules[].require.agent_review` | 1 to `require.approvals` | Organization rules without a team only. Asks a reviewer agent to review an agent's change, and lets that many of the rule's approvals come from reviewer agents (see [Agent review](../explanation/agent-review.md)) |
 | `rules[].trust` | mapping | Organization rules without a team only. Lowers what the rule asks of a proved change from an agent that has earned trust (see [Earned autonomy](../explanation/earned-autonomy.md)) |
 | `rules[].trust.approvals` | 0 to one less than `require.approvals` | The approvals such a change needs from this rule instead |
 | `rules[].trust.after` | 1 to 100 | How many proved changes the agent must have landed since it last lost trust |
@@ -102,7 +104,38 @@ rules:
       after: 5
 ```
 
-6. With `reverts`, a revert Vintage built (from **Revert** on a landed review or a landing page) needs
+6. When the rule that decided the approvals from anyone with write access has `agent_review`, Vintage asks an
+   independent agent to review an agent's change, and up to `agent_review` of those approvals may come from
+   reviewer agents that approved its latest revision. Their approvals count only for an agent's change that is
+   not of high risk. They never count for a team, and a repository rule that raises the count takes them away,
+   as it takes trust away. A reviewer agent is never the author, and never answers to the author's supervisor or
+   to the person who wrote the change.
+
+```yaml
+rules:
+  - name: agent-reviewed
+    when:
+      tags: [internal_logic]
+    require:
+      approvals: 2
+      agent_review: 1
+```
+
+7. A rule with `when: beyond_intent: true` matches only the files the intent check found to go beyond what the
+   review's title, intent and claims say. With other conditions, a file must meet them all. The review then says
+   why: "the change goes beyond what it says in src/auth/session.cr". It only ever adds a need, so a repository's
+   file may say it.
+
+```yaml
+rules:
+  - name: says-less-than-it-does
+    when:
+      beyond_intent: true
+    require:
+      approvals: 2
+```
+
+8. With `reverts`, a revert Vintage built (from **Revert** on a landed review or a landing page) needs
    `reverts.approvals` from anyone with write access instead of what the rules and `default` ask, and no proof.
    Teams still apply: a revert of a security fix still needs the security team. It counts only while the
    revert's branch holds the exact commit Vintage built: once anyone pushes to it, or for a branch merely named
@@ -124,7 +157,7 @@ rules:
 - A repository rule without a team applies only when it asks for more approvals than the organization does.
 - A repository rule may ask for a proof the organization does not.
 - A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
-- A repository rule cannot say `trust`: the file is refused.
+- A repository rule cannot say `trust` or `agent_review`: the file is refused.
 - A repository's `reverts` only raises the organization's count. Without the organization's `reverts`, it changes
   nothing.
 - A file that cannot be used is left out, and the review says so.

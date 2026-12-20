@@ -15,6 +15,7 @@ module Vintage
     RED             = "red"
     UNPROVED        = "unproved"
     TRUST_LOST      = "trust_lost"
+    AGENT_REVIEWED  = "agent_reviewed"
 
     # Shown on the "For you" page.
     SHOWN = 100
@@ -71,6 +72,16 @@ module Vintage
       quietly(TRUST_LOST) do
         event = Event.new(agent.organization_id, TRUST_LOST, "#{TRUST_LOST}:#{strike.id}", Lines.trust_lost(agent, strike, review))
         tell(event, [agent.supervisor_github_id], review: review, actor: strike.by_login.try { |login| Recipients.member(agent.organization_id, login) })
+      end
+    end
+
+    # A reviewer agent gave its verdict: the person the review belongs to, and the person who asked for the review.
+    def self.agent_reviewed(review : Review, verdict : AgentVerdict, reviewer : Agent, task : AgentTask) : Nil
+      quietly(AGENT_REVIEWED) do
+        event = Event.new(review.organization_id, AGENT_REVIEWED, "#{AGENT_REVIEWED}:#{verdict.id}:#{task.id}",
+          Lines.agent_reviewed(review, verdict, reviewer))
+        asker = task.requested_by.try { |by| by.starts_with?(Agents::Reviewers::POLICY) ? nil : Recipients.member(review.organization_id, by) }
+        tell(event, [Recipients.owner(review), asker].compact, review: review)
       end
     end
 

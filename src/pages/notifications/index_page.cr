@@ -13,6 +13,7 @@ module Vintage
       Notify::RED             => {"Branch is red", "hi"},
       Notify::UNPROVED        => {"Not proved", "hi"},
       Notify::TRUST_LOST      => {"Trust lost", "hi"},
+      Notify::AGENT_REVIEWED  => {"Agent reviewed", ""},
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @rows : Array(Notification), @github : Bool,

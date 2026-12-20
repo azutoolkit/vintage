@@ -84,6 +84,10 @@ By changed line: words such as `password`, `secret`, `api_key`, `private_key`, `
 `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `copilot-instructions.md` and files under `.claude/` or
 `.cursor/` are behaviour, not documentation: a change to one is never "Comments and docs only".
 
+The intent check reads the tags too: a file with `internal_logic`, `public_api_change` or `security_sensitive`
+changes can go beyond what its review says (see
+[Intent and claims](../explanation/intent-and-claims.md#what-goes-beyond-what-a-review-says)).
+
 ## Limits
 
 - A change with more than 400 hunks is not searched for moved blocks.
@@ -93,4 +97,5 @@ By changed line: words such as `password`, `secret`, `api_key`, `private_key`, `
 
 - [Risk ordering](../explanation/risk-ordering.md): why the diff is ordered this way.
 - [Policy file](policy-file.md): rules name these tags.
+- [Intent and claims](../explanation/intent-and-claims.md): what the tags say about a review's words.
 - [Read a review](../how-to/review/read-a-review.md)

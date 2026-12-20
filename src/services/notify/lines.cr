@@ -36,6 +36,15 @@ module Vintage
         "#{agent.name} lost the trust it had earned: #{why}. Its changes need their usual approvals again."
       end
 
+      def self.agent_reviewed(review : Review, verdict : AgentVerdict, reviewer : Agent) : String
+        said = case verdict.verdict
+               when AgentVerdict::APPROVE then "approved"
+               when AgentVerdict::CHANGES then "asked for changes on"
+               else                            "commented on"
+               end
+        "#{reviewer.name} #{said} #{review.label}: #{title(review)}."
+      end
+
       def self.approved(review : Review, proved : Bool = false) : String
         "#{review.label} has its approvals#{proved ? " and its proof" : ""}: #{title(review)}."
       end

@@ -314,6 +314,23 @@ describe "risk on the review page" do
     body.scan("Not in the diff</span>").size.should eq 2
   end
 
+  it "says what the change does beyond what its review says, linked to the file" do
+    mchen, organization, repository, workshop = setup
+    workshop.commit("typo", "Typo", {"README.md" => "# App\n\nA smal service.\n", "src/auth/login.rb" => "def login\n  check(password)\nend\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Fix typo in README", "typo").review
+    file = RevisionFile.find_by!(path: "src/auth/login.rb")
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    body.should contain "Beyond what it says, in v1"
+    body.should contain %(<span class="tag hi">Security sensitive</span>)
+    body.should contain "The review says it fixes a typo, but src/auth/login.rb changes security-sensitive code."
+    body.should contain %(href="/acme/reviews/#{review.number}?rev=1#f#{file.id}">src/auth/login.rb</a>)
+    body.should_not contain "Matches what it says"
+
+    honest = risky_review(repository, mchen, workshop)
+    Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{honest.number}").body.should contain "Matches what it says (checked by rules)."
+  end
+
   it "classifies what changed between two revisions" do
     mchen, organization, repository, workshop = setup
     review = risky_review(repository, mchen, workshop)

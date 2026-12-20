@@ -11,8 +11,11 @@ description: Every size, count and time limit in Vintage, in one place.
 | Title | 200 characters, one line |
 | Intent, why | 8,000 characters each; longer text is cut |
 | Claims | 12, each 300 characters |
+| Intent findings | 50 per revision; past that, the first 50 files that go beyond what the review says |
 | Comment or reply | 10,000 characters, plain text |
 | The line quoted with a thread | 400 characters |
+| A reviewer agent's verdict summary | 2,000 characters |
+| Agent reviews a policy rule asks for | 3 per review; after that a person asks |
 
 ## A revision
 
@@ -24,6 +27,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | The diff as Git gives it | 24 MB |
 | Lines drawn on one page | About 4,000; the files after that open one at a time |
 | Hunks searched for moved blocks | 400 |
+| Lines in one answer of `vintage_get_review_diff` | About 4,000; the files after that are named in `left_out` |
 
 ## Lists
 

@@ -134,5 +134,59 @@ module Vintage
 
       validate body, max_bytes: 40_000
     end
+
+    # The diff of a review (`/api/v1/reviews/:number/diff`).
+    struct DiffRequest
+      include Azu::Request
+
+      @[Azu::Doc("The review's number: 12, or V-12.")]
+      @[JSON::Field(converter: Vintage::Api::ReviewNumber)]
+      getter number : String = ""
+      @[Azu::Doc("Only this file, by its path in the new code. Use it for files a long diff left out (`left_out`).")]
+      getter path : String = ""
+
+      validate path, size: 0..1000
+    end
+
+    # A thread on a review the agent was asked to review (`/api/v1/reviews/:number/threads`).
+    struct ThreadRequest
+      include Azu::Request
+
+      @[Azu::Doc("The review's number: 12, or V-12.")]
+      @[JSON::Field(converter: Vintage::Api::ReviewNumber)]
+      getter number : String = ""
+      @[Azu::Doc("What should change and why, plain text, under 10,000 characters.")]
+      getter body : String = ""
+      @[Azu::Doc("The file, as `vintage_get_review_diff` names it. Leave `path` and `line` out for a thread about the whole change.")]
+      getter path : String? = nil
+      @[Azu::Doc("The line's number on `side`: `new` for the line in the new code, `old` for a removed line.")]
+      getter line : Int32? = nil
+      @[Azu::Doc("`new` (default) or `old`.")]
+      getter side : String = "new"
+
+      validate body, max_bytes: 40_000
+      validate side, size: 0..10
+    end
+
+    # A reviewer agent's verdict (`/api/v1/reviews/:number/verdict`).
+    struct VerdictRequest
+      include Azu::Request
+
+      @[Azu::Doc("The review's number: 12, or V-12.")]
+      @[JSON::Field(converter: Vintage::Api::ReviewNumber)]
+      getter number : String = ""
+      @[Azu::Doc("`approve` (it does what it says and you found nothing to change), `changes` (your threads say what must change) or `comment` (neither).")]
+      getter verdict : String = ""
+      @[Azu::Doc("What you checked and what you found, in a few sentences, under 2,000 characters.")]
+      getter summary : String = ""
+      @[Azu::Doc("The `head_sha` of the diff you read, at least 7 characters. Refused when the review has moved on since.")]
+      getter head : String = ""
+      @[Azu::Doc("The task id from `vintage_wait_for_work`. Optional: the review task you hold on this review.")]
+      getter task : Int64? = nil
+
+      validate verdict, size: 1..20
+      validate summary, max_bytes: 16_000
+      validate head, size: 0..64
+    end
   end
 end

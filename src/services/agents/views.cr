@@ -58,10 +58,54 @@ module Vintage
         include JSON::Serializable
       end
 
+      # A reviewer agent's verdict on one revision. `counted` when its `approve` fills an approval the policy asks.
+      record VerdictInfo, agent : String, verdict : String, revision : Int32, summary : String, counted : Bool, at : Time? do
+        include JSON::Serializable
+      end
+
       record Feedback, review : String, number : Int32, title : String, status : String, repository : String,
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
         policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
-        pull_request_url : String? = nil, proof : ProofInfo? = nil, trust : TrustInfo? = nil do
+        pull_request_url : String? = nil, proof : ProofInfo? = nil, trust : TrustInfo? = nil,
+        agent_reviews : Array(VerdictInfo) = [] of VerdictInfo, intent : IntentInfo? = nil do
+        include JSON::Serializable
+      end
+
+      # What the intent check found the latest read revision (`revision`) does beyond what the review says. `checked`
+      # is false until it has been checked; an empty `findings` then means it does what the review says.
+      record IntentInfo, revision : String, checked : Bool, findings : Array(FindingInfo) do
+        include JSON::Serializable
+      end
+
+      # One file that goes beyond what the review says: its `path`, the `tag` that does, and a `sentence` saying so.
+      record FindingInfo, path : String, tag : String, sentence : String do
+        include JSON::Serializable
+      end
+
+      # One line of a hunk: `kind` is `+`, `-` or ` `; `old` and `new` its numbers on each side (null on the side it
+      # is not on). A thread is opened on `new` (side `new`) or on `old` (side `old`).
+      record DiffLine, kind : String, old : Int32?, new : Int32?, text : String do
+        include JSON::Serializable
+      end
+
+      record DiffHunk, old_start : Int32, new_start : Int32, section : String, tags : Array(String), lines : Array(DiffLine) do
+        include JSON::Serializable
+      end
+
+      # `binary` and `too_large` files are listed without hunks.
+      record DiffFile, path : String, old_path : String?, change : String, risk : String?, tags : Array(String),
+        additions : Int32, deletions : Int32, binary : Bool, too_large : Bool, hunks : Array(DiffHunk) do
+        include JSON::Serializable
+      end
+
+      # The diff of the revision approvals and verdicts are given to. `truncated` when files were left out to keep the
+      # answer small: `left_out` names them; ask again with `path`.
+      record Diff, review : String, revision : Int32, head_sha : String, base_sha : String?, risk : String?,
+        files : Array(DiffFile), truncated : Bool, left_out : Array(String) do
+        include JSON::Serializable
+      end
+
+      record Opened, ok : Bool, thread : Int64, message : String do
         include JSON::Serializable
       end
 

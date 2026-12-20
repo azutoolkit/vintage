@@ -31,13 +31,48 @@ The pause between attempts doubles src/queue/backoff.ts:8
 
 ## What Vintage checks
 
-One thing: that the line a claim points at is part of the revision's diff. The claim then shows "In the diff"
-with a link to the line, or "Not in the diff".
+Two things, both by rules.
 
-It does not judge whether the claim is true. That stays with the reader, on purpose: a tool that said "verified"
-beside a claim would be trusted more than a rule over paths and lines deserves. "In the diff" means only that
-the author pointed at code this change touches, which is enough to catch a claim about code that was never
-changed, and to take the reviewer to the place where the claim can be checked.
+**That a claim's line is in the diff.** The claim then shows "In the diff" with a link to the line, or "Not in
+the diff". It does not judge whether the claim is true. That stays with the reader, on purpose: a tool that said
+"verified" beside a claim would be trusted more than a rule over paths and lines deserves. "In the diff" means
+only that the author pointed at code this change touches, which is enough to catch a claim about code that was
+never changed, and to take the reviewer to the place where the claim can be checked.
+
+**That the change does not go beyond what its review says.** See the next section.
+
+## What goes beyond what a review says
+
+Vintage compares the review's words (title, intent, why and claims) with the [tags](../reference/risk-and-tags.md)
+of each changed file. No model is asked: the same words and the same diff always give the same answer.
+
+- **A mechanical change that is not.** When the title or intent says only that the change fixes a typo, or
+  changes docs, comments, formatting, tests, dependencies or generated files, and names nothing it does beyond
+  that, every file with logic, public API or security-sensitive changes goes beyond it.
+- **Security-sensitive code nobody mentioned.** A security-sensitive file goes beyond what the review says unless
+  its words talk about security (auth, login, session, token, password, permission, csrf, crypto, secret and the
+  like), a claim points at the file, or they name it (its path, its file name, or its name without the extension).
+- **An API change nobody mentioned.** A file that changes the public API goes beyond it unless its words talk about
+  an API (api, interface, signature, endpoint, schema, breaking, contract and the like), a claim points at the
+  file, or they name it.
+
+Words are matched whole, in any case: "author" is not "auth". A review that says nothing at all is never
+flagged; the page already says so.
+
+Each finding is a sentence, such as "The review says it fixes a typo, but src/auth/session.cr changes
+security-sensitive code." The review page lists them in the brief, under the claims, each linked to its file.
+With none, it says "Matches what it says (checked by rules)." Agents read them under `intent` in
+`vintage_get_review_feedback`.
+
+A finding only ever asks for more:
+
+- The revision gets no [trust](earned-autonomy.md): its agent's track record does not lower what it needs.
+- [Reviewer agents'](agent-review.md) approvals of it do not count.
+- A policy rule can ask for more with `when: beyond_intent: true` (see the [policy file](../reference/policy-file.md)).
+
+Nothing is refused and nobody is told: a finding is for the reader. The way past one is to say what the change
+does, or to split the extra work into a review of its own. When the review's words change, its revisions are
+checked again; a new commit is not needed.
 
 ## Claims across revisions
 

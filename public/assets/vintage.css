@@ -387,6 +387,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .files-group { margin: 12px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 500; }
 .files-title + .files-group { margin-top: 0; }
 .claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.intent-match { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); font-size: 13px; }
 .claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .claim .state { flex: none; min-width: 112px; font-weight: 500; }
@@ -531,6 +532,12 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .need .mark.bad { border-color: var(--bad); background: var(--bad); border-radius: 2px; }
 .proof-tests { margin: 0; padding: 6px 20px 2px 36px; font-size: 13px; }
 .proof-tests li + li { margin-top: 2px; }
+/* Agent review: what reviewer agents said about the review, newest first; earlier revisions are quieter. */
+.agent-verdicts { margin: 0; padding: 4px 20px 0; list-style: none; }
+.agent-verdict { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; font-size: 13px; }
+.agent-verdict + .agent-verdict { border-top: 1px solid var(--line); }
+.agent-verdict.earlier { opacity: .7; }
+.agent-verdict-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .proof-side { gap: 2px 12px; }
 .needs.ruled { border-top: 1px solid var(--line); }
 .stop-row, .land-row { align-items: flex-start; }

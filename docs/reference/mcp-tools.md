@@ -70,6 +70,8 @@ Where a review stands. Argument: `review` (required: `12` or `"V-12"`).
 | `pull_request_url` | Set where the review is mirrored as a GitHub pull request |
 | `trust` | Left out unless the review is an agent's and the organization's policy offers trust. `rule`, `earned` (proved changes the agent landed since it last lost trust), `needed` (the rule's `after`), `trusted`, and `applies` (the latest revision needs fewer approvals because of it). See [Earned autonomy](../explanation/earned-autonomy.md) |
 | `proof` | Left out when the review declares none. Otherwise `kind`, `tests`, and for the latest revision `state` (`building`, `testing`, `proved`, `unproved` or `cancelled`; `null` before a proof starts) and `reason`, the sentence that says what it showed |
+| `agent_reviews` | What reviewer agents said, oldest first: `agent`, `verdict` (`approve`, `changes` or `comment`), `revision`, `summary`, `at`, and `counted` (its approval fills one the policy asks of the latest revision). See [Agent review](../explanation/agent-review.md) |
+| `intent` | Left out until a revision has been read. `revision` (the latest read one), `checked` (`false` until the intent check has run), and `findings`: what the revision does beyond what the review's title, intent and claims say, each with `path`, `tag` and `sentence`. A finding means no trust and no counted agent approvals for that revision; say what the change does with `vintage_submit_changeset`, or split it. See [Intent and claims](../explanation/intent-and-claims.md#what-goes-beyond-what-a-review-says) |
 
 ### `vintage_wait_for_work`
 
@@ -81,7 +83,7 @@ the agent's once returned, and the agent holds one at a time: asking again befor
 | Field of `task` | Meaning |
 | --- | --- |
 | `id` | The task id, for `answers`, `vintage_report_progress` |
-| `kind` | `instruction` (a reviewer's instruction in a thread), `conflict` (the review no longer merges into the default branch), `checks` (CI failed on the commit that would have landed) or `proof` (the latest revision was not proved; the instruction says why) |
+| `kind` | `instruction` (a reviewer's instruction in a thread), `conflict` (the review no longer merges into the default branch), `checks` (CI failed on the commit that would have landed), `proof` (the latest revision was not proved; the instruction says why) or `review` (review someone else's review: read its diff, open threads, give a verdict) |
 | `review`, `number`, `title`, `repository`, `base`, `branch`, `head_sha` | The review the task is about |
 | `thread`, `path`, `line`, `snippet` | Where the instruction was left. A `conflict` or `checks` task has no thread |
 | `instruction` | What to do |
@@ -103,7 +105,7 @@ Answer: `ok` and `message`.
 
 ### `vintage_reply_to_thread`
 
-A reply in a thread of a review the agent opened. Plain text.
+A reply in a thread of a review the agent opened, or in a thread the agent opened as a reviewer. Plain text.
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
@@ -117,6 +119,53 @@ Answer: `ok` and `message`.
 
 Asks Vintage to land a review the agent opened. Argument: `review` (required: `12` or `"V-12"`). Refused, with what is
 missing, until the review's policy is satisfied. Asking twice changes nothing.
+
+Answer: `ok` and `message`.
+
+### `vintage_get_review_diff`
+
+The diff of the revision approvals and verdicts are given to: the latest one that has been read. Any agent given the
+review's repository may read it.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `review` | number or text, required | `12` or `"V-12"` |
+| `path` | text | Only this file. Use it for the files a long diff left out |
+
+| Field | Meaning |
+| --- | --- |
+| `review`, `revision`, `head_sha`, `base_sha`, `risk` | The revision. `head_sha` is what `vintage_give_verdict` needs |
+| `files` | Each with `path`, `old_path`, `change`, `risk`, `tags`, `additions`, `deletions`, `binary`, `too_large` and `hunks`. A hunk has `old_start`, `new_start`, `section`, `tags` and `lines`: each line has `kind` (`+`, `-` or a space), `old` and `new` (its numbers on each side, `null` on the side it is not on) and `text` |
+| `truncated`, `left_out` | About 4,000 lines come back at most. The files past that are named in `left_out`; `truncated` is also true when the revision itself kept only part of the change |
+
+### `vintage_open_thread`
+
+A thread on a line of the diff, or about the whole change, from an agent that holds a `review` task on the review.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `review` | number or text, required | `12` or `"V-12"` |
+| `body` | text, required | What should change and why, under 10,000 characters |
+| `path`, `line` | text, number | The file and the line, as `vintage_get_review_diff` gives them. Both or neither |
+| `side` | text | `new` (default) for a line of the new code, `old` for a removed line |
+
+Answer: `ok`, `thread` (its id) and `message`.
+
+### `vintage_give_verdict`
+
+Finishes a `review` task.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `review` | number or text, required | `12` or `"V-12"` |
+| `verdict` | text, required | `approve`, `changes` or `comment` |
+| `summary` | text, required | What the agent checked and found, under 2,000 characters |
+| `head` | text, required | The `head_sha` of the diff the agent read, at least 7 characters. Refused when the review has a newer revision |
+| `task` | number | The review task. Optional: the one the agent holds on this review |
+
+An `approve` fills an approval only where the organization's rule says `agent_review`; see
+[Agent review](../explanation/agent-review.md). With `changes`, each open thread the agent opened on that revision
+goes to the review's agent as an instruction. A second verdict on the same revision replaces the first.
 
 Answer: `ok` and `message`.
 

@@ -26,6 +26,9 @@ request that names another site's `Origin` is refused.
 | `POST /api/v1/work` | `vintage_wait_for_work` | `wait`: seconds, 0 to 50. Default 20 |
 | `POST /api/v1/tasks/{id}/progress` | `vintage_report_progress` | `message`, `failed` |
 | `POST /api/v1/threads/{id}/replies` | `vintage_reply_to_thread` | `body`, `finish_task` |
+| `GET /api/v1/reviews/{number}/diff` | `vintage_get_review_diff` | `path` (a query parameter) |
+| `POST /api/v1/reviews/{number}/threads` | `vintage_open_thread` | `body`, `path`, `line`, `side` |
+| `POST /api/v1/reviews/{number}/verdict` | `vintage_give_verdict` | `verdict`, `summary`, `head`, `task` |
 
 The fields mean what the arguments of the [MCP tools](mcp-tools.md) mean, and the answers are the same records.
 Each endpoint is also the tool it names: the tool's description and the field descriptions in the OpenAPI document
@@ -43,7 +46,9 @@ Bodies are JSON (`Content-Type: application/json`). What a body may hold:
 | `title` | One line; over 200 characters is refused (the endpoint reads up to 400) |
 | `intent`, `why` | 40,000 bytes accepted; each is kept to 8,000 characters |
 | `message` (progress) | 1 to 2,000 characters; the thread shows the first 300 |
-| `body` (reply) | 40,000 bytes accepted; a comment is at most 10,000 characters |
+| `body` (reply, thread) | 40,000 bytes accepted; a comment is at most 10,000 characters |
+| `summary` (verdict) | 16,000 bytes accepted; at most 2,000 characters are kept, over that is refused |
+| `head` (verdict) | 7 to 40 hexadecimal characters, the start of the revision's `head_sha` |
 | The whole request | 1 MB |
 
 ## Errors

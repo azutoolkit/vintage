@@ -17,12 +17,14 @@ module Vintage
       include JSON::Serializable
     end
 
-    # One rule: when a change matches `paths`, `tags` and `only_tags`, it needs `approvals` approvals, from
-    # `team` when one is named and otherwise from anyone with write access, and with `proof` a proved revision.
+    # One rule: when a change matches `paths`, `tags` and `only_tags` (and with `beyond_intent`, only in files that
+    # go beyond what its review says: `Vintage::Intent`), it needs `approvals` approvals, from `team` when one is
+    # named and otherwise from anyone with write access, and with `proof` a proved revision.
     record Rule, name : String, paths : Array(String), tags : Array(String), only_tags : Array(String),
-      team : String?, approvals : Int32, supervisor_counts : Bool, proof : Bool = false, trust : Trust? = nil do
+      team : String?, approvals : Int32, supervisor_counts : Bool, proof : Bool = false, trust : Trust? = nil,
+      agent_review : Int32 = 0, beyond_intent : Bool = false do
       def unconditional? : Bool
-        paths.empty? && tags.empty? && only_tags.empty?
+        paths.empty? && tags.empty? && only_tags.empty? && !beyond_intent
       end
     end
 
@@ -47,11 +49,25 @@ module Vintage
     #         trust:
     #           approvals: 0
     #           after: 5
+    #       - name: agent-reviewed
+    #         when:
+    #           tags: [internal_logic]
+    #         require:
+    #           approvals: 2
+    #           agent_review: 1
+    #       - name: says-less-than-it-does
+    #         when:
+    #           beyond_intent: true
+    #         require:
+    #           approvals: 2
     #     reverts:
     #       approvals: 0
     #
     # `reverts` (opt-in) is what a revert Vintage built needs from anyone with write access instead; teams still
     # apply. A repository's file may say it too, and only raises the organization's count.
+    #
+    # `agent_review` (organization only, never with a team) asks a reviewer agent to review a change of an agent and
+    # lets that many of the rule's approvals come from reviewer agents (`Vintage::Agents::Reviewers`).
     #
     # Parsing is strict: an unknown key or tag is an error, so a typo cannot quietly loosen a rule.
     class Document
@@ -166,10 +182,10 @@ module Vintage
           problem "#{label} needs a “name” of lower-case letters, digits, “-” and “_”" unless name.matches?(NAME)
           keys(map, %w[name when require trust], label)
 
-          paths, tags, only = conditions(map[YAML::Any.new("when")]?, label)
-          team, approvals, supervisor, proof = requirement(map[YAML::Any.new("require")]?, label)
+          paths, tags, only, beyond = conditions(map[YAML::Any.new("when")]?, label)
+          team, approvals, supervisor, proof, agents = requirement(map[YAML::Any.new("require")]?, label)
           Rule.new(name, paths, tags, only, team, approvals, supervisor, proof,
-            trust(map[YAML::Any.new("trust")]?, label, team, approvals))
+            trust(map[YAML::Any.new("trust")]?, label, team, approvals), agents, beyond)
         end
 
         private def trust(node : YAML::Any?, label : String, team : String?, approvals : Int32) : Trust?
@@ -193,18 +209,20 @@ module Vintage
           Trust.new(given, after) if given && after && !team && 0 <= given < approvals && 1 <= after <= MAX_AFTER
         end
 
-        private def conditions(node : YAML::Any?, label : String) : {Array(String), Array(String), Array(String)}
+        # `beyond_intent` only adds a condition, so a repository's policy may say it too.
+        private def conditions(node : YAML::Any?, label : String) : {Array(String), Array(String), Array(String), Bool}
           none = [] of String
-          return {none, none, none} unless node
+          return {none, none, none, false} unless node
           unless map = node.as_h?
             problem "“when” of #{label} must be a mapping"
-            return {none, none, none}
+            return {none, none, none, false}
           end
-          keys(map, %w[paths tags only_tags], "“when” of #{label}")
+          keys(map, %w[paths tags only_tags beyond_intent], "“when” of #{label}")
           paths = strings(map[YAML::Any.new("paths")]?, "paths", label)
           problem "#{label} lists more than #{MAX_PATHS} paths" if paths.size > MAX_PATHS
           paths.each { |path| problem "#{label} has a path pattern that cannot be used: “#{path[0, 60]}”" unless Glob.valid?(path) }
-          {paths, tags(map[YAML::Any.new("tags")]?, "tags", label), tags(map[YAML::Any.new("only_tags")]?, "only_tags", label)}
+          beyond = flag(map, "beyond_intent", "“when” of #{label}")
+          {paths, tags(map[YAML::Any.new("tags")]?, "tags", label), tags(map[YAML::Any.new("only_tags")]?, "only_tags", label), beyond}
         end
 
         private def tags(node : YAML::Any?, key : String, label : String) : Array(String)
@@ -216,12 +234,12 @@ module Vintage
           found
         end
 
-        private def requirement(node : YAML::Any?, label : String) : {String?, Int32, Bool, Bool}
+        private def requirement(node : YAML::Any?, label : String) : {String?, Int32, Bool, Bool, Int32}
           unless map = node.try(&.as_h?)
             problem "#{label} needs a “require” mapping"
-            return {nil, 1, false, false}
+            return {nil, 1, false, false, 0}
           end
-          keys(map, %w[team approvals supervisor_counts proof], "“require” of #{label}")
+          keys(map, %w[team approvals supervisor_counts proof agent_review], "“require” of #{label}")
           team = nil
           if raw = map[YAML::Any.new("team")]?
             team = raw.as_s?.try(&.lchop('@'))
@@ -231,7 +249,28 @@ module Vintage
             end
           end
           approvals = count(map[YAML::Any.new("approvals")]?, label, team ? 1 : 0)
-          {team, approvals, flag(map, "supervisor_counts", label), flag(map, "proof", label)}
+          {team, approvals, flag(map, "supervisor_counts", label), flag(map, "proof", label),
+           agent_review(map[YAML::Any.new("agent_review")]?, label, team, approvals)}
+        end
+
+        # How many of the rule's approvals reviewer agents may give. Only the organization says it, and never for a
+        # team: a team's approvals mean that particular people looked.
+        private def agent_review(node : YAML::Any?, label : String, team : String?, approvals : Int32) : Int32
+          return 0 unless node
+          if @repository
+            problem "#{label}: a repository policy cannot let agents approve, so “agent_review” is only for the organization's policy"
+            return 0
+          end
+          if team
+            problem "#{label} names a team, and a team's approvals come from people: “agent_review” is for rules without one"
+            return 0
+          end
+          given = node.as_i?
+          unless given && 1 <= given <= approvals
+            problem "“agent_review” of #{label} must be a number from 1 to #{Math.max(approvals, 1)}, at most the approvals the rule asks"
+            return 0
+          end
+          given
         end
 
         private def flag(map : Hash(YAML::Any, YAML::Any), key : String, label : String) : Bool

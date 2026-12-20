@@ -106,6 +106,8 @@ module Vintage
       end
 
       private def describe(review : Review, title : String, intent : String, why : String, claims : Array(Claims::Input)) : Nil
+        # Its revisions are checked against what it says again.
+        Intent.stale(review) if Submit.describes?(review, title, intent, why, claims)
         title.strip.presence.try { |given| review.title = given }
         intent.strip.presence.try { |given| review.intent = given[0, TEXT_MAX] }
         why.strip.presence.try { |given| review.why = given[0, TEXT_MAX] }

@@ -33,6 +33,10 @@ class Revision
   property repository_policy : String?
   property requirements : String?
   property policy_digest : String?
+  # What the change does beyond what its review says, as JSON (`Vintage::Intent::Finding`), and the version of the
+  # rules that found it; 0 until it is checked, and again whenever the review's words or the tags change.
+  property intent_findings : String?
+  property intent_checked : Int32 = 0
   property created_at : Time?
   property updated_at : Time?
 

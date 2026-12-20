@@ -18,6 +18,9 @@ class AgentTask
   # A change that did not prove itself (`Vintage::Proofs`).
   PROOF = "proof"
 
+  # Read another agent's review and give a verdict (`Vintage::Agents::Reviewers`).
+  REVIEW = "review"
+
   # Tasks that hand a change back because it did not land.
   LANDING_REPAIRS = [CONFLICT, CHECKS]
 
@@ -34,12 +37,18 @@ class AgentTask
   property progress : String?
   property failure : String?
   property result_revision_id : Int64?
+  # A person's login, or `policy:<rule>` when a policy rule asked for a review.
+  property requested_by : String?
   property claimed_at : Time?
   property finished_at : Time?
   property created_at : Time?
   property updated_at : Time?
 
   def initialize(@organization_id : Int64, @review_id : Int64, @agent_id : Int64, @instruction : String)
+  end
+
+  def review? : Bool
+    kind == REVIEW
   end
 
   def live? : Bool
