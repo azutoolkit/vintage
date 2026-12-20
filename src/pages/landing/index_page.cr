@@ -4,7 +4,8 @@ module Vintage
     include Azu::Templates::Renderable
 
     def initialize(@shell : Shell::Data, @organization : Organization, @summaries : Array(Landing::Board::Summary),
-                   @stopped : Array(Landing::Board::Stopped))
+                   @stopped : Array(Landing::Board::Stopped),
+                   @ready : Array(Reviews::Listing::Row) = [] of Reviews::Listing::Row)
     end
 
     def render_html : String
@@ -13,7 +14,14 @@ module Vintage
         "events"       => "/#{@organization.slug}/events/landing",
         "repositories" => @summaries.map { |summary| row(summary) },
         "stopped"      => Landing::Words.stopped(@organization, @stopped, names),
+        "ready"        => @ready.map { |row| ready(row) },
       })
+    end
+
+    private def ready(row : Reviews::Listing::Row)
+      review = row.review
+      {"label" => review.label, "title" => review.title, "href" => "/#{@organization.slug}/reviews/#{review.number}",
+       "repository" => row.repository.name, "author" => review.author_name, "agent" => review.by_agent?}
     end
 
     private def row(summary : Landing::Board::Summary)

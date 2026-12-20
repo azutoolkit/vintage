@@ -12,11 +12,13 @@ module Vintage
       listing = Reviews::Listing.new(organization, access)
       filter = show_request.repository.presence
       repositories = Repository.where(organization_id: organization.id.not_nil!, state: Repository::ACTIVE).count.to_i64
-      rows = listing.open(filter)
-      standing = Reviews::Standing.for(organization, rows.compact_map(&.target))
+      all = listing.open(filter)
+      standing = Reviews::Standing.for(organization, all.compact_map(&.target))
+      view = Inbox::Views.pick(show_request.show)
+      rows = Inbox::Views.select(view, all, standing, user, access, organization)
       Inbox::ShowPage.new(Shell.data(user, csrf_tag, organization, "inbox", listing.open_count), organization, repositories,
         rows, listing.repositories, filter, standing, batch(rows, standing, user, access),
-        show_request.live.empty? ? flash_messages : {} of String => String)
+        show_request.live.empty? ? flash_messages : {} of String => String, view, all.size)
     end
 
     # The mechanical reviews the viewer could approve in one go, as `number:revision` pairs.

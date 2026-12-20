@@ -45,7 +45,7 @@
             <span class="clip">{% if c.review %}<a class="link" href="{{ c.review.href }}">{{ c.subject }}</a>{% else %}{{ c.subject }}{% endif %}</span>
             <span class="muted"><span class="mono">{{ c.sha }}</span> · {{ c.author }} · {{ c.at | time_ago }} · {{ c.verdict }}</span>
           </span>
-          {% if red.can %}<form action="{{ red.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ c.full }}"><button class="btn small" type="submit" data-command="Revert {{ c.sha }}">Revert</button></form>{% endif %}
+          {% if red.can %}<form action="{{ red.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ c.full }}"><button class="btn small danger" type="submit" data-command="Revert {{ c.sha }}">Revert</button></form>{% endif %}
         </div>
         {% endfor %}
       </div>

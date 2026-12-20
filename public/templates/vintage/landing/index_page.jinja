@@ -6,7 +6,7 @@
   <div data-live="stopped">
   {% if stopped | length > 0 %}
   <section class="panel" aria-labelledby="stopped-title">
-    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="stopped-title">Did not land</h2><span class="muted">Each of these was tested or merged and stopped. It goes on when its author answers.</span></div><span class="count">{{ stopped | length }}</span></div>
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="stopped-title">Did not land</h2><span class="muted">Each of these was tested or merged and stopped. Its author, or the agent asked to repair it, takes it from here.</span></div><span class="count">{{ stopped | length }}</span></div>
     <div class="list">
       {% for s in stopped %}
       <a class="item stop-row" href="{{ s.href }}" data-row>
@@ -16,6 +16,21 @@
           {% if s.repair != "" %}<span class="row gap-6 muted"><span class="dot agent" aria-hidden="true"></span><span>{{ s.repair }}</span></span>{% endif %}
         </span>
         <span class="w-160 col gap-4"><span class="mono">{{ s.repository }}</span><span class="{% if s.agent %}agent-tag fit{% else %}muted{% endif %}">{{ s.author }}</span></span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  </div>
+  <div data-live="ready">
+  {% if ready | length > 0 %}
+  <section class="panel" aria-labelledby="ready-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="ready-title">Waiting on a person</h2><span class="muted">Approved, and nobody has asked them to land yet. Land one from its page.</span></div><span class="count">{{ ready | length }}</span></div>
+    <div class="list">
+      {% for r in ready %}
+      <a class="item" href="{{ r.href }}" data-row>
+        <span class="mono strong">{{ r.label }}</span><span class="item-title clip grow">{{ r.title }}</span>
+        <span class="w-160 col gap-4"><span class="mono">{{ r.repository }}</span><span class="{% if r.agent %}agent-tag fit{% else %}muted{% endif %}">{{ r.author }}</span></span>
       </a>
       {% endfor %}
     </div>

@@ -9,6 +9,10 @@
     <div class="col gap-4"><h1 class="h1">Default policy</h1>
       <p class="lead">These rules apply to every repository in {{ org.name }}. A repository's own <span class="mono">{{ file }}</span> can add rules. It cannot remove a team this page requires.</p>
     </div>
+    <div class="row gap-8">
+      <a class="btn" href="#try-title" data-command="Try the policy on a review">Try it on a review</a>
+      <a class="btn" href="#yaml-title" data-command="Edit the policy as YAML">{% if admin %}Edit as YAML{% else %}View as YAML{% endif %}</a>
+    </div>
   </div>
   {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
   {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
@@ -77,7 +81,7 @@
     <form class="panel-foot col gap-12" action="{{ policy_path }}" method="post">{{ csrf_tag | safe }}
       <label class="sr-only" for="policy">Policy as YAML</label>
       <textarea class="textarea" id="policy" name="policy" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off">{{ text }}</textarea>
-      <div class="row gap-8"><button class="btn primary" type="submit">Save policy</button>
+      <div class="row gap-8"><button class="btn primary large" type="submit">Save policy</button>
         {% if draft %}<button class="btn" type="submit" formaction="{{ policy_path }}/discard" formnovalidate>Discard draft</button>{% endif %}
         <span class="muted">{% if example %}{{ org.name }} uses the built-in default today. Saving puts these rules in force.{% else %}Unknown keys and tags are refused, so a typo cannot loosen a rule.{% endif %}</span></div>
     </form>
