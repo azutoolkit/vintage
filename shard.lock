@@ -6,7 +6,7 @@ shards:
 
   azu:
     git: https://github.com/azutoolkit/azu.git
-    version: 1.6.3
+    version: 1.7.0
 
   bindata:
     git: https://github.com/spider-gazelle/bindata.git
