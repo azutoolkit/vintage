@@ -63,6 +63,7 @@ module Vintage
 
       def step : Nil
         return unless @repository.landing_enabled && @repository.state == Repository::ACTIVE
+        recover
         MAX_ROUNDS.times do
           batch = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).order(id: :asc).first
           break if batch.nil? && !LandingEntry.where(repository_id: id, state: LandingEntry::QUEUED).exists?
@@ -116,20 +117,38 @@ module Vintage
 
         close(batch, LandingBatch::LANDED)
         @mirror.fetch(remote)
-        entries.each do |entry|
-          sha = entry.merge_sha || batch.tip_sha
-          entry.landed_sha = sha
-          Queue.finish(entry, LandingEntry::LANDED)
-          next unless review = Review.find?(entry.review_id)
-          Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
-          review.status = Review::LANDED
-          @mirror.pin("landed-#{entry.id}", sha)
-          Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
-          Live.review(review, "landing")
-          Notify.landed(review, entry, @repository, sha)
-          Agents::Trust.reverted(@repository, review)
-          # What was stacked on it can go now.
-          Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
+        entries.each { |entry| landed(entry, batch) }
+      end
+
+      private def landed(entry : LandingEntry, batch : LandingBatch) : Nil
+        sha = entry.merge_sha || batch.tip_sha
+        entry.landed_sha = sha
+        Queue.finish(entry, LandingEntry::LANDED)
+        return unless review = Review.find?(entry.review_id)
+        Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
+        review.status = Review::LANDED
+        @mirror.pin("landed-#{entry.id}", sha)
+        Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
+        Live.review(review, "landing")
+        Notify.landed(review, entry, @repository, sha)
+        Agents::Trust.reverted(@repository, review)
+        # What was stacked on it can go now.
+        Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
+      end
+
+      # Entries still under test in a batch that is not: a step that stopped between closing a batch and
+      # finishing its entries (the process died, the database went away) leaves them so, and nothing else
+      # would look at them again. Those of a landed batch are on the default branch; the others are tested again.
+      private def recover : Nil
+        LandingEntry.where(repository_id: id, state: LandingEntry::TESTING).order(id: :asc).all.each do |entry|
+          batch = entry.batch_id.try { |batch_id| LandingBatch.find?(batch_id) }
+          next if batch && batch.state == LandingBatch::TESTING
+          if batch && batch.state == LandingBatch::LANDED
+            @mirror.fetch(remote)
+            landed(entry, batch)
+          else
+            requeue(entry, solo: entry.solo)
+          end
         end
       end
 
