@@ -43,7 +43,7 @@ module Vintage
   def self.handlers : Array(HTTP::Handler)
     [
       # First: an agent's call is settled by its token before anything reads a cookie or a body.
-      AgentGate.new,
+      AgentGate.build,
       # /mcp: the tools are the /api/v1 endpoints, called through the router as the agent the gate let in.
       Mcp.handler,
       Azu::Handler::CSRF.default, # the instance configured above signs the tokens the forms render

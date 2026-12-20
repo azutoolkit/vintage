@@ -1,22 +1,13 @@
 module Vintage
   module Agents
-    # An agent as the caller of a request: set by `AgentGate` once the bearer token checked out.
-    class Principal < Azu::Auth::Principal
+    # An agent as the caller of a request: set by `AgentGate` once the bearer token checked out. It is an
+    # `Azu::Auth::Agent` (so `agent?` is true, `humans_only!` refuses it and audit events name it), supervised by
+    # the owner who made it, and carries the agent's record.
+    class Principal < Azu::Auth::Agent
       getter agent : Agent
 
       def initialize(@agent : Agent)
-      end
-
-      def id : String
-        "agent:#{agent.id}"
-      end
-
-      def name : String?
-        agent.name
-      end
-
-      def auth_scheme : Symbol
-        :bearer
+        super("agent:#{@agent.id}", @agent.name, supervisor: @agent.supervisor_login, client: @agent.client)
       end
     end
   end
