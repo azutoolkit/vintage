@@ -119,7 +119,9 @@ Read it there instead of answering from memory: these libraries change between r
 - What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's
   `.vintage/policy.yml` **at the base commit**, and stored on the revision (`Revisions::Judge`). A repository rule may
   add a team or raise a count, never loosen. Whether someone may approve is `Reviews::Approve.refusal`, asked by every
-  endpoint that writes an approval; an approval belongs to one revision.
+  endpoint that writes an approval; an approval belongs to one revision. A revision is a revert (for the policy's
+  `reverts`) only when its head is the review's `revert_commit`, which `Landing::Revert` alone sets; never by a
+  branch name.
 - A new tag goes into `Semantic::Tag::ALL`, its label, the engine's `because` wording and `Policy::Describe::WORDS`.
   When the classifier or the engine would answer differently for the same input, raise its `VERSION`.
 - Telling a person goes through `Vintage::Notify` only: one method per event (`approval_needed`, `comment`,

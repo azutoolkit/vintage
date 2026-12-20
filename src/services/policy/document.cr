@@ -47,6 +47,11 @@ module Vintage
     #         trust:
     #           approvals: 0
     #           after: 5
+    #     reverts:
+    #       approvals: 0
+    #
+    # `reverts` (opt-in) is what a revert Vintage built needs from anyone with write access instead; teams still
+    # apply. A repository's file may say it too, and only raises the organization's count.
     #
     # Parsing is strict: an unknown key or tag is an error, so a typo cannot quietly loosen a rule.
     class Document
@@ -62,8 +67,10 @@ module Vintage
 
       getter rules : Array(Rule)
       getter default_approvals : Int32
+      # What a revert Vintage built needs from anyone with write access; nil when the policy does not say.
+      getter revert_approvals : Int32?
 
-      def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1)
+      def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1, @revert_approvals : Int32? = nil)
       end
 
       def self.empty : Document
@@ -97,18 +104,20 @@ module Vintage
         def document : Document
           rules = [] of Rule
           default = 1
+          reverts = nil
           if list = @root.as_a?
             rules = rules(list)
           elsif map = @root.as_h?
-            keys(map, %w[default rules], "the policy")
+            keys(map, %w[default rules reverts], "the policy")
             default = default(map[YAML::Any.new("default")]?)
+            reverts = reverts(map[YAML::Any.new("reverts")]?)
             rules = rules(map[YAML::Any.new("rules")]?.try(&.as_a?) || [] of YAML::Any)
             problem "“rules” must be a list" if (found = map[YAML::Any.new("rules")]?) && !found.as_a? && !found.raw.nil?
           elsif !@root.raw.nil?
             problem "it must be a list of rules, or a mapping with “rules”"
           end
           raise Invalid.new(@problems) unless @problems.empty?
-          Document.new(rules, default)
+          Document.new(rules, default, reverts)
         end
 
         private def default(node : YAML::Any?) : Int32
@@ -119,6 +128,20 @@ module Vintage
           end
           keys(map, %w[approvals], "“default”")
           count(map[YAML::Any.new("approvals")]?, "“default”", 0)
+        end
+
+        private def reverts(node : YAML::Any?) : Int32?
+          return unless node
+          unless map = node.as_h?
+            problem "“reverts” must be a mapping with “approvals”"
+            return
+          end
+          keys(map, %w[approvals], "“reverts”")
+          unless map.has_key?(YAML::Any.new("approvals"))
+            problem "“reverts” needs “approvals”: how many approvals a revert Vintage built needs"
+            return
+          end
+          count(map[YAML::Any.new("approvals")]?, "“reverts”", 0)
         end
 
         private def rules(list : Array(YAML::Any)) : Array(Rule)

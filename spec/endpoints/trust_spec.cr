@@ -106,4 +106,26 @@ describe "reverting a landed review" do
     for_you.should contain "V-#{second} (#{landed[0, 7]}) was reverted"
     Web.get(Web.signed_in_as(scene.olga), "/acme/settings/agents?agent=refactor-bot").body.should contain "0 of 1 proved landings"
   end
+
+  it "lands a revert with no approval when the policy's reverts setting says so, and says why" do
+    scene = scene()
+    policy = "reverts: {approvals: 0}\n" + scene.organization.policy.not_nil!
+    Organization.where(id: scene.organization.id.not_nil!).update_all(policy: policy)
+    first = Review.find_by!(number: fix(scene, "hello"))
+    Vintage::Reviews::Approve.give(first, Vintage::Landing::Queue.target(first).not_nil!, scene.ben)
+    scene.operations.land(first.number)
+    landed = LandingEntry.find_by!(review_id: first.id.not_nil!, state: LandingEntry::LANDED).landed_sha.not_nil!
+
+    ben = Web.signed_in_as(scene.ben)
+    Web.post(ben, "/acme/landing/platform/reverts", {"sha" => landed}).status_code.should eq 303
+    revert = Review.find_by!(source_ref: "vintage/revert/#{landed[0, 12]}")
+    Review.find!(revert.id.not_nil!).status.should eq Review::LANDED
+    Approval.where(review_id: revert.id.not_nil!).count.should eq 0
+
+    page = Web.get(ben, "/acme/reviews/#{revert.number}").body
+    page.should contain "Vintage built this revert. The policy's <span class=\"mono\">reverts</span> setting asks for no approval"
+
+    settings = Web.get(Web.signed_in_as(scene.olga), "/acme/settings/policy").body
+    settings.should contain "No approval from anyone with write access; teams still apply"
+  end
 end

@@ -314,6 +314,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :closed_by, null: true
     text :proof_kind, null: true
     text :proof_tests, null: true
+    text :reverts_sha, null: true
+    text :revert_commit, null: true
     timestamps
     index [:organization_id, :status], name: "idx_reviews_org_status"
     index [:organization_id]

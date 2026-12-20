@@ -2,6 +2,8 @@ module Vintage
   module Policy
     # Where a repository keeps rules of its own.
     REPOSITORY_FILE = ".vintage/policy.yml"
+    # The name a need or a waiver carries when the policy's `reverts` setting decided it.
+    REVERTS = "reverts"
 
     # Path patterns in a policy rule. `*` and `?` stay inside one path segment, `**` crosses segments, and a
     # pattern without a slash matches a file name in any directory (`*.sql` matches `db/a.sql`).

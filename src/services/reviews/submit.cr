@@ -24,7 +24,7 @@ module Vintage
       # `pull_number` names the GitHub pull request this review is adopted from.
       def open(repository : Repository, author : Author, title : String, head : String, base : String = "",
                intent : String = "", why : String = "", claims : Array(Claims::Input) = [] of Claims::Input,
-               pull_number : Int32? = nil) : Result
+               pull_number : Int32? = nil, revert : {String, String}? = nil) : Result
         title = title.strip
         head = head.strip
         base = base.strip.presence || repository.default_branch
@@ -44,6 +44,8 @@ module Vintage
           review.author_user_id = author.user_id
           review.agent_id = author.agent_id
           review.source_ref = Git.sha?(head) ? nil : head
+          # `Landing::Revert` alone passes this: the commit it reverts and the commit it built.
+          revert.try { |reverted, built| review.reverts_sha = reverted; review.revert_commit = built }
           if pull_number
             review.origin = Review::GITHUB
             review.pull_number = pull_number

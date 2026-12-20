@@ -101,3 +101,17 @@ describe Vintage::Policy::Glob do
     glob.call("/README.md", "README.md").should be_true
   end
 end
+
+describe "Vintage::Policy::Document reverts" do
+  it "reads the reverts setting, opt-in, and refuses what it does not know" do
+    Vintage::Policy::Document.parse("rules: []\n").revert_approvals.should be_nil
+    Vintage::Policy::Document.parse("reverts: {approvals: 0}\n").revert_approvals.should eq 0
+    Vintage::Policy::Document.parse("reverts: {approvals: 2}\n", repository: true).revert_approvals.should eq 2
+
+    problems("reverts: {approvals: 11}\n").join.should contain "from 0 to 10"
+    problems("reverts: {approvals: -1}\n").join.should contain "from 0 to 10"
+    problems("reverts: {approval: 0}\n").join.should contain "“approval”"
+    problems("reverts: {}\n").join.should contain "needs “approvals”"
+    problems("reverts: 0\n").join.should contain "must be a mapping"
+  end
+end

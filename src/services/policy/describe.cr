@@ -39,6 +39,12 @@ module Vintage
         text + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
       end
 
+      # What the `reverts` setting asks of a revert Vintage built. Teams still apply.
+      def self.reverts(count : Int32) : String
+        base = count == 0 ? "No approval from anyone with write access" : approvals(nil, count)
+        "#{base}; teams still apply"
+      end
+
       def self.approvals(team : String?, count : Int32) : String
         return "No approval needed" if count == 0
         "#{count} approval#{count == 1 ? "" : "s"} from #{team ? "@#{team}" : "a member with write access"}"

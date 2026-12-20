@@ -29,13 +29,14 @@ rules:
 
 ## Keys
 
-The document is a mapping with `default` and `rules`, or just a list of rules. An empty document is the empty
+The document is a mapping with `default`, `rules` and `reverts`, or just a list of rules. An empty document is the empty
 policy: one approval from anyone with write access.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `default.approvals` | 0 to 10 | Approvals from anyone with write access when no rule asked for anything. Default 1 |
 | `rules` | list, at most 50 | The rules |
+| `reverts.approvals` | 0 to 10 | What a revert Vintage built needs from anyone with write access, instead of what the rules ask. Left out: a revert is judged like any change. Teams still apply |
 | `rules[].name` | text | Required and unique. Lower-case letters, digits, `-` and `_`; starts with a letter or digit; at most 40 characters |
 | `rules[].when` | mapping | When the rule applies. Left out: the rule applies to every change |
 | `rules[].when.paths` | list of patterns, at most 20 | The rule applies to files matching any of them |
@@ -101,6 +102,20 @@ rules:
       after: 5
 ```
 
+6. With `reverts`, a revert Vintage built (from **Revert** on a landed review or a landing page) needs
+   `reverts.approvals` from anyone with write access instead of what the rules and `default` ask, and no proof.
+   Teams still apply: a revert of a security fix still needs the security team. It counts only while the
+   revert's branch holds the exact commit Vintage built: once anyone pushes to it, or for a branch merely named
+   `vintage/revert/...`, the change is judged like any other.
+
+```yaml
+reverts:
+  approvals: 0
+rules:
+  - name: trusted-agents
+    ...
+```
+
 ## A repository's file
 
 `.vintage/policy.yml` is read **at the commit the change started from**, not from the change itself.
@@ -110,6 +125,8 @@ rules:
 - A repository rule may ask for a proof the organization does not.
 - A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
 - A repository rule cannot say `trust`: the file is refused.
+- A repository's `reverts` only raises the organization's count. Without the organization's `reverts`, it changes
+  nothing.
 - A file that cannot be used is left out, and the review says so.
 
 ## Strict reading

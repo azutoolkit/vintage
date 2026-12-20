@@ -35,9 +35,23 @@ Vintage builds the revert in its mirror, pushes it to `vintage/revert/<commit>` 
 - Title: `Revert "<the commit's subject>"`, with you as the author.
 - It is asked to land as soon as it has its approvals.
 
-A revert is approved, tested and landed like any other change, so someone else approves it. When the reverted
-change was an agent's, the agent loses the trust it had earned once the revert lands
-([Earned autonomy](../../explanation/earned-autonomy.md)).
+A revert is approved, tested and landed like any other change, so someone else approves it, unless the policy
+says otherwise (below). When the reverted change was an agent's, the agent loses the trust it had earned once the
+revert lands ([Earned autonomy](../../explanation/earned-autonomy.md)).
+
+## Land reverts without an approval
+
+An owner can let a revert Vintage built land on its checks alone. This is what a one-person organization needs:
+nobody approves a review they opened. In **Settings → Policy**, add at the top level:
+
+```yaml
+reverts:
+  approvals: 0
+```
+
+The review then says "Vintage built this revert" and lands as soon as CI passes. Teams still apply, so a revert
+that touches files a team rule covers still waits for that team. Once anyone pushes to the revert's branch, it
+is judged like any other change. See [Policy file](../../reference/policy-file.md).
 
 ## When Vintage cannot build it
 

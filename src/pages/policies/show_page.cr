@@ -18,6 +18,8 @@ module Vintage
         "messages"    => @messages,
         "rules"       => document.rules.map { |rule| rule_data(rule, teams) },
         "default"     => Policy::Describe.approvals(nil, document.default_approvals),
+        "reverts"     => document.revert_approvals.try { |count| Policy::Describe.reverts(count) } || "",
+        "rule_count"  => document.rules.size + (document.revert_approvals ? 2 : 1),
         "custom"      => !saved.strip.empty?,
         "text"        => @draft || (saved.strip.empty? ? Policy::EXAMPLE : saved),
         "example"     => saved.strip.empty? && @draft.nil?,

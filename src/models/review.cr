@@ -46,6 +46,9 @@ class Review
   # JSON array of test files a fix is proved with. Every revision is proved again with them.
   property proof_kind : String?
   property proof_tests : String?
+  # Set only by `Landing::Revert`: the commit this review takes back out, and the commit Vintage built to do it.
+  property reverts_sha : String?
+  property revert_commit : String?
   property closed_at : Time?
   property closed_by : String?
   property created_at : Time?

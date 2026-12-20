@@ -74,6 +74,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | Repairs per review after a failed landing | 3 |
 | Repairs per review after a failed proof | 3, counted apart from landing's |
 | Proved landings a policy may ask an agent to earn trust with (`trust.after`) | 1 to 100 |
+| Approvals a revert Vintage built may need (`reverts.approvals`) | 0 to 10 |
 | Strikes shown on an agent's page | The 5 newest |
 | Progress line | 300 characters |
 | Request body | 1 MB |

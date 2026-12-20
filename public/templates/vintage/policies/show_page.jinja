@@ -14,7 +14,7 @@
   {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
 
   <section class="panel" aria-labelledby="rules-title">
-    <div class="panel-head"><h2 class="h2" id="rules-title">Rules</h2><span class="count">{{ rules | length + 1 }}</span></div>
+    <div class="panel-head"><h2 class="h2" id="rules-title">Rules</h2><span class="count">{{ rule_count }}</span></div>
     <div class="list-head" aria-hidden="true"><span class="w-160">Rule</span><span class="grow">When</span><span class="w-320">Then</span></div>
     <div class="list rule-list">
       {% for r in rules %}
@@ -29,6 +29,13 @@
         <span class="grow muted">{% if rules | length > 0 %}No rule above asked for anything{% else %}Every change{% endif %}</span>
         <span class="w-320 rule-then">{{ default }}</span>
       </div>
+      {% if reverts != "" %}
+      <div class="item" data-row>
+        <span class="w-160 mono strong">reverts</span>
+        <span class="grow muted">A revert Vintage built, while its branch holds only that commit</span>
+        <span class="w-320 rule-then">{{ reverts }}</span>
+      </div>
+      {% endif %}
     </div>
     <p class="panel-foot muted">A repository's rules are read at the base commit, so a change cannot loosen the rules that judge it.</p>
   </section>
@@ -49,7 +56,7 @@
       <li class="need{% if n.met %} met{% endif %}"><span class="mark" aria-hidden="true"></span>
         <span class="col gap-4 grow"><span>{{ n.sentence }}</span><span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · from <span class="mono">{{ n.source }}</span>{% endif %}</span></span></li>
       {% endfor %}
-      {% if trial.waived %}<li class="need met"><span class="mark" aria-hidden="true"></span><span>No approval needed{% if trial.waived_by != "" %}: the rule <span class="mono">{{ trial.waived_by }}</span> asks for none{% endif %}.</span></li>{% endif %}
+      {% if trial.waived %}<li class="need met"><span class="mark" aria-hidden="true"></span><span>No approval needed{% if trial.waived_by == "reverts" %}: the <span class="mono">reverts</span> setting asks for none{% elif trial.waived_by != "" %}: the rule <span class="mono">{{ trial.waived_by }}</span> asks for none{% endif %}.</span></li>{% endif %}
     </ul>
     {% for problem in trial.problems %}<p class="panel-text t-hi">{{ problem }}</p>{% endfor %}
     <p class="panel-foot muted">Judged with the saved policy. <a class="link" href="{{ trial.href }}">Open {{ trial.title }}</a></p>

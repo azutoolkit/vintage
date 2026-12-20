@@ -198,3 +198,62 @@ describe Vintage::Policy::Status do
     Vintage::Policy::Requirements.read(nil).should be_nil
   end
 end
+
+private def revert(organization : String, files, repository : String? = nil) : Vintage::Policy::Requirements
+  Vintage::Policy::Engine.evaluate(doc(organization), repository.try { |text| doc(text) }, files, revert: true)
+end
+
+REVERTS_POLICY = <<-YAML
+  reverts:
+    approvals: 0
+  rules:
+    - name: auth-logic
+      when: {paths: ["**/auth/**"]}
+      require: {team: sec-team}
+    - name: trusted-agents
+      when: {only_tags: [internal_logic]}
+      require: {approvals: 2, proof: true}
+      trust: {approvals: 0, after: 1}
+  YAML
+
+describe "Vintage::Policy::Engine, reverts" do
+  it "judges a revert like any change until the organization's policy says otherwise" do
+    files = [file("src/app.rb", ["internal_logic"])]
+    plain = evaluate("default: {approvals: 1}", files)
+    asked = revert("default: {approvals: 1}", files)
+    asked.needs.map { |need| {need.rule, need.approvals} }.should eq plain.needs.map { |need| {need.rule, need.approvals} }
+    asked.waived_by.should be_nil
+  end
+
+  it "lets a revert land with no approval, dropping the rule's trust and proof" do
+    requirements = revert(REVERTS_POLICY, [file("src/app.rb", ["internal_logic"])])
+    requirements.none?.should be_true
+    requirements.waived_by.should eq "reverts"
+    requirements.trust.should be_nil
+    requirements.proof?.should be_false
+
+    # The same files, not a revert: the rule asks for two approvals and a proof.
+    other = evaluate(REVERTS_POLICY, [file("src/app.rb", ["internal_logic"])])
+    other.needs.map(&.approvals).should eq [2]
+    other.proof?.should be_true
+  end
+
+  it "still asks for a team" do
+    requirements = revert(REVERTS_POLICY, [file("src/auth/token.rb", ["internal_logic"])])
+    requirements.teams.should eq ["sec-team"]
+    requirements.waived_by.should be_nil
+    requirements.none?.should be_false
+  end
+
+  it "takes a repository's count only when it raises the organization's" do
+    files = [file("src/app.rb", ["internal_logic"])]
+    raised = revert(REVERTS_POLICY, files, "reverts: {approvals: 1}")
+    raised.needs.map { |need| {need.rule, need.team, need.approvals} }.should eq [{"reverts", nil, 1}]
+    raised.needs.first.because.should eq "Vintage built this revert"
+
+    # A repository cannot turn it on for itself.
+    alone = revert("default: {approvals: 1}", files, "reverts: {approvals: 0}")
+    alone.needs.map(&.approvals).should eq [1]
+    alone.waived_by.should be_nil
+  end
+end

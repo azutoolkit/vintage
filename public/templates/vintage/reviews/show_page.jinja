@@ -214,6 +214,8 @@
         </li>
         {% endfor %}
       </ul>
+      {% elif approval.waived_by == "reverts" %}
+      <p class="panel-text muted">Vintage built this revert. The policy's <span class="mono">reverts</span> setting asks for no approval: it lands when its checks pass.</p>
       {% elif approval.waived_by != "" %}
       <p class="panel-text muted">The rule <span class="mono">{{ approval.waived_by }}</span> asks for no approval of a change like this.</p>
       {% endif %}

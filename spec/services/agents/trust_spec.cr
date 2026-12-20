@@ -63,6 +63,14 @@ private def land(yard : Yard, review : Review) : String
   LandingEntry.where(review_id: review.id.not_nil!, state: LandingEntry::LANDED).first!.landed_sha.not_nil!
 end
 
+# The organization's policy, now with `reverts: {approvals: 0}`. Only the column: the organization row held by the
+# yard is older than the reviews opened since, and saving it would put its review counter back.
+private def turn_on_reverts(yard : Yard) : Nil
+  text = "reverts: {approvals: 0}\n" + policy(1)
+  Organization.where(id: yard.organization.id.not_nil!).update_all(policy: text)
+  yard.organization.policy = text
+end
+
 private def standing(yard : Yard) : Vintage::Agents::Trust::Record
   Vintage::Agents::Trust.of(yard.agent.id.not_nil!)
 end
@@ -122,6 +130,44 @@ describe Vintage::Agents::Trust do
 
     # It earns it again from zero.
     status(yard, fix(yard, "hi")).trusted?.should be_false
+  end
+
+  it "lands a revert Vintage built with no approval when the policy says so, and still takes the trust away" do
+    yard = yard(after: 1)
+    sha = land(yard, fix(yard, "hello"))
+    turn_on_reverts(yard)
+
+    revert = Vintage::Landing::Revert.new(yard.organization, yard.repository).open(sha, yard.ben)
+    stored = Review.find!(revert.id.not_nil!)
+    stored.reverts_sha.should eq sha
+    stored.revert_commit.should eq Revision.find_by!(review_id: revert.id.not_nil!, number: 1).head_sha
+
+    landed?(revert).should be_true
+    Approval.where(review_id: revert.id.not_nil!).count.should eq 0
+    AgentStrike.find_by!(agent_id: yard.agent.id.not_nil!).kind.should eq AgentStrike::REVERT
+  end
+
+  it "judges a revert like any change once someone pushes onto its branch, or when Vintage did not build it" do
+    yard = yard(after: 1)
+    sha = land(yard, fix(yard, "hello"))
+    # Opened while reverts still need an approval, so it waits; then the setting is turned on.
+    revert = Vintage::Landing::Revert.new(yard.organization, yard.repository).open(sha, yard.ben)
+    Vintage::Landing::Queue.cancel(Review.find!(revert.id.not_nil!), yard.repository, "ben")
+    turn_on_reverts(yard)
+    status(yard, Review.find!(revert.id.not_nil!)).satisfied?.should be_true
+    landed?(revert).should be_false
+
+    yard.workshop.commit(revert.source_ref.not_nil!, "And something else", {"src/other.rb" => "puts 1\n"})
+    Vintage::Reviews::Submit.new.revise(Review.find!(revert.id.not_nil!), Fixtures.author(yard.ben))
+    moved = status(yard, Review.find!(revert.id.not_nil!))
+    moved.satisfied?.should be_false
+    moved.requirements.waived_by.should be_nil
+
+    # A branch named like a revert, opened by a person, is a change like any other.
+    yard.workshop.commit("vintage/revert/0123456789ab", "Not a revert", {"src/greet.rb" => "puts \"yo\"\n"}, from: "main")
+    posing = Vintage::Reviews::Submit.new.open(yard.repository, Fixtures.author(yard.ben), "Posing", "vintage/revert/0123456789ab").review
+    Review.find!(posing.id.not_nil!).revert_commit.should be_nil
+    status(yard, Review.find!(posing.id.not_nil!)).satisfied?.should be_false
   end
 
   it "strikes the agent when the default branch goes red on a change it landed alone, and nobody after a batch" do

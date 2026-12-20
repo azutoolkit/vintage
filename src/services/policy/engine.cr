@@ -7,8 +7,12 @@ module Vintage
     # anything, the default does. A repository's policy can add teams, raise counts and ask for a proof. It
     # cannot remove a team, lower a count or drop a proof the organization asks for. An organization rule's `trust`
     # is kept only while that rule is the one asking for approvals from anyone; it never touches a team.
+    #
+    # A `revert` (a revision whose head is the commit `Landing::Revert` built) gets the organization's `reverts`
+    # count, raised by the repository's, from anyone instead; without the organization's setting it is judged like
+    # any change. Teams still apply; trust and proof do not, as a revert comes from a person and declares no proof.
     module Engine
-      VERSION = 3
+      VERSION = 4
 
       # One changed file as the rules see it.
       record Subject, path : String, tags : Array(String), weight : Int32 = 0
@@ -25,7 +29,7 @@ module Vintage
       }
 
       def self.evaluate(organization : Document, repository : Document?, files : Array(Subject),
-                        problems : Array(String) = [] of String) : Requirements
+                        problems : Array(String) = [] of String, revert : Bool = false) : Requirements
         teams = {} of String => Need
         anyone = nil
         waived = nil
@@ -61,6 +65,12 @@ module Vintage
           anyone = Need.new("default", Need::BUILT_IN, nil, count, true, "") if count > 0
           waived = "default" if count == 0
         end
+        if revert && (needed = reverts(organization, repository))
+          anyone = needed > 0 ? Need.new(REVERTS, Need::ORGANIZATION, nil, needed, false, "Vintage built this revert") : nil
+          waived = REVERTS
+          trust = nil
+          proof = nil
+        end
         anyone = nil if anyone.try(&.approvals) == 0
         trust = nil unless anyone
         waived = nil unless anyone.nil? && teams.empty? && proof.nil?
@@ -68,6 +78,13 @@ module Vintage
         needs = teams.values
         anyone.try { |found| needs << found }
         Requirements.new(needs, problems, waived, proof, trust)
+      end
+
+      # What a revert needs from anyone: the organization's count, raised by the repository's. A repository's setting
+      # alone counts for nothing, so it cannot loosen what its organization did not.
+      private def self.reverts(organization : Document, repository : Document?) : Int32?
+        count = organization.revert_approvals || return
+        {count, repository.try(&.revert_approvals) || 0}.max
       end
 
       # Why `rule` applies to the change, or nil when it does not.

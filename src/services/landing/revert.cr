@@ -46,7 +46,7 @@ module Vintage
         @mirror.publish(remote, reverted, head)
         review = Reviews::Submit.new.open(@repository, author, title, head,
           intent: "Takes #{sha[0, 7]} back out of #{branch}.",
-          why: why(sha, branch, user)).review
+          why: why(sha, branch, user), revert: {sha, reverted}).review
         Feed.add(@repository, "revert", "#{review.label} reverts #{sha[0, 7]}, opened by #{user.handle}.", review)
         Queue.request(@organization, Review.find!(review.id.not_nil!), @repository, user.handle)
         review

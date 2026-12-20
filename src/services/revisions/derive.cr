@@ -51,7 +51,7 @@ module Vintage
         mirror.pin("reviews/#{review.id}/v#{revision.number}", head)
         revision.repository_policy = repository_policy(mirror, base)
         store(revision, review, base, head, files, truncated)
-        Judge.refresh(revision, organization)
+        Judge.refresh(revision, organization, review)
         Threads::Reanchor.new.run(review, revision, repository)
         Live.review(review, "revision")
         Notify.approval_needed(review, revision, organization)
