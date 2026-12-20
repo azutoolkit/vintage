@@ -5,7 +5,7 @@ require "../spec_helper"
 # The tools agents knew before they moved onto the endpoints: the same names, taking the same arguments.
 private TOOLS = {
   "vintage_list_repositories"   => [] of String,
-  "vintage_submit_changeset"    => %w[repository head title intent why base claims review answers],
+  "vintage_submit_changeset"    => %w[repository head title intent why base claims review answers proof],
   "vintage_get_review_feedback" => %w[review],
   "vintage_wait_for_work"       => %w[wait_seconds],
   "vintage_report_progress"     => %w[task message failed],
@@ -117,6 +117,19 @@ describe "MCP at /mcp" do
     submitted["isError"].should eq false
     submitted["structuredContent"]["review"].should eq "V-1"
     Claim.count.should eq 1
+
+    # A proof is an object with a kind and tests; a key it does not know is refused before anything is opened.
+    bad = tool(token, "vintage_submit_changeset", {"repository" => "acme/platform", "head" => "work", "title" => "T",
+                                                   "proof" => {"kind" => "fix", "tests" => ["spec/app_spec.rb"], "why" => "x"}})
+    bad["isError"].should eq true
+    bad["content"][0]["text"].as_s.should contain "why"
+    wrong = tool(token, "vintage_submit_changeset", {"repository" => "acme/platform", "head" => "work", "title" => "T",
+                                                     "proof" => {"kind" => "fix", "tests" => ["src/app.rb"]}})
+    wrong["isError"].should eq true
+    Review.count.should eq 1
+    proved = tool(token, "vintage_submit_changeset", {"head" => "work", "review" => 1, "proof" => {"kind" => "refactor"}})
+    proved["content"][0]["text"].as_s.should contain "will prove the refactor"
+    tool(token, "vintage_get_review_feedback", {"review" => 1})["structuredContent"]["proof"]["kind"].should eq "refactor"
 
     # A review is named by its number or its label.
     tool(token, "vintage_get_review_feedback", {"review" => "V-1"})["structuredContent"]["title"].should eq "Change the app"
