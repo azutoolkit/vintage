@@ -70,9 +70,12 @@ module Vintage
 
       # Looks at the batch under test. False while it is still waiting for its checks.
       private def settle(batch : LandingBatch, main : String) : Bool
-        entries = LandingEntry.where(batch_id: batch.id.not_nil!, state: LandingEntry::TESTING).order(id: :asc).all
+        members = LandingEntry.where(batch_id: batch.id.not_nil!).order(id: :asc).all
+        entries = members.select { |entry| entry.state == LandingEntry::TESTING }
         return stale(batch, entries, "#{@repository.default_branch} moved") if main != batch.base_sha
-        return stale(batch, entries, "a change in it was taken out or updated") if entries.empty? || entries.any? { |entry| ineligible(entry) }
+        # The tip carries every member's commit: one taken out (cancelled) would land with the others.
+        taken_out = entries.empty? || entries.size != members.size
+        return stale(batch, entries, "a change in it was taken out or updated") if taken_out || entries.any? { |entry| ineligible(entry) }
 
         verdict = @repository.waits_for_checks? ? Checks.verdict(@repository, batch.tip_sha) : Checks::Verdict::Passed
         case verdict

@@ -430,6 +430,38 @@ describe Vintage::Landing::Orchestrator do
     yard.workshop.tip("vintage/landing/1").should be_nil
   end
 
+  # Found by the landing simulation (sim/landing_sim.cr, seed 0x1): the first change of a batch was taken out
+  # while the batch was under test, and when the batch passed, its tip landed with that change still in it.
+  it "tests a batch again without a change taken out of it while under test" do
+    yard = yard(ci: false)
+    code = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    docs = approved(yard, "docs", {"README.md" => "# App\n\nA small, fast service.\n"}, "Say it is fast")
+    Vintage::Background.inline = false
+    [code, docs].each do |review|
+      Review.where(id: review.id.not_nil!).update_all(land_requested_at: Time.utc, land_requested_by: "ben")
+      LandingEntry.new(review.organization_id, review.repository_id, review.id.not_nil!, Vintage::Landing::Queue.target(review).not_nil!.id.not_nil!, "ben").save!
+    end
+    Vintage::Background.inline = true
+    before = yard.main
+    Vintage::Background.land(yard.repository.id.not_nil!)
+    tested = LandingBatch.find!(1_i64).tip_sha
+
+    Vintage::Landing::Queue.cancel(Review.find!(code.id.not_nil!), yard.repository, "ana")
+    check(yard, tested, Check::PASSED)
+
+    yard.main.should eq before
+    LandingBatch.find!(1_i64).state.should eq LandingBatch::STALE
+    entry(code).state.should eq LandingEntry::CANCELLED
+    alone = entry(docs)
+    alone.state.should eq LandingEntry::TESTING
+    alone.batch_id.should eq 2_i64
+
+    check(yard, alone.merge_sha.not_nil!, Check::PASSED)
+    status(docs).should eq Review::LANDED
+    status(code).should eq Review::OPEN
+    yard.git(["show", "main:src/app.rb"]).should_not contain "line six"
+  end
+
   # Seen on the first live run: a request made before the approval was taken back, and the activity said the
   # review had left a queue it was never in.
   it "says a request was taken back, not that the review left the queue, when it was never in line" do
