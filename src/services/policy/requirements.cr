@@ -13,6 +13,12 @@ module Vintage
       BUILT_IN     = "built-in"
     end
 
+    # What the organization's rule `rule` asks instead of its own count when the change is proved and comes from an
+    # agent that has landed `after` proved changes since it last lost trust.
+    record TrustNeed, rule : String, approvals : Int32, after : Int32 do
+      include JSON::Serializable
+    end
+
     # What the policy asks of one revision. Stored on the revision as JSON.
     class Requirements
       include JSON::Serializable
@@ -24,9 +30,11 @@ module Vintage
       getter waived_by : String?
       # The first matching rule that asks for a proved revision. Revisions stored before proofs read as none.
       getter proof_rule : String? = nil
+      # How the approvals of anyone with write access relax for a trusted agent, when the rule asking for them says.
+      getter trust : TrustNeed? = nil
 
       def initialize(@needs : Array(Need) = [] of Need, @problems : Array(String) = [] of String, @waived_by : String? = nil,
-                     @proof_rule : String? = nil)
+                     @proof_rule : String? = nil, @trust : TrustNeed? = nil)
       end
 
       def proof? : Bool

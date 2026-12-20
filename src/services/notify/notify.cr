@@ -14,6 +14,7 @@ module Vintage
     LANDED          = "landed"
     RED             = "red"
     UNPROVED        = "unproved"
+    TRUST_LOST      = "trust_lost"
 
     # Shown on the "For you" page.
     SHOWN = 100
@@ -62,6 +63,14 @@ module Vintage
       quietly(AGENT_STUCK) do
         event = Event.new(review.organization_id, AGENT_STUCK, "#{AGENT_STUCK}:#{task.id}", Lines.agent_stuck(review, task))
         tell(event, [Recipients.supervisor(task.agent_id)].compact, review: review)
+      end
+    end
+
+    # An agent lost the trust it had earned: its supervisor.
+    def self.trust_lost(agent : Agent, strike : AgentStrike, review : Review) : Nil
+      quietly(TRUST_LOST) do
+        event = Event.new(agent.organization_id, TRUST_LOST, "#{TRUST_LOST}:#{strike.id}", Lines.trust_lost(agent, strike, review))
+        tell(event, [agent.supervisor_github_id], review: review, actor: strike.by_login.try { |login| Recipients.member(agent.organization_id, login) })
       end
     end
 

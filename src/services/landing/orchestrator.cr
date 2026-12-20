@@ -115,6 +115,7 @@ module Vintage
           Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
           Live.review(review, "landing")
           Notify.landed(review, entry, @repository, sha)
+          Agents::Trust.reverted(@repository, review)
           # What was stacked on it can go now.
           Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
         end

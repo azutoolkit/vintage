@@ -11,10 +11,16 @@ module Vintage
       end
     end
 
+    # What a rule asks of a proved change from an agent that has landed `after` proved changes since it last lost
+    # trust: `approvals` approvals instead of the rule's own count.
+    record Trust, approvals : Int32, after : Int32 do
+      include JSON::Serializable
+    end
+
     # One rule: when a change matches `paths`, `tags` and `only_tags`, it needs `approvals` approvals, from
     # `team` when one is named and otherwise from anyone with write access, and with `proof` a proved revision.
     record Rule, name : String, paths : Array(String), tags : Array(String), only_tags : Array(String),
-      team : String?, approvals : Int32, supervisor_counts : Bool, proof : Bool = false do
+      team : String?, approvals : Int32, supervisor_counts : Bool, proof : Bool = false, trust : Trust? = nil do
       def unconditional? : Bool
         paths.empty? && tags.empty? && only_tags.empty?
       end
@@ -33,6 +39,14 @@ module Vintage
     #           team: sec-team
     #           approvals: 1
     #           proof: true
+    #       - name: trusted-agents
+    #         when:
+    #           only_tags: [internal_logic, tests_only]
+    #         require:
+    #           approvals: 1
+    #         trust:
+    #           approvals: 0
+    #           after: 5
     #
     # Parsing is strict: an unknown key or tag is an error, so a typo cannot quietly loosen a rule.
     class Document
@@ -40,6 +54,7 @@ module Vintage
       MAX_RULES     =     50
       MAX_PATHS     =     20
       MAX_APPROVALS =     10
+      MAX_AFTER     =    100
       NAME          = /\A[a-z0-9][a-z0-9_-]{0,39}\z/
       TEAM          = /\A[a-z0-9][a-z0-9._-]{0,99}\z/i
       # Stored in place of a repository policy that was too large to read.
@@ -55,17 +70,18 @@ module Vintage
         new
       end
 
-      # The document in `text`. Blank text is the empty policy. Raises `Invalid`.
-      def self.parse(text : String?) : Document
+      # The document in `text`. Blank text is the empty policy. Raises `Invalid`. A `repository` policy may not
+      # use `trust`: only the organization relaxes a rule.
+      def self.parse(text : String?, repository : Bool = false) : Document
         return empty if text.nil? || text.strip.empty?
         raise Invalid.new(["it is larger than #{MAX_BYTES // 1024} KB"]) if text.bytesize > MAX_BYTES || text == TOO_LARGE
-        Reader.new(YAML.parse(text)).document
+        Reader.new(YAML.parse(text), repository).document
       rescue ex : YAML::ParseException
         raise Invalid.new(["it is not valid YAML (line #{ex.line_number}: #{ex.message.to_s.split(" at line").first})"])
       end
 
-      def self.valid?(text : String?) : Bool
-        parse(text)
+      def self.valid?(text : String?, repository : Bool = false) : Bool
+        parse(text, repository)
         true
       rescue Invalid
         false
@@ -75,7 +91,7 @@ module Vintage
       private class Reader
         @problems = [] of String
 
-        def initialize(@root : YAML::Any)
+        def initialize(@root : YAML::Any, @repository : Bool = false)
         end
 
         def document : Document
@@ -125,11 +141,33 @@ module Vintage
           name = map[YAML::Any.new("name")]?.try(&.as_s?) || ""
           label = name.empty? ? "rule #{position}" : "rule “#{name[0, 40]}”"
           problem "#{label} needs a “name” of lower-case letters, digits, “-” and “_”" unless name.matches?(NAME)
-          keys(map, %w[name when require], label)
+          keys(map, %w[name when require trust], label)
 
           paths, tags, only = conditions(map[YAML::Any.new("when")]?, label)
           team, approvals, supervisor, proof = requirement(map[YAML::Any.new("require")]?, label)
-          Rule.new(name, paths, tags, only, team, approvals, supervisor, proof)
+          Rule.new(name, paths, tags, only, team, approvals, supervisor, proof,
+            trust(map[YAML::Any.new("trust")]?, label, team, approvals))
+        end
+
+        private def trust(node : YAML::Any?, label : String, team : String?, approvals : Int32) : Trust?
+          return unless node
+          if @repository
+            problem "#{label}: a repository policy cannot relax a rule, so “trust” is only for the organization's policy"
+            return
+          end
+          unless map = node.as_h?
+            problem "“trust” of #{label} must be a mapping with “approvals” and “after”"
+            return
+          end
+          keys(map, %w[approvals after], "“trust” of #{label}")
+          problem "#{label} names a team, and a team's approvals are never relaxed: “trust” is for rules without one" if team
+          given = map[YAML::Any.new("approvals")]?.try(&.as_i?)
+          unless given && 0 <= given < approvals
+            problem "“approvals” of “trust” of #{label} must be a number from 0 to #{approvals - 1}, fewer than the rule asks"
+          end
+          after = map[YAML::Any.new("after")]?.try(&.as_i?)
+          problem "“after” of “trust” of #{label} must be a number from 1 to #{MAX_AFTER}" unless after && 1 <= after <= MAX_AFTER
+          Trust.new(given, after) if given && after && !team && 0 <= given < approvals && 1 <= after <= MAX_AFTER
         end
 
         private def conditions(node : YAML::Any?, label : String) : {Array(String), Array(String), Array(String)}

@@ -11,6 +11,22 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:agent_id], references: :agents, references_columns: [:id], on_delete: :cascade
   end
 
+  table :agent_strikes do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :agent_id
+    bigint :review_id, null: true
+    text :kind
+    text :sha, null: true
+    text :by_login, null: true
+    timestamps
+    index [:agent_id, :created_at], name: "idx_agent_strikes_agent"
+    index [:agent_id]
+    index [:organization_id]
+    foreign_key [:agent_id], references: :agents, references_columns: [:id], on_delete: :cascade
+    foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+  end
+
   table :agent_tasks do
     primary :id, Int64
     bigint :organization_id
@@ -353,11 +369,6 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:review_id]
     index [:review_id, :number], unique: true, name: "uq_revisions_review_number"
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
-  end
-
-  table :seed_versions do
-    primary :seed_name, String, auto_increment: false
-    text :executed_at
   end
 
   table :settings do

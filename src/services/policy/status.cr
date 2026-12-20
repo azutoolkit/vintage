@@ -63,8 +63,9 @@ module Vintage
           end
         end
       end
-      # One requirement with the approvals that count for it.
-      record Line, need : Need, approvers : Array(String), unknown_team : Bool do
+      # One requirement with the approvals that count for it. `trusted` when the policy's trust rule lowered its
+      # count for a proved change from an agent that has earned trust.
+      record Line, need : Need, approvers : Array(String), unknown_team : Bool, trusted : Bool = false do
         def have : Int32
           Math.min(approvers.size, need.approvals)
         end
@@ -87,10 +88,12 @@ module Vintage
         end
 
         def sentence : String
+          return "No approval needed: the change is proved and its agent has earned trust under rule “#{need.rule}”." if trusted && need.approvals == 0
           return "Approved by #{approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ")}#{need.team ? " for @#{need.team}" : ""}." if met?
           text = "Needs #{ask}"
           text += " (#{approvers.size} so far)" unless approvers.empty?
           text += ", because #{need.because}" unless need.because.empty?
+          text += " (fewer than usual: its agent has earned trust under rule “#{need.rule}”)" if trusted
           "#{text}."
         end
       end
@@ -101,9 +104,11 @@ module Vintage
       getter approvals : Array(Approval)
 
       getter proven : Proven
+      # True when the policy's trust rule lowered what this revision needs.
+      getter? trusted : Bool
 
       def initialize(@requirements : Requirements, @lines : Array(Line), @approvals : Array(Approval) = [] of Approval,
-                     @proven : Proven = Proven.none)
+                     @proven : Proven = Proven.none, @trusted : Bool = false)
       end
 
       def proof_line : ProofLine?
@@ -124,10 +129,14 @@ module Vintage
       end
 
       # `excluded` are people whose approval does not count for a team: the supervisor of the agent that wrote
-      # the change, unless the rule says `supervisor_counts`.
+      # the change, unless the rule says `supervisor_counts`. `trusted` is `Agents::Trust.applies?`: the trust rule's
+      # count replaces its own, for anyone with write access only.
       def self.for(requirements : Requirements, approvals : Array(Approval), teams : Teams,
-                   excluded : Set(Int64) = Set(Int64).new, proven : Proven = Proven.none) : Status
+                   excluded : Set(Int64) = Set(Int64).new, proven : Proven = Proven.none, trusted : Bool = false) : Status
+        trust = trusted ? requirements.trust : nil
         lines = requirements.needs.map do |need|
+          relaxed = !trust.nil? && need.team.nil? && need.rule == trust.rule && need.source == Need::ORGANIZATION
+          need = need.copy_with(approvals: trust.not_nil!.approvals) if relaxed
           counted = approvals.select do |approval|
             if team = need.team
               teams.member?(team, approval.github_user_id) &&
@@ -136,9 +145,9 @@ module Vintage
               true
             end
           end
-          Line.new(need, counted.map(&.login), need.team.try { |team| !teams.known?(team) } || false)
+          Line.new(need, counted.map(&.login), need.team.try { |team| !teams.known?(team) } || false, relaxed)
         end
-        new(requirements, lines, approvals, proven)
+        new(requirements, lines, approvals, proven, lines.any?(&.trusted))
       end
 
       def satisfied? : Bool

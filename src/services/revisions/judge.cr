@@ -24,7 +24,7 @@ module Vintage
         default = document(organization.policy) do |invalid|
           problems << "#{organization.login}'s default policy could not be used (#{reasons(invalid)}). The built-in default applies."
         end
-        own = document(revision.repository_policy) do |invalid|
+        own = document(revision.repository_policy, repository: true) do |invalid|
           problems << "This repository's #{Policy::REPOSITORY_FILE} could not be used (#{reasons(invalid)}). Only #{organization.login}'s rules apply."
         end
         files = RevisionFile.where(revision_id: revision.id.not_nil!).order(position: :asc).all.map do |file|
@@ -33,8 +33,8 @@ module Vintage
         Policy::Engine.evaluate(default || Policy::Document.empty, own, files, problems)
       end
 
-      private def self.document(text : String?, & : Policy::Invalid ->) : Policy::Document?
-        Policy::Document.parse(text)
+      private def self.document(text : String?, repository : Bool = false, & : Policy::Invalid ->) : Policy::Document?
+        Policy::Document.parse(text, repository)
       rescue ex : Policy::Invalid
         yield ex
         nil

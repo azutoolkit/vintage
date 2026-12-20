@@ -10,6 +10,8 @@ module Vintage
       end
 
       WINDOW = 30
+      # The branch a revert is pushed to, followed by the first 12 characters of the reverted commit.
+      PREFIX = "vintage/revert/"
 
       def initialize(@organization : Organization, @repository : Repository, @host : Hosts::Host = Hosts.current)
         @mirror = Git::Mirror.for(@repository)
@@ -25,7 +27,7 @@ module Vintage
         commit = @mirror.log(tip, WINDOW).find { |candidate| candidate.sha == sha }
         raise Refused.new("#{sha[0, 7]} is not among the newest #{WINDOW} commits of #{branch}.") unless commit
 
-        head = "vintage/revert/#{sha[0, 12]}"
+        head = "#{PREFIX}#{sha[0, 12]}"
         if existing = Review.find_by(repository_id: @repository.id.not_nil!, source_ref: head, status: Review::OPEN)
           return existing
         end

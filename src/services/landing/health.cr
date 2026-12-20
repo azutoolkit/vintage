@@ -42,6 +42,7 @@ module Vintage
         return if LandingEvent.where(repository_id: repository.id.not_nil!, kind: "red", line: line).exists?
         Feed.add(repository, "red", line)
         Notify.red(repository, sha, line)
+        Agents::Trust.red(repository, sha)
       end
     end
   end

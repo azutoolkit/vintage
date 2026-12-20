@@ -26,6 +26,16 @@ module Vintage
         "#{review.author_name} gave up on a task for #{review.label}#{why ? ": #{why}" : "."}"
       end
 
+      def self.trust_lost(agent : Agent, strike : AgentStrike, review : Review) : String
+        sha = strike.sha.try { |full| " (#{full[0, 7]})" } || ""
+        why = case strike.kind
+              when AgentStrike::REVERT then "#{review.label}#{sha} was reverted"
+              when AgentStrike::RED    then "the default branch went red on #{review.label}#{sha}"
+              else                          "@#{strike.by_login} withdrew it"
+              end
+        "#{agent.name} lost the trust it had earned: #{why}. Its changes need their usual approvals again."
+      end
+
       def self.approved(review : Review, proved : Bool = false) : String
         "#{review.label} has its approvals#{proved ? " and its proof" : ""}: #{title(review)}."
       end
