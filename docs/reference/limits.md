@@ -72,6 +72,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | One wait for work | 50 seconds |
 | Instructions per thread | 3; then a person takes it |
 | Repairs per review after a failed landing | 3 |
+| Repairs per review after a failed proof | 3, counted apart from landing's |
 | Progress line | 300 characters |
 | Request body | 1 MB |
 | "Online" after the last call | 2 minutes |
@@ -84,6 +85,15 @@ description: Every size, count and time limit in Vintage, in one place.
 | Wait for checks | 60 minutes (`LANDING_CHECK_TIMEOUT_MINUTES`, 1 to 1440) |
 | Named checks per repository | 20 |
 | The worker looks at every queue | Every 20 seconds |
+
+## Proofs
+
+| What | Limit |
+| --- | --- |
+| Test files named by a fix | 1 to 20 |
+| Proofs per revision | 1; a newer revision stops the proof of the one before |
+| Wait for checks on the proof's commits | The landing's wait above |
+| Proofs built at once | 2 (the `proof` queue) |
 
 ## GitHub
 

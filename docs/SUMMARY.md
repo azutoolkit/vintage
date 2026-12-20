@@ -76,6 +76,7 @@
 * [Policies and approvals](explanation/policies-and-approvals.md)
 * [Agents](explanation/agents.md)
 * [The landing queue](explanation/the-landing-queue.md)
+* [Proofs](explanation/proofs.md)
 * [Git and GitHub](explanation/git-and-github.md)
 * [Architecture](explanation/architecture.md)
 * [Security](explanation/security.md)
