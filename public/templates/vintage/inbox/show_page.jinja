@@ -2,10 +2,11 @@
 {% block title %}Inbox · {{ org.name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div class="col gap-4"><h1 class="h1">Inbox</h1><p class="lead">Open reviews across {{ org.name }}, riskiest first.</p></div>
+  <div class="col gap-4"><h1 class="h1">Inbox</h1><p class="lead">{% if reviews | length > 0 %}{{ summary }}{% else %}Open reviews across {{ org.name }}, riskiest first.{% endif %}</p></div>
   <div class="row gap-8">
     {% if filterable | length > 1 or filter != "" %}
     <form class="row gap-8" action="/{{ org.slug }}/inbox" method="get">
+      {% if view != "" %}<input type="hidden" name="show" value="{{ view }}">{% endif %}
       <label class="sr-only" for="repository">Repository</label>
       <select class="select" id="repository" name="repository" data-submit-on-change>
         <option value="">All repositories</option>
@@ -14,9 +15,14 @@
       <button class="btn" type="submit" data-hide-with-js>Filter</button>
     </form>
     {% endif %}
-    {% if repository_count > 0 %}<a class="btn primary" href="/{{ org.slug }}/reviews/new" data-command="New review" data-key="n">New review</a>{% endif %}
+    {% if repository_count > 0 %}<a class="btn primary large" href="/{{ org.slug }}/reviews/new" data-command="New review" data-key="n">New review</a>{% endif %}
   </div>
 </div>
+{% if repository_count > 0 %}
+<nav class="segmented views" aria-label="Which reviews">
+  {% for v in views %}<a href="{{ v.href }}"{% if v.current %} aria-current="page"{% endif %} data-command="Inbox: {{ v.label }}"{% if v.shortcut != "" %} data-key="{{ v.shortcut }}"{% endif %}>{{ v.label }}</a>{% endfor %}
+</nav>
+{% endif %}
 {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
 {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The Vintage GitHub App is suspended on {{ org.name }}. Nothing new arrives until an owner resumes it on GitHub.</span></p>{% endif %}
@@ -40,6 +46,18 @@
     {% endfor %}
   </div>
   {% endfor %}
+  {% elif view == "needs" %}
+  <div class="empty">
+    <h2 class="h2" id="waiting">Nothing needs you right now</h2>
+    <p class="lead">No open review is waiting for an approval you can give{% if filter != "" %} in {{ filter }}{% endif %}.</p>
+    <p><a class="btn" href="/{{ org.slug }}/inbox">Show everything</a></p>
+  </div>
+  {% elif view == "mine" %}
+  <div class="empty">
+    <h2 class="h2" id="waiting">None of yours are open</h2>
+    <p class="lead">Reviews you opened, and those of the agents you supervise, show up here.</p>
+    <p><a class="btn" href="/{{ org.slug }}/inbox">Show everything</a></p>
+  </div>
   {% elif filter != "" %}
   <div class="empty">
     <h2 class="h2" id="waiting">No open reviews in {{ filter }}</h2>

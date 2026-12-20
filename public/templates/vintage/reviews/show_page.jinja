@@ -8,7 +8,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a class="link" href="{{ review.inbox }}">Inbox</a><span aria-hidden="true">/</span><a class="mono" href="{{ review.repo_filter }}">{{ review.repository }}</a><span aria-hidden="true">/</span><span class="mono strong">{{ review.label }}</span></nav>
     <h1 class="h1">{{ review.title }}</h1>
     <p class="row gap-12 muted">
-      {% if review.agent %}<span class="agent-tag">{{ review.author }}</span>{% else %}<span class="strong">{{ review.author }}</span>{% endif %}
+      {% if review.agent %}<span class="agent-tag">{{ review.author }}</span>{% if review.supervisor != "" %}<span>agent, supervised by {{ review.supervisor }}</span>{% endif %}{% else %}<span class="strong">{{ review.author }}</span>{% endif %}
       {% if risk.key != "" %}<span class="risk {{ risk.key }}" title="{{ risk.note }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ risk.label }}</span>{% endif %}
       <span>opened {{ review.opened_at | time_ago }}</span>
       {% if review.source != "" %}<span class="mono">{{ review.source }} → {{ review.target }}</span>{% else %}<span>for <span class="mono">{{ review.target }}</span></span>{% endif %}
@@ -16,7 +16,11 @@
       {% if not review.open %}<span class="chip">{{ review.status | capitalize }}{% if review.status == "closed" and review.closed_by != "" %} by {{ review.closed_by }}{% endif %}</span>{% endif %}
     </p>
   </div>
+  <div class="review-actions">
+  {% if threads.instruct %}<a class="btn agent large" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
+  {% if approval.shown and approval.can %}<form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary large" type="submit">Approve {{ approval.label }}</button></form>{% endif %}
   {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
+  </div>
 </header>
 <nav class="review-tabs" aria-label="On this page">
   <a href="#intent">Intent</a>
@@ -30,7 +34,7 @@
 <div class="review" data-events="{{ live.events }}" data-latest="{{ live.latest }}" data-shown="{{ live.shown }}" data-base="{{ base }}"{% if comparing != "" %} data-comparing{% endif %}>
   <nav class="review-files" aria-label="Changed files">
     {% if files | length > 0 %}
-    <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
+    <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files by impact{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
     {% for g in groups %}
     {% if groups | length > 1 %}<h3 class="files-group"><span class="risk {{ g.key }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ g.title }}</span></h3>{% endif %}
     {% for f in g.files %}
@@ -224,7 +228,7 @@
       <div class="panel-foot col gap-8">
         {% if approval.can %}
         <form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
-          <button class="btn primary wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button></form>
+          <button class="btn primary large wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button></form>
         {% elif approval.mine %}
         <form action="{{ base }}/approvals/withdraw" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
           <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
@@ -275,8 +279,8 @@
       {% if landing.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
       <div class="panel-foot row gap-8">
         {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
-        {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
-        {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
+        {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
+        {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small danger" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
         {% if landing.state != "none" %}<a class="link" href="{{ landing.queue }}">Open the queue</a>{% endif %}
       </div>
     </section>

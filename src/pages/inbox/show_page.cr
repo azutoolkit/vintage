@@ -6,7 +6,8 @@ module Vintage
     def initialize(@shell : Shell::Data, @organization : Organization, @repositories : Int64,
                    @rows : Array(Reviews::Listing::Row), @filterable : Array(Repository), @filter : String?,
                    @standing : Hash(Int64, Policy::Status) = {} of Int64 => Policy::Status,
-                   @batch : Array(String) = [] of String, @messages : Hash(String, String) = {} of String => String)
+                   @batch : Array(String) = [] of String, @messages : Hash(String, String) = {} of String => String,
+                   @view : String = Inbox::Views::EVERYTHING, @total : Int32 = 0)
     end
 
     def render_html : String
@@ -19,7 +20,31 @@ module Vintage
         "filter"           => @filter || "",
         "messages"         => @messages,
         "batch"            => {"count" => @batch.size, "reviews" => @batch.join(",")},
+        "summary"          => summary,
+        "view"             => @view,
+        "views"            => views,
       })
+    end
+
+    # "7 reviews across 3 repositories, riskiest first."
+    private def summary : String
+      count = @rows.size
+      repositories = @rows.map(&.repository.id).uniq.size
+      words = "#{count} review#{count == 1 ? "" : "s"}"
+      words += " across #{repositories} repositor#{repositories == 1 ? "y" : "ies"}" if repositories > 1
+      "#{words}, riskiest first."
+    end
+
+    # The view switch: links that keep the repository filter.
+    private def views
+      [Inbox::Views::NEEDS, Inbox::Views::MINE, Inbox::Views::EVERYTHING].map do |key|
+        query = [] of String
+        query << "show=#{key}" unless key.empty?
+        @filter.try { |name| query << "repository=#{URI.encode_www_form(name)}" }
+        href = "/#{@organization.slug}/inbox#{query.empty? ? "" : "?#{query.join("&")}"}"
+        {"key" => key, "label" => Inbox::Views::LABELS[key], "href" => href, "current" => key == @view,
+         "shortcut" => {Inbox::Views::NEEDS => "g n", Inbox::Views::MINE => "g m"}[key]? || ""}
+      end
     end
 
     GROUPS = {"high" => "Security and high-risk logic", "medium" => "Quick intent check", "low" => "Mechanical",

@@ -29,7 +29,7 @@
     {% if slack %}
     <div class="panel-foot row wrap gap-8">
       <form action="{{ test }}" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit" data-command="Send a test message to Slack">Send a test message</button></form>
-      <form action="{{ remove }}" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit">Remove</button></form>
+      <form action="{{ remove }}" method="post">{{ csrf_tag | safe }}<button class="btn danger" type="submit">Remove</button></form>
     </div>
     {% endif %}
     {% else %}
