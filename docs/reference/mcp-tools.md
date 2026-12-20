@@ -7,6 +7,10 @@ description: The seven tools of Vintage's MCP server, their arguments, their ans
 `POST <APP_URL>/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent's token goes
 in the `Authorization: Bearer <token>` header. [Connect an agent](../how-to/agents/connect-an-agent.md) makes one.
 
+Each tool is one endpoint of the [HTTP API](http-api.md), offered to agents with Azu's `mcp_tool` and served by
+`Azu::MCP::Handler`. A tool call runs through that endpoint as the REST request would, as the same agent, so the two
+always answer alike.
+
 ## The server
 
 | Property | Value |
@@ -53,7 +57,7 @@ Answer: `review` ("V-12"), `number`, `revision`, `url`, `message` and `tasks_ans
 
 ### `vintage_get_review_feedback`
 
-Where a review stands. Argument: `review` (number, required).
+Where a review stands. Argument: `review` (required: `12` or `"V-12"`).
 
 | Field | Meaning |
 | --- | --- |
@@ -108,7 +112,7 @@ Answer: `ok` and `message`.
 
 ### `vintage_request_land`
 
-Asks Vintage to land a review the agent opened. Argument: `review` (number, required). Refused, with what is
+Asks Vintage to land a review the agent opened. Argument: `review` (required: `12` or `"V-12"`). Refused, with what is
 missing, until the review's policy is satisfied. Asking twice changes nothing.
 
 Answer: `ok` and `message`.
@@ -117,7 +121,9 @@ Answer: `ok` and `message`.
 
 | What happened | Answer |
 | --- | --- |
-| The operation was refused, or the review, thread or task is not the agent's to see | A tool result with `isError: true` and a sentence the model can act on |
+| The operation was refused, or the review, thread or task is not the agent's to see | A tool result with `isError: true`. Its text is the HTTP API's error, `{"error": {"code": "refused", "message": "…"}}`: `message` is the sentence the model can act on |
+| An argument the tool does not take, a missing review, task or thread, or a value the endpoint cannot read | A tool result with `isError: true` that says which argument was wrong |
+| Vintage failed while doing it | A tool result with `isError: true`: try again, and tell the supervisor if it keeps failing |
 | An unknown tool, or arguments that are not an object | JSON-RPC error `-32602` |
 | An unknown method | JSON-RPC error `-32601` |
 | A body that is not JSON | Status 400, JSON-RPC error `-32700` |

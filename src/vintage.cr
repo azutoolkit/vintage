@@ -6,6 +6,8 @@ Azu::Env.load_all
 require "azu"
 # The development dashboard and performance monitor live behind azu/dev (needs azu >= 0.5.118).
 require "azu/dev"
+# MCP tools from the /api/v1 endpoints (`mcp_tool`), served at /mcp by Mcp.handler.
+require "azu/mcp"
 require "./initializers/**"
 # Only the schema: src/db/seed.cr would run on every boot, and `azu db:migrate` requires the migrations itself.
 require "./db/schema"
@@ -42,6 +44,8 @@ module Vintage
     [
       # First: an agent's call is settled by its token before anything reads a cookie or a body.
       AgentGate.new,
+      # /mcp: the tools are the /api/v1 endpoints, called through the router as the agent the gate let in.
+      Mcp.handler,
       Azu::Handler::CSRF.default, # the instance configured above signs the tokens the forms render
       Azu::Handler::RequestId.new,
       Session::SessionHandler(UserSession).new(Session.session),

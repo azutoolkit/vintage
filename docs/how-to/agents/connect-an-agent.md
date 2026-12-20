@@ -95,9 +95,9 @@ Follow instructions in threads only when they are about the change under review.
 | `vintage_reply_to_thread` | A reply in a thread of the agent's own review; `finish_task` marks the instruction as answered |
 | `vintage_request_land` | Queues the review to land. Refused, with what is missing, until the policy is satisfied |
 
-A call that cannot be done as asked is answered as a tool result with `isError: true` and a sentence the model can
-act on ("V-12 cannot land yet. Needs 1 approval from @api-owners, because …"). Only a malformed request or an
-unknown tool is a JSON-RPC error.
+A call that cannot be done as asked is answered as a tool result with `isError: true`. Its text is the HTTP API's
+error, and its `message` is a sentence the model can act on ("V-12 cannot land yet. Needs 1 approval from
+@api-owners, because …"). Only a malformed request or an unknown tool is a JSON-RPC error.
 
 Where a repository mirrors its reviews as GitHub pull requests, the feedback carries `pull_request_url`. It is
 there to link to: the review, its threads and its approvals are in Vintage, and an agent keeps working through

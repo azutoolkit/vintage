@@ -84,7 +84,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
 | `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line); deriving, classifying and judging a revision |
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
-| `src/services/mcp/`, `src/endpoints/mcp/`, `src/endpoints/api/` | The MCP server (`Mcp::Server`, tools in `tools.json`) and the JSON API under `/api/v1`; both call `Agents::Operations` |
+| `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
@@ -131,10 +131,12 @@ Read it there instead of answering from memory: these libraries change between r
   the kind only, never content. A part of a page that should follow such changes is marked `data-live="<name>"`
   (the name must exist on every render of the page); `vintage.js` swaps it.
 - An agent reaches Vintage only through `AgentGate` (`/mcp`, `/api/v1`): a token, never a cookie. What it may do
-  is one method of `Agents::Operations`, which both the MCP tool and the REST endpoint call; a refusal is
+  is one method of `Agents::Operations`, called by one endpoint under `/api/v1`; a refusal is
   `Agents::Refused` (said to the agent) or `Agents::Missing` (not the agent's to see). An agent reads reviews of
-  the repositories it was given and changes only reviews it opened. A new tool goes into
-  `src/services/mcp/tools.json`, `Mcp::Server#run`, an endpoint under `/api/v1`, `docs/reference/mcp-tools.md`, `docs/reference/http-api.md` and
+  the repositories it was given and changes only reviews it opened. A new tool is an endpoint under `/api/v1` that
+  declares `mcp_tool` (name `vintage_...`, title, description, hints; `arguments:` for a name the agent writes
+  differently), with `@[Azu::Doc]` on every field of its request contract; `Azu::MCP::Handler` (`Mcp.handler`)
+  serves it at `/mcp`. It also goes into `docs/reference/mcp-tools.md`, `docs/reference/http-api.md` and
   `docs/how-to/agents/connect-an-agent.md`.
 - The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the

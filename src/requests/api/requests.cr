@@ -3,8 +3,11 @@ module Vintage
     struct ClaimInput
       include JSON::Serializable
 
-      getter text : String = ""
+      @[Azu::Doc("The claim, under 300 characters.")]
+      getter text : String
+      @[Azu::Doc("The file the claim is about.")]
       getter path : String? = nil
+      @[Azu::Doc("The line of the new code it points at.")]
       getter line : Int32? = nil
 
       # In a form body a claim is its JSON text.
@@ -17,18 +20,48 @@ module Vintage
       end
     end
 
+    # A review's number as JSON: `12` or `"12"` or `"V-12"`. An agent may send either; `AgentAccess#number_param`
+    # reads the path, which is what counts.
+    module ReviewNumber
+      def self.from_json(pull : JSON::PullParser) : String
+        pull.kind.int? ? pull.read_int.to_s : pull.read_string
+      end
+
+      def self.to_json(value : String, json : JSON::Builder) : Nil
+        json.string(value)
+      end
+    end
+
+    # The review in the path (`/api/v1/reviews/:number`). Declared so that the MCP tools describe it.
+    struct ReviewRequest
+      include Azu::Request
+
+      @[Azu::Doc("The review's number: 12, or V-12.")]
+      @[JSON::Field(converter: Vintage::Api::ReviewNumber)]
+      getter number : String = ""
+    end
+
     # A new review, or with `review` a new revision of one.
     struct SubmitRequest
       include Azu::Request
 
+      @[Azu::Doc("`owner/name`. Required for a new review.")]
       getter repository : String = ""
+      @[Azu::Doc("The pushed branch name, or a full 40-character commit id. For a new revision it may be left out when the review follows a branch.")]
       getter head : String = ""
+      @[Azu::Doc("One line, under 200 characters. Required for a new review. With `review`: the new title, when the change is no longer what the old one says.")]
       getter title : String = ""
+      @[Azu::Doc("What the change does, in two or three sentences a reviewer reads before the diff.")]
       getter intent : String = ""
+      @[Azu::Doc("Why it is needed: the bug, the request, the measurement.")]
       getter why : String = ""
+      @[Azu::Doc("The branch the change is for. Defaults to the repository's default branch.")]
       getter base : String = ""
+      @[Azu::Doc("Statements about the change that a reviewer can check, at most 12. With `review`: the whole new list, which replaces the old one.")]
       getter claims : Array(ClaimInput) = [] of ClaimInput
+      @[Azu::Doc("The number of a review you opened (V-12 is 12), to add a revision to it.")]
       getter review : Int32? = nil
+      @[Azu::Doc("Task ids from `vintage_wait_for_work` that this revision answers. Needs `review`.")]
       getter answers : Array(Int64) = [] of Int64
 
       validate repository, size: 0..200
@@ -42,8 +75,8 @@ module Vintage
     struct WorkRequest
       include Azu::Request
 
-      # Seconds to wait for work when there is none, 0 to 50.
-      getter wait : Int32 = 0
+      @[Azu::Doc("How long to wait for work, in seconds, 0 to 50. Default 20.")]
+      getter wait : Int32 = 20
 
       validate wait, gte: 0, lte: 50
     end
@@ -51,8 +84,12 @@ module Vintage
     struct ProgressRequest
       include Azu::Request
 
+      # The task in the path (`/api/v1/tasks/:id/progress`), declared so that the MCP tool describes it.
+      @[Azu::Doc("The task id from `vintage_wait_for_work`.")]
+      getter id : Int64 = 0
+      @[Azu::Doc("What you are doing, under 300 characters.")]
       getter message : String = ""
-      # True to give the task back as not done; the message is then the reason.
+      @[Azu::Doc("True to give the task back as not done; the message is then the reason.")]
       getter failed : Bool = false
 
       validate message, size: 1..2000
@@ -61,8 +98,12 @@ module Vintage
     struct ReplyRequest
       include Azu::Request
 
+      # The thread in the path (`/api/v1/threads/:id/replies`), declared so that the MCP tool describes it.
+      @[Azu::Doc("The thread id.")]
+      getter id : Int64 = 0
+      @[Azu::Doc("The reply, plain text, under 10,000 characters.")]
       getter body : String = ""
-      # True when the reply is the whole answer to the instruction held in this thread.
+      @[Azu::Doc("True when this reply is the whole answer to the instruction you hold in this thread.")]
       getter finish_task : Bool = false
 
       validate body, max_bytes: 40_000
