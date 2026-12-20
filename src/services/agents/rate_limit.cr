@@ -10,9 +10,9 @@ module Vintage
 
       class_getter store : Azu::Handler::Throttle::Store { Azu::Handler::Throttle::Store.from_env }
 
-      # Forgets every count, and reads the limits' store again. For the specs.
+      # Forgets every count. For the specs. The store is the one `AgentGate` counts in, so it is emptied, not replaced.
       def self.reset : Nil
-        @@store = nil
+        store.reset
       end
 
       # Seconds to wait when the agent is over its limit, nil when the call may go on.
