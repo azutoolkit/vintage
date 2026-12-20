@@ -28,9 +28,18 @@ module Vintage
             new(repository).step
             true
           ensure
-            connection.exec("SELECT pg_advisory_unlock($1)", key)
+            unlock(connection, key)
           end
         end
+      end
+
+      # Gives the lock back. A lock that cannot be given back stays with its pooled connection and keeps every
+      # later step out, so that connection is closed instead: the server releases a session's locks with it.
+      def self.unlock(connection : ::DB::Connection, key : Int64) : Nil
+        connection.exec("SELECT pg_advisory_unlock($1)", key)
+      rescue ex
+        Log.warn { "landing: lock #{key} could not be released (#{ex.message}); its connection is closed" }
+        connection.close
       end
 
       # The repositories with something queued or under test: the worker looks at them now and then, so a
@@ -54,6 +63,7 @@ module Vintage
 
       def step : Nil
         return unless @repository.landing_enabled && @repository.state == Repository::ACTIVE
+        recover
         MAX_ROUNDS.times do
           batch = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).order(id: :asc).first
           break if batch.nil? && !LandingEntry.where(repository_id: id, state: LandingEntry::QUEUED).exists?
@@ -70,9 +80,16 @@ module Vintage
 
       # Looks at the batch under test. False while it is still waiting for its checks.
       private def settle(batch : LandingBatch, main : String) : Bool
-        entries = LandingEntry.where(batch_id: batch.id.not_nil!, state: LandingEntry::TESTING).order(id: :asc).all
-        return stale(batch, entries, "#{@repository.default_branch} moved") if main != batch.base_sha
-        return stale(batch, entries, "a change in it was taken out or updated") if entries.empty? || entries.any? { |entry| ineligible(entry) }
+        members = LandingEntry.where(batch_id: batch.id.not_nil!).order(id: :asc).all
+        entries = members.select { |entry| entry.state == LandingEntry::TESTING }
+        if main != batch.base_sha
+          # The push went through and the step stopped before writing it down: the batch is on the branch.
+          return landed(batch, entries) if @mirror.merge_base(batch.tip_sha, main) == batch.tip_sha
+          return stale(batch, entries, "#{@repository.default_branch} moved")
+        end
+        # The tip carries every member's commit: one taken out (cancelled) would land with the others.
+        taken_out = entries.empty? || entries.size != members.size
+        return stale(batch, entries, "a change in it was taken out or updated") if taken_out || entries.any? { |entry| ineligible(entry) }
 
         verdict = @repository.waits_for_checks? ? Checks.verdict(@repository, batch.tip_sha) : Checks::Verdict::Passed
         case verdict
@@ -102,22 +119,46 @@ module Vintage
           return
         end
 
+        landed(batch, entries)
+      end
+
+      # The default branch has the batch's tip: what the batch carried has landed.
+      private def landed(batch : LandingBatch, entries : Array(LandingEntry)) : Bool
         close(batch, LandingBatch::LANDED)
         @mirror.fetch(remote)
-        entries.each do |entry|
-          sha = entry.merge_sha || batch.tip_sha
-          entry.landed_sha = sha
-          Queue.finish(entry, LandingEntry::LANDED)
-          next unless review = Review.find?(entry.review_id)
-          Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
-          review.status = Review::LANDED
-          @mirror.pin("landed-#{entry.id}", sha)
-          Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
-          Live.review(review, "landing")
-          Notify.landed(review, entry, @repository, sha)
-          Agents::Trust.reverted(@repository, review)
-          # What was stacked on it can go now.
-          Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
+        entries.each { |entry| landed(entry, batch) }
+        true
+      end
+
+      private def landed(entry : LandingEntry, batch : LandingBatch) : Nil
+        sha = entry.merge_sha || batch.tip_sha
+        entry.landed_sha = sha
+        Queue.finish(entry, LandingEntry::LANDED)
+        return unless review = Review.find?(entry.review_id)
+        Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
+        review.status = Review::LANDED
+        @mirror.pin("landed-#{entry.id}", sha)
+        Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
+        Live.review(review, "landing")
+        Notify.landed(review, entry, @repository, sha)
+        Agents::Trust.reverted(@repository, review)
+        # What was stacked on it can go now.
+        Review.where(parent_review_id: review.id.not_nil!, status: Review::OPEN).all.each { |child| Queue.consider(child) }
+      end
+
+      # Entries still under test in a batch that is not: a step that stopped between closing a batch and
+      # finishing its entries (the process died, the database went away) leaves them so, and nothing else
+      # would look at them again. Those of a landed batch are on the default branch; the others are tested again.
+      private def recover : Nil
+        LandingEntry.where(repository_id: id, state: LandingEntry::TESTING).order(id: :asc).all.each do |entry|
+          batch = entry.batch_id.try { |batch_id| LandingBatch.find?(batch_id) }
+          next if batch && batch.state == LandingBatch::TESTING
+          if batch && batch.state == LandingBatch::LANDED
+            @mirror.fetch(remote)
+            landed(entry, batch)
+          else
+            requeue(entry, solo: entry.solo)
+          end
         end
       end
 

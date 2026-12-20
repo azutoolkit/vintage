@@ -33,7 +33,7 @@ azu db:seed                            # run src/db/seed.cr and src/db/seeds/, o
 azu routes --json                      # the routes, exact (compiles the app)
 azu test                               # crystal spec (azu test --filter NAME runs matching examples)
 azu test --json                        # the counts and the failing examples as one JSON document
-crystal tool format --check src spec   # formatting, as CI checks it
+crystal tool format --check src spec sim # formatting, as CI checks it
 shards build                           # compile to bin/vintage
 ```
 
@@ -96,6 +96,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `docs/screenshots/` | The README's screenshots and `capture.mjs`, which retakes them from the demo seed (demo data only: never a token or a real organization) |
 | `spec/` | Specs, mirroring `src/` |
+| `sim/` | The landing simulation (`sim/landing_sim.cr`, Azu Sim): actors in `sim/support/actors.cr`, the rules it checks after every step in `sim/support/rules.cr` (`docs/contributing/simulate-landing.md`) |
 | `docs/` | The documentation: one page per file, listed in `docs/SUMMARY.md` (tutorials, how-to guides, reference, explanation); screenshots in `docs/assets/` are taken from the running app |
 | `public/assets/logo/`, `public/templates/partials/_mark.jinja` | The logo (mark, single-colour glyph, lockups) and the inline mark the layouts draw |
 
@@ -191,12 +192,20 @@ Read it there instead of answering from memory: these libraries change between r
 ## Before you say it is done
 
 ```bash
-crystal tool format --check src spec
+crystal tool format --check src spec sim
 azu test
 shards build
 ```
 
 All three must pass. If a command fails, report its output; do not skip or delete the failing spec.
+
+A change to landing (`src/services/landing/`, the queue, checks, the mirror's push) also runs the simulation:
+
+```bash
+crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim && bin/landing_sim --seeds 20 --chaos
+```
+
+A failing seed is fixed in Vintage with a spec that fails without the fix, never by loosening a rule in `sim/support/rules.cr`.
 
 The specs need PostgreSQL and Redis running. `spec/support/web.cr` has one test client for the whole run:
 `Web.signed_in_as(user)` signs that same client in as someone else, so call it again to act as an earlier person.

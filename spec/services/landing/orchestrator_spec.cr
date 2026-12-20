@@ -430,6 +430,38 @@ describe Vintage::Landing::Orchestrator do
     yard.workshop.tip("vintage/landing/1").should be_nil
   end
 
+  # Found by the landing simulation (sim/landing_sim.cr, seed 0x1): the first change of a batch was taken out
+  # while the batch was under test, and when the batch passed, its tip landed with that change still in it.
+  it "tests a batch again without a change taken out of it while under test" do
+    yard = yard(ci: false)
+    code = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    docs = approved(yard, "docs", {"README.md" => "# App\n\nA small, fast service.\n"}, "Say it is fast")
+    Vintage::Background.inline = false
+    [code, docs].each do |review|
+      Review.where(id: review.id.not_nil!).update_all(land_requested_at: Time.utc, land_requested_by: "ben")
+      LandingEntry.new(review.organization_id, review.repository_id, review.id.not_nil!, Vintage::Landing::Queue.target(review).not_nil!.id.not_nil!, "ben").save!
+    end
+    Vintage::Background.inline = true
+    before = yard.main
+    Vintage::Background.land(yard.repository.id.not_nil!)
+    tested = LandingBatch.find!(1_i64).tip_sha
+
+    Vintage::Landing::Queue.cancel(Review.find!(code.id.not_nil!), yard.repository, "ana")
+    check(yard, tested, Check::PASSED)
+
+    yard.main.should eq before
+    LandingBatch.find!(1_i64).state.should eq LandingBatch::STALE
+    entry(code).state.should eq LandingEntry::CANCELLED
+    alone = entry(docs)
+    alone.state.should eq LandingEntry::TESTING
+    alone.batch_id.should eq 2_i64
+
+    check(yard, alone.merge_sha.not_nil!, Check::PASSED)
+    status(docs).should eq Review::LANDED
+    status(code).should eq Review::OPEN
+    yard.git(["show", "main:src/app.rb"]).should_not contain "line six"
+  end
+
   # Seen on the first live run: a request made before the approval was taken back, and the activity said the
   # review had left a queue it was never in.
   it "says a request was taken back, not that the review left the queue, when it was never in line" do
@@ -455,6 +487,71 @@ describe Vintage::Landing::Orchestrator do
     failed.state.should eq LandingEntry::FAILED
     failed.failure.not_nil!.should contain "No check reported"
     failed.failure.not_nil!.should contain "vintage/landing/*"
+  end
+
+  # Found by the landing simulation (sim/landing_sim.cr, with faults): a lost connection after a batch was closed
+  # left its change under test in no batch, and the queue stood still from then on.
+  it "picks up a change left under test by a step that stopped after closing its batch" do
+    yard = yard(ci: false)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review)
+    # The step stopped between closing the batch and taking its entry out.
+    LandingBatch.where(id: 1_i64).update_all(state: LandingBatch::FAILED, failure: "No check reported.")
+    Vintage::Landing::Orchestrator.sweep
+
+    again = entry(review)
+    again.state.should eq LandingEntry::TESTING
+    again.batch_id.should eq 2
+    check(yard, again.merge_sha.not_nil!, Check::PASSED)
+    status(review).should eq Review::LANDED
+
+    # The same after a landing: the branch moved, the rows that say so were not written.
+    docs = approved(yard, "docs", {"README.md" => "# App\n"}, "Shorter")
+    request(yard, docs)
+    tip = entry(docs).merge_sha.not_nil!
+    yard.git(["update-ref", "refs/heads/main", tip])
+    LandingBatch.where(id: entry(docs).batch_id.not_nil!).update_all(state: LandingBatch::LANDED)
+    Vintage::Landing::Orchestrator.sweep
+
+    entry(docs).state.should eq LandingEntry::LANDED
+    entry(docs).landed_sha.should eq tip
+    status(docs).should eq Review::LANDED
+  end
+
+  # Found by the landing simulation (sim/landing_sim.cr, with faults): the push to main went through and the step
+  # stopped before closing the batch; the next step saw main moved, called the batch stale and queued the change again.
+  it "records a landing whose push went through when the step stopped right after it" do
+    yard = yard(ci: false)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review)
+    tip = entry(review).merge_sha.not_nil!
+    batch = entry(review).batch_id.not_nil!
+    yard.git(["update-ref", "refs/heads/main", tip])
+    Vintage::Landing::Orchestrator.sweep
+
+    LandingBatch.find!(batch).state.should eq LandingBatch::LANDED
+    entry(review).state.should eq LandingEntry::LANDED
+    entry(review).landed_sha.should eq tip
+    status(review).should eq Review::LANDED
+    yard.main.should eq tip
+  end
+
+  # Found by the landing simulation (sim/landing_sim.cr, with faults): an unlock that failed left the lock with a
+  # pooled connection, and every later step on another connection was refused.
+  it "does not keep later steps out when its lock cannot be given back" do
+    key = Vintage::Landing::Orchestrator::LOCK + 999
+    VintageDB.exec_query do |connection|
+      connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true
+      # An aborted transaction refuses the unlock, as a cancelled query or a timeout would.
+      connection.exec("BEGIN")
+      expect_raises(Exception) { connection.exec("SELECT 1 / 0") }
+      Vintage::Landing::Orchestrator.unlock(connection, key)
+    end
+
+    DB.connect(ENV["DATABASE_URL"]) do |other|
+      other.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true
+      other.exec("SELECT pg_advisory_unlock($1)", key)
+    end
   end
 
   it "refuses what cannot land" do

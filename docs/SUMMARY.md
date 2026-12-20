@@ -85,3 +85,4 @@
 ## Contributing
 
 * [Development setup](contributing/setup.md)
+* [Simulate landing](contributing/simulate-landing.md)
