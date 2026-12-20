@@ -351,6 +351,11 @@ module Vintage
       status.approvals.map(&.login).reject { |login| counted.includes?(login) }.map { |login| "@#{login}" }.join(", ")
     end
 
+    # "@elena": who supervises the agent that opened the review, or "" for a person's review.
+    private def supervisor(review : Review) : String
+      review.agent_id.try { |id| Agent.find?(id) }.try { |agent| "@#{agent.supervisor_login}" } || ""
+    end
+
     private def review_data(review : Review)
       repository = @view.repository
       {
@@ -360,6 +365,7 @@ module Vintage
         "intent"      => review.intent,
         "why"         => review.why,
         "author"      => review.author_name,
+        "supervisor"  => supervisor(review),
         "agent"       => review.by_agent?,
         "status"      => review.status,
         "open"        => review.open?,
