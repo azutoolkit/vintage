@@ -82,7 +82,8 @@ module LandingSim
       attempt(sim, "approve") do
         review = LandingSim.review(id)
         latest = target(id)
-        refusal = Vintage::Reviews::Approve.refusal(review, LandingSim.repository, latest, reviewer, true)
+        refusal = Vintage::Reviews::Approve.refusal(review, LandingSim.repository, latest, reviewer, true,
+          Vintage::Repositories::Visibility.everything)
         refusal ||= "#{latest.label} arrived since the page was opened" if latest && latest.number != seen
         if latest && refusal.nil?
           Vintage::Reviews::Approve.give(review, latest, reviewer)
