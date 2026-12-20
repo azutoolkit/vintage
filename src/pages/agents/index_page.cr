@@ -47,7 +47,7 @@ module Vintage
         "members"      => members(chosen),
         "repositories" => repositories.map { |repository| {"id" => repository.id.to_s, "name" => repository.name, "checked" => checked?(chosen, allowed, repository)} },
         "detail"       => chosen ? detail(chosen, scopes, base) : {"shown" => false},
-        "tools"        => Mcp::TOOL_NAMES.map { |name| {"name" => name, "does" => TOOLS[name]? || ""} },
+        "tools"        => TOOLS.map { |name, does| {"name" => name, "does" => does} },
         "mcp_url"      => Address.mcp,
       })
     end

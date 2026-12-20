@@ -219,7 +219,7 @@ describe "what an agent calls" do
     listening.status_code.should eq 405
     listening.header("Allow").should eq "POST"
 
-    huge = Web.client.post "/mcp", headers: Web.agent(setup.token, {"Content-Type" => "application/json"}), body: "x" * (Vintage::Mcp::MAX_BODY + 1)
+    huge = Web.client.post "/mcp", headers: Web.agent(setup.token, {"Content-Type" => "application/json"}), body: "x" * (1_048_577)
     huge.status_code.should eq 413
   end
 
