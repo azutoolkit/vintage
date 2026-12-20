@@ -85,7 +85,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line); deriving, classifying and judging a revision |
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
 | `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
-| `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert` |
+| `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert`, `Bisect` (finds the commit a failing default branch started with and opens its revert) |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1`, built on Azu's `Azu::Handler::AgentGate` (`AgentGate.build`); `Agents::Principal` is an `Azu::Auth::Agent` and `Agents::Token` an `Azu::Auth::AgentToken` with the `vtg_` prefix |
@@ -148,6 +148,10 @@ Read it there instead of answering from memory: these libraries change between r
   for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Why a landing stopped is written by `Landing::Failure`
   (a new reason gets a builder, a `kind` and a label in `Insights::Words`). Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
+- A failing default branch is searched only by `Landing::Bisect` (`consider` from `Health.noticed`, `step` from the
+  poller and the check webhook). It pushes commits unchanged as `vintage/landing/bisect-<id>-<commit>` and removes
+  them, runs once per failing commit, and opens the culprit's revert through `Revert#open_found`: it never moves a
+  branch itself.
 - A proof is decided only by `Proofs::Step` (`Step.finish`, a conditional update on a live proof), from what CI
   said about its commits. Its commits are pushed only as `vintage/landing/proof-<review>-<revision>-with|without`
   (they run on CI's landing pattern) and unpublished once it is decided. A revision has at most one proof; starting

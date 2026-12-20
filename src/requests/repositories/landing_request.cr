@@ -6,6 +6,8 @@ module Vintage
     getter landing : String = ""
     # `checks` waits for CI on the commit that would land, `none` does not.
     getter ci : String = "checks"
+    # "on" when the box is ticked: look for the commit a failing default branch started with, and open its revert.
+    getter bisect : String = ""
     # Names of the checks that must pass, one per line.
     getter required_checks : String = ""
 

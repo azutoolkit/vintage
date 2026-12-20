@@ -354,6 +354,9 @@ describe "a default branch that starts failing" do
   it "names the commit it started with, and a revert is a review that lands like any other" do
     Fixtures.app
     scene = scene(ci: false)
+    # Without bisect, which would open this revert by itself (spec/services/landing/bisect_spec.cr).
+    scene.repository.bisect_enabled = false
+    scene.repository.save!
     first = opened(scene, "greeting", "Greet people")
     approve(scene, first)
     good = land(scene, first)

@@ -23,6 +23,7 @@ module Vintage
       else
         repository.landing_enabled = landing_request.landing == "on"
         repository.ci_mode = landing_request.ci
+        repository.bisect_enabled = landing_request.bisect == "on"
         repository.required_checks = names.join("\n")
         repository.save!
         Live.landing(repository)
