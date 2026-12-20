@@ -43,11 +43,33 @@ VintageDB = Azu::CQL.schema :vintage_db do
     bigint :result_revision_id, null: true
     timestamp :claimed_at, null: true
     timestamp :finished_at, null: true
+    text :requested_by, null: true
     timestamps
     index [:agent_id, :state], name: "idx_agent_tasks_agent_state"
     index [:review_id]
     index [:thread_id], name: "idx_agent_tasks_thread"
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
+  table :agent_verdicts do
+    primary :id, Int64
+    bigint :organization_id
+    bigint :review_id
+    bigint :revision_id
+    bigint :agent_id
+    bigint :task_id, null: true
+    text :verdict
+    text :summary
+    timestamps
+    index [:agent_id]
+    index [:organization_id]
+    index [:review_id]
+    index [:revision_id]
+    index [:revision_id, :agent_id], unique: true, name: "uq_agent_verdicts_revision_agent"
+    foreign_key [:agent_id], references: :agents, references_columns: [:id], on_delete: :cascade
+    foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
   end
 
   table :agents do

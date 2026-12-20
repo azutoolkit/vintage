@@ -27,6 +27,7 @@
 * [Read a review](how-to/review/read-a-review.md)
 * [Approve a change](how-to/review/approve-a-change.md)
 * [Instruct an agent](how-to/review/instruct-an-agent.md)
+* [Ask an agent to review](how-to/review/ask-an-agent-to-review.md)
 * [Get notified](how-to/review/get-notified.md)
 * [Read insights](how-to/review/read-insights.md)
 
@@ -78,6 +79,7 @@
 * [The landing queue](explanation/the-landing-queue.md)
 * [Proofs](explanation/proofs.md)
 * [Earned autonomy](explanation/earned-autonomy.md)
+* [Agent review](explanation/agent-review.md)
 * [Git and GitHub](explanation/git-and-github.md)
 * [Architecture](explanation/architecture.md)
 * [Security](explanation/security.md)

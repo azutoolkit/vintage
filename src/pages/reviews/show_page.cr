@@ -10,7 +10,7 @@ module Vintage
 
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
                    @verdict : Reviews::Verdict, @board : Threads::Board, @landing : Landing::Panel,
-                   @messages : Hash(String, String))
+                   @messages : Hash(String, String), @agents : Agents::ReviewPanel? = nil)
     end
 
     def render_html : String
@@ -40,6 +40,7 @@ module Vintage
         "claims"     => @view.claims.map { |checked| claim_data(checked, base, selected) },
         "approval"   => approval_data(base, selected),
         "landing"    => landing_data(base),
+        "agents"     => agents_data(base),
         "proof"      => proof_data(selected),
         "threads"    => threads_data(base, selected),
         "live"       => live_data(base, selected),
@@ -86,6 +87,39 @@ module Vintage
         "note"      => note,
         "target"    => elsewhere ? "#{base}?rev=#{target.number}" : "",
         "uncounted" => uncounted(status),
+      }
+    end
+
+    VERDICTS = {
+      AgentVerdict::APPROVE => {"Approved", "ok"}, AgentVerdict::CHANGES => {"Asked for changes", "hi"},
+      AgentVerdict::COMMENT => {"Commented", "quiet"},
+    }
+
+    # The agent review panel: what reviewer agents said, which are still reviewing, and whom the viewer may ask.
+    private def agents_data(base : String)
+      panel = @agents
+      return {"shown" => false} unless panel && panel.shown?
+      {
+        "shown"     => true,
+        "rule"      => panel.rule || "",
+        "uncounted" => panel.uncounted || "",
+        "verdicts"  => panel.verdicts.map do |verdict|
+          words, tone = VERDICTS[verdict.verdict]? || {verdict.verdict, "quiet"}
+          {
+            "agent" => verdict.agent, "label" => words, "tone" => tone, "revision" => verdict.revision,
+            "current" => verdict.current, "summary" => verdict.summary, "counted" => verdict.counted,
+          }
+        end,
+        "working" => panel.working.map do |working|
+          task = working.task
+          said = task.state == AgentTask::CLAIMED ? (task.progress.presence || "#{working.agent} is reviewing.") : "Waiting for #{working.agent} to pick this up."
+          {
+            "agent" => working.agent, "said" => said, "asker" => working.asker || "",
+            "cancel" => panel.can_ask? ? "#{base}/agent_reviews/#{task.id}/cancel" : "",
+          }
+        end,
+        "choices" => panel.choices.map(&.name),
+        "action"  => "#{base}/agent_reviews",
       }
     end
 
@@ -200,6 +234,7 @@ module Vintage
       {
         "author"      => comment.author_name,
         "agent"       => comment.by_agent?,
+        "reviewer"    => comment.by_agent? && !comment.agent_id.nil? && comment.agent_id != @view.review.agent_id,
         "at"          => comment.created_at,
         "ago"         => Glance.ago(comment.created_at),
         "iso"         => comment.created_at.try(&.to_rfc3339) || "",
@@ -263,7 +298,7 @@ module Vintage
         "met"      => line.met?,
         "sentence" => line.sentence,
         "who"      => need.team ? "@#{need.team}" : (line.trusted && need.approvals == 0 ? "Its agent's earned trust" : "Anyone with write access"),
-        "short"    => line.trusted && need.approvals == 0 && line.approvers.empty? ? "trusted" : line.met? ? line.approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ") : "#{line.have} of #{need.approvals}",
+        "short"    => line.trusted && need.approvals == 0 && line.approvers.empty? ? "trusted" : line.met? ? line.names.join(", ") : "#{line.have} of #{need.approvals}",
         "rule"     => need.rule,
         "source"   => need.source == Policy::Need::REPOSITORY ? "#{@view.repository.name}/#{Policy::REPOSITORY_FILE}" : "",
         "unknown"  => line.unknown_team ? "@#{need.team} is not a team of #{@organization.login} on GitHub, so nobody can give this approval yet." : "",

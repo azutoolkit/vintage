@@ -64,18 +64,24 @@ module Vintage
         end
       end
       # One requirement with the approvals that count for it. `trusted` when the policy's trust rule lowered its
-      # count for a proved change from an agent that has earned trust.
-      record Line, need : Need, approvers : Array(String), unknown_team : Bool, trusted : Bool = false do
+      # count for a proved change from an agent that has earned trust. `agents` are the reviewer agents whose
+      # verdicts count for it, which only the organization's rule with `agent_review` allows.
+      record Line, need : Need, approvers : Array(String), unknown_team : Bool, trusted : Bool = false,
+        agents : Array(String) = [] of String do
+        def count : Int32
+          approvers.size + agents.size
+        end
+
         def have : Int32
-          Math.min(approvers.size, need.approvals)
+          Math.min(count, need.approvals)
         end
 
         def met? : Bool
-          approvers.size >= need.approvals
+          count >= need.approvals
         end
 
         def missing : Int32
-          Math.max(need.approvals - approvers.size, 0)
+          Math.max(need.approvals - count, 0)
         end
 
         def who : String
@@ -89,12 +95,17 @@ module Vintage
 
         def sentence : String
           return "No approval needed: the change is proved and its agent has earned trust under rule “#{need.rule}”." if trusted && need.approvals == 0
-          return "Approved by #{approvers.first(need.approvals).map { |login| "@#{login}" }.join(", ")}#{need.team ? " for @#{need.team}" : ""}." if met?
+          return "Approved by #{names.join(", ")}#{need.team ? " for @#{need.team}" : ""}." if met?
           text = "Needs #{ask}"
-          text += " (#{approvers.size} so far)" unless approvers.empty?
+          text += " (#{count} so far)" unless count == 0
           text += ", because #{need.because}" unless need.because.empty?
           text += " (fewer than usual: its agent has earned trust under rule “#{need.rule}”)" if trusted
           "#{text}."
+        end
+
+        # Who approved, people first: "@ana" for a person, "agent reviewer-2" for a reviewer agent.
+        def names : Array(String)
+          (approvers.map { |login| "@#{login}" } + agents.map { |name| "agent #{name}" }).first(need.approvals)
         end
       end
 
@@ -106,9 +117,18 @@ module Vintage
       getter proven : Proven
       # True when the policy's trust rule lowered what this revision needs.
       getter? trusted : Bool
+      # The reviewer agents that approved the revision, and whether their verdicts may count at all.
+      getter agent_votes : Array(String)
+      getter? agents_count : Bool
 
       def initialize(@requirements : Requirements, @lines : Array(Line), @approvals : Array(Approval) = [] of Approval,
-                     @proven : Proven = Proven.none, @trusted : Bool = false)
+                     @proven : Proven = Proven.none, @trusted : Bool = false,
+                     @agent_votes : Array(String) = [] of String, @agents_count : Bool = false)
+      end
+
+      # The reviewer agents counted for a requirement.
+      def counted_agents : Array(String)
+        lines.flat_map(&.agents)
       end
 
       def proof_line : ProofLine?
@@ -130,10 +150,13 @@ module Vintage
 
       # `excluded` are people whose approval does not count for a team: the supervisor of the agent that wrote
       # the change, unless the rule says `supervisor_counts`. `trusted` is `Agents::Trust.applies?`: the trust rule's
-      # count replaces its own, for anyone with write access only.
+      # count replaces its own, for anyone with write access only. `agent_votes` are the reviewer agents that approved;
+      # with `agents_count` (`Agents::Reviewers.counts?`) up to the `agent_review` count of them fill that same line.
       def self.for(requirements : Requirements, approvals : Array(Approval), teams : Teams,
-                   excluded : Set(Int64) = Set(Int64).new, proven : Proven = Proven.none, trusted : Bool = false) : Status
+                   excluded : Set(Int64) = Set(Int64).new, proven : Proven = Proven.none, trusted : Bool = false,
+                   agent_votes : Array(String) = [] of String, agents_count : Bool = false) : Status
         trust = trusted ? requirements.trust : nil
+        allowed = agents_count ? requirements.agent_review : nil
         lines = requirements.needs.map do |need|
           relaxed = !trust.nil? && need.team.nil? && need.rule == trust.rule && need.source == Need::ORGANIZATION
           need = need.copy_with(approvals: trust.not_nil!.approvals) if relaxed
@@ -145,9 +168,13 @@ module Vintage
               true
             end
           end
-          Line.new(need, counted.map(&.login), need.team.try { |team| !teams.known?(team) } || false, relaxed)
+          agents = [] of String
+          if (given = allowed) && need.team.nil? && need.rule == given.rule && need.source == Need::ORGANIZATION
+            agents = agent_votes.uniq.first(Math.min(given.count, need.approvals))
+          end
+          Line.new(need, counted.map(&.login), need.team.try { |team| !teams.known?(team) } || false, relaxed, agents)
         end
-        new(requirements, lines, approvals, proven, lines.any?(&.trusted))
+        new(requirements, lines, approvals, proven, lines.any?(&.trusted), agent_votes, agents_count)
       end
 
       def satisfied? : Bool

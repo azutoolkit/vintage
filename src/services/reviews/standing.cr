@@ -15,6 +15,7 @@ module Vintage
         by_id = reviews.index_by(&.id.not_nil!)
         records = Agents::Trust.for(reviews.compact_map(&.agent_id))
         proofs = Proof.where(revision_id: ready.map(&.id.not_nil!)).all.index_by(&.revision_id)
+        votes = Agents::Reviewers.votes(by_id, ready)
         ready.each do |revision|
           id = revision.id.not_nil!
           review = by_id[revision.review_id]? || next
@@ -22,7 +23,8 @@ module Vintage
           proven = proofs[id]?.try { |proof| Policy::Status::Proven.new(proof.state, proof.reason) } || Policy::Status::Proven.none
           trusted = Agents::Trust.applies?(requirements, review, revision, proven, records)
           result[id] = Policy::Status.for(requirements, approvals[id]? || [] of Approval, teams,
-            excluded(supervisors[revision.review_id]?), proven, trusted)
+            excluded(supervisors[revision.review_id]?), proven, trusted,
+            votes[id]? || [] of String, Agents::Reviewers.counts?(review, revision))
         end
         result
       end

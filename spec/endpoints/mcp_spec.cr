@@ -11,6 +11,9 @@ private TOOLS = {
   "vintage_report_progress"     => %w[task message failed],
   "vintage_reply_to_thread"     => %w[thread body finish_task],
   "vintage_request_land"        => %w[review],
+  "vintage_get_review_diff"     => %w[review path],
+  "vintage_open_thread"         => %w[review body path line side],
+  "vintage_give_verdict"        => %w[review verdict summary head task],
 }
 
 private def setup : {Agent, String}
@@ -77,7 +80,7 @@ describe "MCP at /mcp" do
     ask(token, "resources/list")[1]["error"]["code"].should eq -32601
   end
 
-  it "lists the seven tools under the names and arguments agents already use" do
+  it "lists the ten tools under the names and arguments agents already use" do
     _agent, token = setup
     tools = ask(token, "tools/list")[1]["result"]["tools"].as_a
 

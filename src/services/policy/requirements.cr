@@ -19,6 +19,12 @@ module Vintage
       include JSON::Serializable
     end
 
+    # The organization's rule `rule` lets `count` of its approvals from anyone come from reviewer agents, and asks for
+    # an agent review of an agent's change (`Vintage::Agents::Reviewers`).
+    record AgentReviewNeed, rule : String, count : Int32 do
+      include JSON::Serializable
+    end
+
     # What the policy asks of one revision. Stored on the revision as JSON.
     class Requirements
       include JSON::Serializable
@@ -32,9 +38,11 @@ module Vintage
       getter proof_rule : String? = nil
       # How the approvals of anyone with write access relax for a trusted agent, when the rule asking for them says.
       getter trust : TrustNeed? = nil
+      # How many approvals from anyone reviewer agents may give, when the rule asking for them says.
+      getter agent_review : AgentReviewNeed? = nil
 
       def initialize(@needs : Array(Need) = [] of Need, @problems : Array(String) = [] of String, @waived_by : String? = nil,
-                     @proof_rule : String? = nil, @trust : TrustNeed? = nil)
+                     @proof_rule : String? = nil, @trust : TrustNeed? = nil, @agent_review : AgentReviewNeed? = nil)
       end
 
       def proof? : Bool

@@ -26,7 +26,8 @@ module Vintage
       # A page that refreshes itself in the background must not use up a message meant for the next page.
       messages = show_request.live.empty? ? flash_messages : {} of String => String
       landing = Landing::Panel.new(organization, review, repository, access.write?(repository))
-      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, board, landing, messages)
+      agents = Agents::ReviewPanel.new(organization, review, revisions, access.write?(repository))
+      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, board, landing, messages, agents)
     end
 
     # The revision asked for; otherwise the latest one whose diff has been read, else the latest.

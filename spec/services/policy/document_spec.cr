@@ -115,3 +115,21 @@ describe "Vintage::Policy::Document reverts" do
     problems("reverts: 0\n").join.should contain "must be a mapping"
   end
 end
+
+describe "Vintage::Policy::Document agent_review" do
+  it "lets only the organization, and only a rule without a team, count reviewer agents" do
+    rule = Vintage::Policy::Document.parse("rules:\n  - name: pair\n    require: {approvals: 2, agent_review: 1}\n").rules.first
+    rule.agent_review.should eq 1
+    Vintage::Policy::Document.parse("rules:\n  - name: pair\n    require: {approvals: 2}\n").rules.first.agent_review.should eq 0
+
+    expect_raises(Vintage::Policy::Invalid, /cannot let agents approve/) do
+      Vintage::Policy::Document.parse("rules:\n  - name: pair\n    require: {approvals: 2, agent_review: 1}\n", repository: true)
+    end
+  end
+
+  it "refuses agent_review with a team, beyond the rule's count, or that is not a number" do
+    problems("rules:\n  - name: sec\n    require: {team: sec-team, agent_review: 1}\n").join.should contain "a team's approvals come from people"
+    problems("rules:\n  - name: pair\n    require: {approvals: 1, agent_review: 2}\n").join.should contain "from 1 to 1"
+    problems("rules:\n  - name: pair\n    require: {approvals: 2, agent_review: yes}\n").join.should contain "“agent_review”"
+  end
+end

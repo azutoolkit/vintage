@@ -6,13 +6,14 @@ module Vintage
     # organization says how many approvals from anyone with write access are needed; when no rule asks for
     # anything, the default does. A repository's policy can add teams, raise counts and ask for a proof. It
     # cannot remove a team, lower a count or drop a proof the organization asks for. An organization rule's `trust`
-    # is kept only while that rule is the one asking for approvals from anyone; it never touches a team.
+    # is kept only while that rule is the one asking for approvals from anyone; it never touches a team. So is its
+    # `agent_review`, the approvals from anyone that reviewer agents may give.
     #
     # A `revert` (a revision whose head is the commit `Landing::Revert` built) gets the organization's `reverts`
     # count, raised by the repository's, from anyone instead; without the organization's setting it is judged like
     # any change. Teams still apply; trust and proof do not, as a revert comes from a person and declares no proof.
     module Engine
-      VERSION = 4
+      VERSION = 5
 
       # One changed file as the rules see it.
       record Subject, path : String, tags : Array(String), weight : Int32 = 0
@@ -35,6 +36,7 @@ module Vintage
         waived = nil
         proof = nil
         trust = nil
+        agents = nil
 
         organization.rules.each do |rule|
           next unless because = match(rule, files)
@@ -45,6 +47,7 @@ module Vintage
             anyone = need(rule, Need::ORGANIZATION, because)
             waived = rule.name if rule.approvals == 0
             trust = rule.trust.try { |given| TrustNeed.new(rule.name, given.approvals, given.after) }
+            agents = AgentReviewNeed.new(rule.name, rule.agent_review) if rule.agent_review > 0
           end
         end
 
@@ -57,6 +60,7 @@ module Vintage
           elsif rule.approvals > (anyone.try(&.approvals) || 0)
             anyone = found
             trust = nil
+            agents = nil
           end
         end
 
@@ -69,15 +73,17 @@ module Vintage
           anyone = needed > 0 ? Need.new(REVERTS, Need::ORGANIZATION, nil, needed, false, "Vintage built this revert") : nil
           waived = REVERTS
           trust = nil
+          agents = nil
           proof = nil
         end
         anyone = nil if anyone.try(&.approvals) == 0
         trust = nil unless anyone
+        agents = nil unless anyone
         waived = nil unless anyone.nil? && teams.empty? && proof.nil?
 
         needs = teams.values
         anyone.try { |found| needs << found }
-        Requirements.new(needs, problems, waived, proof, trust)
+        Requirements.new(needs, problems, waived, proof, trust, agents)
       end
 
       # What a revert needs from anyone: the organization's count, raised by the repository's. A repository's setting

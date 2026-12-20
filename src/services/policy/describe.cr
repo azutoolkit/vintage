@@ -36,6 +36,9 @@ module Vintage
           fewer = trust.approvals == 0 ? "no approval" : "#{trust.approvals} approval#{trust.approvals == 1 ? "" : "s"}"
           text += "; #{fewer} for a proved change from an agent that has landed #{trust.after} proved change#{trust.after == 1 ? "" : "s"} since it last lost trust"
         end
+        if rule.agent_review > 0
+          text += "; a reviewer agent is asked, and on an agent's change of low or medium risk #{rule.agent_review == 1 ? "1 of them" : "#{rule.agent_review} of them"} may come from reviewer agents"
+        end
         text + (rule.team && rule.supervisor_counts ? ". An agent's supervisor counts." : "")
       end
 

@@ -157,7 +157,7 @@
         <div class="thread-part comment">
           <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
           <div class="comment-main">
-            <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
+            <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% if c.reviewer %}<span class="chip quiet">Reviewer</span>{% endif %}{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
             <div class="comment-body">{{ c.body }}</div>
           </div>
         </div>
@@ -231,6 +231,34 @@
         {% endif %}
         {% if approval.note != "" %}<p class="muted">{{ approval.note }}{% if approval.target != "" %} <a class="link" href="{{ approval.target }}">Open {{ approval.label }}</a>{% endif %}</p>{% endif %}
       </div>
+    </section>
+    {% endif %}
+    {% if agents.shown %}
+    <section class="panel" id="agent-review" aria-labelledby="agent-review-title">
+      <div class="panel-head"><h2 class="h2" id="agent-review-title">Agent review</h2></div>
+      {% if agents.verdicts | length > 0 %}
+      <ul class="agent-verdicts">
+        {% for v in agents.verdicts %}
+        <li class="agent-verdict{% if not v.current %} earlier{% endif %}">
+          <span class="row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ v.agent }}</span><span class="chip {{ v.tone }}">{{ v.label }}</span></span>
+          <span class="muted">On {{ v.revision }}{% if not v.current %}, an earlier revision{% elif v.counted %} · counts for rule <span class="mono">{{ agents.rule }}</span>{% elif v.label == "Approved" %} · not counted for the policy{% endif %}</span>
+          <p class="agent-verdict-text">{{ v.summary }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if agents.uncounted != "" %}<p class="panel-text muted">{{ agents.uncounted }}</p>{% endif %}
+      {% for w in agents.working %}
+      <div class="panel-text row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ w.said }}{% if w.asker != "" %} <span class="muted">Asked by {{ w.asker }}.</span>{% endif %}</span>
+        {% if w.cancel != "" %}<form action="{{ w.cancel }}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Withdraw {{ w.agent }}'s review">Withdraw</button></form>{% endif %}</div>
+      {% endfor %}
+      {% if agents.choices | length > 0 %}
+      <form class="panel-foot row gap-8" action="{{ agents.action }}" method="post">{{ csrf_tag | safe }}
+        <label class="sr-only" for="agent-reviewer">Agent</label>
+        <select class="select grow" id="agent-reviewer" name="agent">{% for name in agents.choices %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</select>
+        <button class="btn small" type="submit" data-command="Ask an agent to review">Ask to review</button>
+      </form>
+      {% endif %}
     </section>
     {% endif %}
     {% if proof.shown %}

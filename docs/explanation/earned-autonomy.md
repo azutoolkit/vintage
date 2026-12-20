@@ -57,6 +57,9 @@ There is no appeal and no decay: the agent earns trust again the same way it did
 - **Come from a repository.** `.vintage/policy.yml` is written by the people, and agents, who change the
   repository. A repository file that says `trust` is refused. When a repository rule raises the count, the
   organization's trust no longer applies.
+- **Let an agent approve.** Trust lowers how many approvals a change needs; it never makes an agent's verdict one.
+  That is the organization's separate choice, `agent_review`, with its own limits: see
+  [Agent review](agent-review.md).
 - **Skip the queue.** A trusted change is still tested on top of the default branch and lands only on green.
 
 ## Where to see it
