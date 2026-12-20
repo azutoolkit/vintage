@@ -94,7 +94,8 @@ module Vintage
         id = repository.id.not_nil!
         testing = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).all.compact_map(&.tip_sha)
         landed = LandingEntry.where(repository_id: id, state: LandingEntry::LANDED).order(id: :desc).first?
-        watched = testing + proving
+        bisecting = Landing::Bisect.watched(repository)
+        watched = testing + proving + bisecting
         landed.try { |entry| entry.landed_sha.try { |sha| watched << sha if entry.updated_at.try { |at| at > Time.utc - RECENT } } }
 
         changed = false
@@ -113,6 +114,7 @@ module Vintage
         Background.land(id) if step
         # Also when nothing changed: a proof CI never answers ends when its time is up.
         Proofs.step(repository, @host) unless proving.empty?
+        Landing::Bisect.step(repository, @host)
         changed
       end
     end

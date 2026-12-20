@@ -17,7 +17,23 @@ module Vintage
         @mirror = Git::Mirror.for(@repository)
       end
 
+      # Whoever asks for a revert: a person, or Vintage once a bisect has named the commit.
+      BISECT = Reviews::Author.new(Review::USER, "vintage")
+
       def open(sha : String, user : User) : Review
+        build(sha, Reviews::Author.user(user), user.handle) { |branch| why(sha, branch, user) }
+      end
+
+      # Opens the revert of the commit the branch started failing with, on nobody's request. `searched` says
+      # that a bisect found the commit; otherwise CI itself pointed at it.
+      def open_found(sha : String, searched : Bool) : Review
+        build(sha, BISECT, "Vintage") do |branch|
+          found = searched ? "Bisect found that #{branch} started failing with it" : "#{branch} started failing with it"
+          "#{found}. Nobody asked for this revert: Vintage opened it. The change can come back as a new review once it is fixed."
+        end
+      end
+
+      private def build(sha : String, author : Reviews::Author, by : String, & : String -> String) : Review
         raise Refused.new(Queue.off(@repository)) unless @repository.landing_enabled
         raise Refused.new("#{@repository.full_name} is archived on GitHub.") if @repository.archived
         remote = @host.remote(@organization, @repository)
@@ -39,16 +55,15 @@ module Vintage
         end
         raise Refused.new("Nothing of #{sha[0, 7]} is left on #{branch} to revert.") if tree == @mirror.tree(tip)
 
-        author = Reviews::Author.user(user)
         title = %(Revert "#{commit.subject}")[0, Reviews::Submit::TITLE_MAX]
         reverted = @mirror.commit_tree(tree, [tip], "#{title}\n\nThis reverts commit #{sha}.\n", author.name,
           "#{author.name}@users.noreply.github.com")
         @mirror.publish(remote, reverted, head)
         review = Reviews::Submit.new.open(@repository, author, title, head,
           intent: "Takes #{sha[0, 7]} back out of #{branch}.",
-          why: why(sha, branch, user), revert: {sha, reverted}).review
-        Feed.add(@repository, "revert", "#{review.label} reverts #{sha[0, 7]}, opened by #{user.handle}.", review)
-        Queue.request(@organization, Review.find!(review.id.not_nil!), @repository, user.handle)
+          why: yield(branch), revert: {sha, reverted}).review
+        Feed.add(@repository, "revert", "#{review.label} reverts #{sha[0, 7]}, opened by #{by}.", review)
+        Queue.request(@organization, Review.find!(review.id.not_nil!), @repository, by)
         review
       rescue ex : Reviews::Refused
         raise Refused.new(ex.message)

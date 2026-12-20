@@ -7,7 +7,7 @@ module Vintage
                    @commits : Array(Landing::Board::Commit), @testing : Landing::Board::Testing?,
                    @queued : Array(Landing::Board::Waiting), @stopped : Array(Landing::Board::Stopped),
                    @feed : Array(LandingEvent), @admin : Bool, @can_write : Bool = false,
-                   @messages : Hash(String, String) = {} of String => String)
+                   @messages : Hash(String, String) = {} of String => String, @bisection : Bisection? = nil)
     end
 
     def render_html : String
@@ -44,6 +44,22 @@ module Vintage
         "action"   => "/#{@organization.slug}/landing/#{@repository.name}/reverts",
         "can"      => @can_write,
         "suspects" => health.suspects.map { |commit| commit_data(commit).merge({"full" => commit.sha}) },
+        "bisect"   => bisect_data,
+      }
+    end
+
+    # What the search for the failing commit is doing, or how it ended. Shown while the failing commit it is about is among the newest.
+    private def bisect_data
+      hidden = {"shown" => false, "state" => "", "line" => "", "chip" => "", "revert" => nil}
+      bisection = @bisection || return hidden
+      return hidden unless @commits.any? { |commit| commit.sha == bisection.bad_sha } && bisection.candidates > 1
+      revert = bisection.revert_review_id.try { |id| Review.find?(id) }
+      {
+        "shown"  => true,
+        "state"  => bisection.state,
+        "line"   => Landing::Words.bisect(bisection, @repository.default_branch),
+        "chip"   => {Bisection::RUNNING => "Searching", Bisection::FOUND => "Found"}.fetch(bisection.state, "Stopped"),
+        "revert" => revert ? {"label" => revert.label, "href" => "/#{@organization.slug}/reviews/#{revert.number}"} : nil,
       }
     end
 

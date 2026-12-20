@@ -39,6 +39,8 @@
             <div class="field"><label for="checks-{{ r.id }}">Checks that must pass</label>
               <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false">{{ r.required }}</textarea>
               <span class="muted">One name per line, as GitHub shows them, for example <span class="mono">unit</span>. Leave it empty to wait for every check that reports.</span></div>
+            <div class="col gap-4"><label class="check"><input type="checkbox" name="bisect" value="on"{% if r.bisect %} checked{% endif %}><span>When <span class="mono">{{ r.branch }}</span> starts failing, find the commit and open its revert</span></label>
+              <span class="muted">Vintage asks CI about the commits it did not run on, halving them until one is left. The revert is a review: it lands by your policy, like any change.</span></div>
             <div><button class="btn primary" type="submit">Save</button></div>
           </form>
           <form class="col gap-12 reveal-body reveal-more" action="{{ r.pulls_action }}" method="post">

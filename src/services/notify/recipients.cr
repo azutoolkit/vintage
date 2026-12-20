@@ -40,6 +40,15 @@ module Vintage
         [entry.try { |landed| member(repository.organization_id, landed.requested_by) }].compact
       end
 
+      # Whoever asked for the landing that put `sha` on the default branch, and the supervisor of the agent whose
+      # change it was.
+      def self.culprit(repository : Repository, sha : String) : Array(Int64)
+        entry = LandingEntry.where(repository_id: repository.id.not_nil!, landed_sha: sha, state: LandingEntry::LANDED).order(id: :desc).first?
+        return [] of Int64 unless entry
+        agent = Review.find?(entry.review_id).try(&.agent_id)
+        [member(repository.organization_id, entry.requested_by), agent.try { |id| supervisor(id) }].compact.uniq
+      end
+
       # Those of `people` who are members and may read `repository`.
       def self.readers(repository : Repository, people : Array(Int64)) : Array(Int64)
         return people if people.empty?

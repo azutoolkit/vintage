@@ -87,6 +87,12 @@ landing page of a repository shows what CI said about the newest commits. When t
 the commit the failure started with, and "Revert" opens a review that takes that commit back out. A revert is
 approved, tested and landed like any other change.
 
+When CI did not run on every commit since the last one that passed, Vintage finds the commit by bisect: it
+pushes the middle one to a `vintage/landing/bisect-...` branch, lets CI run on it, and halves the range until one
+commit is left. It then opens that commit's revert itself. Nothing is taken out of the branch without a review:
+the revert waits for its approvals and its checks like any change, unless the organization's policy lets reverts
+land on their checks alone ([Find the failing commit](../how-to/landing/find-the-failing-commit.md)).
+
 ## On GitHub
 
 The Vintage app must be allowed to push to the default branch. Where a branch protection rule or a ruleset

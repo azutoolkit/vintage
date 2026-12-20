@@ -112,6 +112,15 @@ module Vintage
       end
     end
 
+    # The commit a default branch started failing with is known: whoever asked for the landing that put it there,
+    # and the person who answers for the agent whose change it was.
+    def self.culprit(repository : Repository, sha : String, line : String, revert : Review?) : Nil
+      quietly(RED) do
+        event = Event.new(repository.organization_id, RED, "#{RED}:culprit:#{repository.id}:#{sha}", line)
+        tell(event, Recipients.culprit(repository, sha), review: revert, repository: repository)
+      end
+    end
+
     def self.unread(organization : Organization, github_user_id : Int64?) : Int32
       return 0 unless github_user_id
       Notification.where(organization_id: organization.id.not_nil!, github_user_id: github_user_id, read_at: nil).count.to_i
