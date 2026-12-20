@@ -29,7 +29,7 @@ rules:
 
 ## Keys
 
-The document is a mapping with `default`, `rules` and `reverts`, or just a list of rules. An empty document is the empty
+The document is a mapping with `default`, `rules`, `reverts` and `visibility`, or just a list of rules. An empty document is the empty
 policy: one approval from anyone with write access.
 
 | Key | Type | Meaning |
@@ -37,6 +37,10 @@ policy: one approval from anyone with write access.
 | `default.approvals` | 0 to 10 | Approvals from anyone with write access when no rule asked for anything. Default 1 |
 | `rules` | list, at most 50 | The rules |
 | `reverts.approvals` | 0 to 10 | What a revert Vintage built needs from anyone with write access, instead of what the rules ask. Left out: a revert is judged like any change. Teams still apply |
+| `visibility` | list, at most 50 | Organization only. Files shown inside Vintage only to some teams: see [Hidden paths](#hidden-paths) |
+| `visibility[].paths` | list of patterns, at most 20 | Required. The files the entry hides |
+| `visibility[].teams` | list of team slugs, at most 20 | Required. Who still sees them, besides the organization's owners |
+| `visibility[].repositories` | list of repository names | The repositories the entry covers, without the owner. Left out: every repository |
 | `rules[].name` | text | Required and unique. Lower-case letters, digits, `-` and `_`; starts with a letter or digit; at most 40 characters |
 | `rules[].when` | mapping | When the rule applies. Left out: the rule applies to every change |
 | `rules[].when.paths` | list of patterns, at most 20 | The rule applies to files matching any of them |
@@ -149,6 +153,36 @@ rules:
     ...
 ```
 
+## Hidden paths
+
+```yaml
+visibility:
+  - paths: ["infra/secrets/**", "billing/**"]
+    teams: [security]
+```
+
+A file is hidden from you when an entry matches it and you are in none of that entry's teams. Owners of the
+organization see everything, and whoever opened a review sees all of their own change. An agent sees what the
+person who answers for it sees.
+
+For someone a file is hidden from:
+
+- the review page, `vintage_get_review_diff` and `vintage_get_review_feedback` leave out the file, its diff, the
+  threads on it, the claims and intent findings that point at it, and they say how many files are hidden;
+- a sentence Vintage wrote that names the file (why an approval is needed, why a landing stopped, a notification)
+  says “a hidden file” instead, and the risk's reason is left out;
+- they cannot approve a revision that changes it, alone or in a batch, and the inbox does not list it under
+  **Needs me**. A reviewer agent whose person cannot see every file is not asked, and its approval does not count.
+
+The Slack channel gets what someone in no team may see.
+
+{% hint style="warning" %}
+This hides files **inside Vintage only**. It does not stop a clone: whoever can read the repository on GitHub can
+fetch every file, and a mirrored pull request shows the whole diff there. The review's title, intent and comments
+on the change as a whole are shown to everyone who can read the repository, and so are the subjects of commits on
+the landing page. Keep what must stay secret in a repository of its own.
+{% endhint %}
+
 ## A repository's file
 
 `.vintage/policy.yml` is read **at the commit the change started from**, not from the change itself.
@@ -158,6 +192,7 @@ rules:
 - A repository rule may ask for a proof the organization does not.
 - A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
 - A repository rule cannot say `trust` or `agent_review`: the file is refused.
+- A repository's file cannot say `visibility`: the file is refused.
 - A repository's `reverts` only raises the organization's count. Without the organization's `reverts`, it changes
   nothing.
 - A file that cannot be used is left out, and the review says so.
@@ -173,7 +208,8 @@ policy with errors is not saved. Up to 20 problems are listed at once.
 | --- | --- |
 | Size of the document | 32 KB |
 | Rules | 50 |
-| Patterns in `paths` | 20 per rule |
+| Patterns in `paths` | 20 per rule or `visibility` entry |
+| `visibility` entries | 50, with 20 teams each |
 | Length of a pattern | 200 characters |
 | Approvals | 10 |
 | A draft with errors is kept | 30 minutes |

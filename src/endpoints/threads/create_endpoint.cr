@@ -17,6 +17,9 @@ module Vintage
 
       if revision.nil?
         Session.session.flash["error"] = "That revision is not part of #{review.label}."
+      elsif !Repositories::Visibility.for(organization, user).on(review).visible?(repository, create_request.path.presence)
+        # Answered like a path that is not in the diff: a thread quotes the line it is on.
+        Session.session.flash["error"] = "#{create_request.path} is not a file of #{revision.label}."
       elsif instruct && (refusal = Agents::Tasks.refusal(review, nil, access.write?(repository)))
         Session.session.flash["error"] = refusal
       else

@@ -16,7 +16,8 @@ module Vintage
       Landing::ShowPage.new(shell(user, organization, "landing", access), organization, repository,
         Landing::Board.commits(repository), Landing::Board.testing(repository), Landing::Board.queued(repository),
         Landing::Board.stopped([repository]), Landing::Feed.recent(repository, 20), organization_admin?(organization), access.write?(repository),
-        show_request.live.empty? ? flash_messages : {} of String => String, Landing::Bisect.latest(repository))
+        show_request.live.empty? ? flash_messages : {} of String => String, Landing::Bisect.latest(repository),
+        Repositories::Visibility.for(organization, user))
     end
   end
 end

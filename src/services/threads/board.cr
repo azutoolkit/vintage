@@ -9,10 +9,16 @@ module Vintage
       getter entries : Array(Entry)
       getter review : Review
       getter? can_write : Bool
+      # Threads on files the viewer may not see.
+      getter hidden : Int32 = 0
 
       def initialize(@review : Review, view : Reviews::Workspace, user : User, @can_write : Bool)
         id = @review.id.not_nil!
         threads = ReviewThread.where(review_id: id).order(id: :asc).all
+        # A thread on a file the viewer may not see says what is in it.
+        all = threads.size
+        threads = threads.select { |thread| view.visibility.visible?(view.repository, thread.path, thread.origin_path) }
+        @hidden = all - threads.size
         comments = threads.empty? ? [] of Comment : Comment.where(review_id: id).order(id: :asc).all
         tasks = threads.empty? ? [] of AgentTask : AgentTask.where(review_id: id).order(id: :asc).all
         by_thread = comments.group_by(&.thread_id)

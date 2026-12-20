@@ -52,12 +52,15 @@ module Vintage
     # Giving and taking back approvals.
     module Approve
       # Why `user` cannot approve `review` now, or nil when they can. `target` is `Standing.target`.
-      def self.refusal(review : Review, repository : Repository, target : Revision?, user : User, can_write : Bool) : String?
+      # `visibility` is the viewer's: approving a revision takes seeing every file it changes.
+      def self.refusal(review : Review, repository : Repository, target : Revision?, user : User, can_write : Bool,
+                       visibility : Repositories::Visibility) : String?
         return "This review is #{review.status}; there is nothing to approve." unless review.open?
         return "Nothing can be approved until the latest revision has been read." unless target
         return "Sign in with GitHub to approve: approvals are counted by GitHub account." unless user.github_id
         return "You opened this review. Someone else approves it." if review.author_user_id == user.id
         return "Approving needs write access to #{repository.full_name} on GitHub." unless can_write
+        return UNSEEN unless visibility.sees?(repository, target)
         nil
       end
 
@@ -67,6 +70,7 @@ module Vintage
         !Intent.refresh(revision, review).empty?
       end
 
+      UNSEEN       = "Some files of this revision are hidden from you by the organization's rules. Someone who sees all of it approves it."
       ACKNOWLEDGED = "1"
       UNREAD       = "This revision does more than its review says. Tick that you have read that, then approve."
 

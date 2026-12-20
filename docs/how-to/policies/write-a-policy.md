@@ -131,6 +131,20 @@ Changing the organization's policy re-judges open reviews the next time each is 
 A team GitHub does not know is flagged on the policy page and can never be satisfied. Team membership is what
 the last sync read from GitHub: **Sync now** under Settings, Repositories refreshes it.
 
+## Keep some paths for some teams
+
+Only an owner can do this, in the organization's policy:
+
+```yaml
+visibility:
+  - paths: ["infra/secrets/**"]
+    teams: [security]
+```
+
+Everyone outside `@security` then reads reviews without those files, and cannot approve a revision that changes
+one. It hides the files inside Vintage only, not from a clone:
+[Hidden paths](../../reference/policy-file.md#hidden-paths) says exactly what is and is not hidden.
+
 ## See also
 
 - [Policy file](../../reference/policy-file.md): every key and limit.

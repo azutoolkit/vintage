@@ -20,8 +20,9 @@ module Vintage
       from = show_request.from.to_i?.try { |number| revisions.find { |revision| revision.number == number } }
       from = nil unless from && selected && from.ready? && selected.ready? && from.number < selected.number
 
-      view = Reviews::Workspace.new(review, repository, revisions, selected, from, show_request.file.to_i64?)
-      verdict = Reviews::Verdict.new(organization, review, repository, revisions, user, access.write?(repository))
+      visibility = Repositories::Visibility.for(organization, user)
+      view = Reviews::Workspace.new(review, repository, revisions, selected, from, show_request.file.to_i64?, visibility)
+      verdict = Reviews::Verdict.new(organization, review, repository, revisions, user, access.write?(repository), visibility)
       board = Threads::Board.new(review, view, user, access.write?(repository))
       # A page that refreshes itself in the background must not use up a message meant for the next page.
       messages = show_request.live.empty? ? flash_messages : {} of String => String

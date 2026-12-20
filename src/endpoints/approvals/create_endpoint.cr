@@ -14,7 +14,8 @@ module Vintage
       revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
       target = Reviews::Standing.target(revisions)
 
-      refusal = Reviews::Approve.refusal(review, repository, target, user, access.write?(repository))
+      refusal = Reviews::Approve.refusal(review, repository, target, user, access.write?(repository),
+        Repositories::Visibility.for(organization, user))
       if target && refusal.nil? && create_request.revision.to_i? != target.number
         refusal = "#{target.label} arrived since you opened the page. Read it, then approve."
       end

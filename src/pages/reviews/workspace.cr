@@ -27,15 +27,21 @@ module Vintage
     # The one file the page is limited to.
     getter? focused : Bool = false
     getter error : String?
+    # How many files of the selected revision the viewer may not see (`Repositories::Visibility`).
+    getter hidden : Int32 = 0
+    getter visibility : Repositories::Visibility
 
     def initialize(@review : Review, @repository : Repository, @revisions : Array(Revision), @selected : Revision?,
-                   @from : Revision?, file_id : Int64? = nil)
+                   @from : Revision?, file_id : Int64? = nil,
+                   visibility : Repositories::Visibility = Repositories::Visibility.everything)
+      @visibility = visibility.on(@review)
       @files = [] of Shown
       @stored = [] of Shown
       @claims = [] of Claims::Checked
       @peeks = [] of Peek::Found
       load(file_id)
-      @claims = Claims.check(Claim.where(review_id: @review.id.not_nil!).order(position: :asc).all, @stored)
+      claims = Claim.where(review_id: @review.id.not_nil!).order(position: :asc).all
+      @claims = Claims.check(claims.select { |claim| @visibility.visible?(@repository, claim.path) }, @stored)
       if (selected = @selected) && !comparing?
         @peeks = Peek.for(@repository, selected, @claims, @stored)
       end
@@ -86,6 +92,9 @@ module Vintage
 
     private def stored(revision : Revision, file_id : Int64?) : Nil
       records = RevisionFile.where(revision_id: revision.id.not_nil!).order(position: :asc).all
+      seen = records.select { |record| @visibility.visible?(@repository, record.path, record.old_path) }
+      @hidden = records.size - seen.size
+      records = seen
       @truncated = revision.truncated
       @stored = arrange(records.map do |record|
         {record.id, "f#{record.id}", record.to_change, Semantic::Tag.split(record.tags), Semantic::Risk.from(record.risk)}
@@ -113,8 +122,9 @@ module Vintage
       result = Revisions::Compare.new.between(repository, from, to)
       @base_moved = result.base_moved
       @truncated = result.truncated
-      results = Semantic::Classifier.classify(result.files)
-      @files = arrange(result.files.map_with_index do |change, index|
+      changed = result.files.select { |change| @visibility.visible?(@repository, change.path, change.old_path) }
+      results = Semantic::Classifier.classify(changed)
+      @files = arrange(changed.map_with_index do |change, index|
         classified = results[index]
         {nil.as(Int64?), "c#{index}", change.copy_with(hunks: classified.hunks), classified.tags, classified.risk}
       end)

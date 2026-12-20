@@ -19,6 +19,7 @@ module Vintage
       base = "/#{@organization.slug}/reviews/#{review.number}"
       stepper = @view.stepper
       findings = selected && selected.ready? && selected.intent_checked == Intent::VERSION ? Intent.findings(selected) : [] of Intent::Finding
+      findings = findings.select { |found| @view.visibility.visible?(@view.repository, found.path) }
       files = @view.files.map { |shown| file_data(shown, base, selected, stepper, findings) }
       view data: Shell.with(@shell, {
         "base"       => base,
@@ -48,8 +49,25 @@ module Vintage
         "proof"      => proof_data(selected),
         "threads"    => threads_data(base, selected),
         "live"       => live_data(base, selected),
+        "hidden"     => hidden_text,
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
       })
+    end
+
+    # What the organization's rules keep from the viewer on this page, in a sentence; empty when nothing.
+    private def hidden_text : String
+      parts = [] of String
+      parts << Repositories::Visibility.sentence(@view.hidden) if @view.hidden > 0
+      if @board.hidden > 0
+        parts << "So #{@board.hidden == 1 ? "is 1 thread" : "are #{@board.hidden} threads"} on #{@view.hidden == 1 && @board.hidden == 1 ? "it" : "them"}."
+      end
+      parts << "Someone who sees all of it approves this change." unless parts.empty?
+      parts.join(" ")
+    end
+
+    # A sentence Vintage wrote, without the paths the viewer may not see.
+    private def seen(text : String) : String
+      @view.visibility.scrub(@view.repository, text)
     end
 
     # The approval panel: what the latest revision needs, who gave it, and what the viewer can do.
@@ -84,7 +102,7 @@ module Vintage
         "headline"  => @view.review.closed? && state == "waiting" ? "Closed" : {"waived" => "No approval needed", "met" => trusted_only?(status) ? "No approval needed" : "Approved", "waiting" => waiting}[state],
         "waived_by" => status.requirements.waived_by || "",
         "lines"     => status.lines.map { |line| line_data(line) } + proof_rows(status),
-        "problems"  => status.requirements.problems,
+        "problems"  => status.requirements.problems.map { |problem| seen(problem) },
         "others"    => others(status),
         "mine"      => @verdict.mine?,
         "can"       => @verdict.can_approve? && !elsewhere,
@@ -135,7 +153,7 @@ module Vintage
         "shown"      => @landing.shown?,
         "state"      => standing.state,
         "headline"   => @landing.headline,
-        "sentence"   => standing.sentence,
+        "sentence"   => seen(standing.sentence),
         "checks"     => standing.checks.map { |check| {"name" => check.name, "state" => check.state, "summary" => check.summary || ""} },
         "repair"     => repair_text,
         "can"        => @landing.can_request?,
@@ -302,7 +320,7 @@ module Vintage
       need = line.need
       {
         "met"      => line.met?,
-        "sentence" => line.sentence,
+        "sentence" => seen(line.sentence),
         "who"      => need.team ? "@#{need.team}" : (line.trusted && need.approvals == 0 ? "Its agent's earned trust" : "Anyone with write access"),
         "short"    => line.trusted && need.approvals == 0 && line.approvers.empty? ? "trusted" : line.met? ? line.names.join(", ") : "#{line.have} of #{need.approvals}",
         "rule"     => need.rule,
@@ -323,7 +341,7 @@ module Vintage
       proof = selected.try { |revision| Proofs.of(revision) }
       return {"shown" => false} unless declared || proof
       kind = proof.try(&.kind) || declared.not_nil!.kind
-      tests = proof.try(&.test_paths) || declared.try(&.tests) || [] of String
+      tests = (proof.try(&.test_paths) || declared.try(&.tests) || [] of String).select { |path| @view.visibility.visible?(@view.repository, path) }
       state = proof.try(&.state) || "none"
       {
         "shown"    => true,
@@ -331,7 +349,7 @@ module Vintage
         "headline" => PROOF_HEADLINES[state]? || "Not started",
         "kind"     => kind == Proof::FIX ? "A fix, shown by its tests" : "A refactor: the tests stay as they were",
         "tests"    => tests,
-        "reason"   => proof.try(&.reason) || (proof ? "" : "#{selected.try(&.label) || "This revision"} has no proof yet."),
+        "reason"   => proof.try { |found| found.reason.try { |text| seen(text) } } || (proof ? "" : "#{selected.try(&.label) || "This revision"} has no proof yet."),
         "sides"    => proof ? proof_sides(proof) : [] of Hash(String, String | Array(Hash(String, String))),
         "repair"   => proof_repair(proof),
       }
@@ -473,7 +491,7 @@ module Vintage
     private def risk_data(selected : Revision?, findings : Array(Intent::Finding))
       return {"key" => "", "label" => "", "note" => ""} unless selected && selected.ready? && selected.risk
       risk = Semantic::Risk.from(selected.risk)
-      {"key" => risk.key, "label" => "#{risk.label} risk#{findings.empty? ? "" : " · Mismatch"}", "note" => selected.note || ""}
+      {"key" => risk.key, "label" => "#{risk.label} risk#{findings.empty? ? "" : " · Mismatch"}", "note" => @view.hidden > 0 ? "" : (selected.note || "")}
     end
 
     # The file list, under one heading per risk.

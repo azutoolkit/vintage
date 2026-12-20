@@ -17,7 +17,8 @@ module Vintage
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @rows : Array(Notification), @github : Bool,
-                   @messages : Hash(String, String) = {} of String => String)
+                   @messages : Hash(String, String) = {} of String => String,
+                   @visibility : Repositories::Visibility = Repositories::Visibility.everything)
     end
 
     def render_html : String
@@ -39,10 +40,11 @@ module Vintage
       label, tone = WORDS[row.kind]? || {row.kind, "quiet"}
       review = row.review_id.try { |id| reviews[id]? }
       repository = row.repository_id.try { |id| repositories[id]? }
+      sight = review ? @visibility.on(review) : @visibility
       {
         "label"      => label,
         "tone"       => tone,
-        "line"       => row.line,
+        "line"       => sight.scrub(repository, row.line),
         "unread"     => row.unread?,
         "when"       => Glance.ago(row.created_at),
         "repository" => repository.try(&.name) || "",

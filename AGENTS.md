@@ -123,6 +123,10 @@ Read it there instead of answering from memory: these libraries change between r
   endpoint that writes an approval; an approval belongs to one revision. A revision is a revert (for the policy's
   `reverts`) only when its head is the review's `revert_commit`, which `Landing::Revert` alone sets; never by a
   branch name.
+- Which files a viewer sees is `Repositories::Visibility` (the organization policy's `visibility`), and nothing
+  else decides it: a page, a tool or a message that shows a path, a diff line, a thread or a sentence naming files
+  asks it (`visible?`, `sees?`, `scrub`), with `.on(review)` so an author sees their own change. A channel gets
+  `Visibility.nobody`. `Reviews::Approve.refusal` takes the viewer's visibility: approving takes seeing every file.
 - A new tag goes into `Semantic::Tag::ALL`, its label, the engine's `because` wording and `Policy::Describe::WORDS`.
   When the classifier or the engine would answer differently for the same input, raise its `VERSION`.
 - Telling a person goes through `Vintage::Notify` only: one method per event (`approval_needed`, `comment`,

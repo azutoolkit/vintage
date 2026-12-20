@@ -58,7 +58,8 @@ module Vintage
       end
     end
 
-    def self.stopped(organization : Organization, items : Array(Landing::Board::Stopped), names : Hash(Int64, String))
+    def self.stopped(organization : Organization, items : Array(Landing::Board::Stopped), names : Hash(Int64, String),
+                     visibility : Repositories::Visibility = Repositories::Visibility.everything)
       items.map do |item|
         {
           "label"      => item.review.label,
@@ -67,7 +68,7 @@ module Vintage
           "repository" => names[item.review.repository_id]? || "",
           "author"     => item.review.author_name,
           "agent"      => item.review.by_agent?,
-          "why"        => item.entry.failure || "It did not land.",
+          "why"        => visibility.on(item.review).scrub(nil, item.entry.failure || "It did not land."),
           "repair"     => repair(item.repair, item.review.author_name),
           "at"         => item.entry.finished_at,
         }

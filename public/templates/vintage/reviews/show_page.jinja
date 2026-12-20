@@ -169,6 +169,7 @@
     {% endif %}
     {% if error != "" %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
     {% if focused %}<p class="note"><span class="grow">Showing one file of {{ revision.label }}.</span><a class="btn small" href="{{ revision.href }}">Show all files</a></p>{% endif %}
+    {% if hidden != "" %}<p class="note" id="hidden-files" role="status"><span class="dot" aria-hidden="true"></span><span>{{ hidden }}</span></p>{% endif %}
     {% if truncated %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>This change is too large to show in full. Files without lines below were left out.</span></p>{% endif %}
 
     {% if files | length == 0 and comparing == "" %}

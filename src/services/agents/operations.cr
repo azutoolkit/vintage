@@ -7,6 +7,7 @@ module Vintage
     class Operations
       getter agent : Agent
       @organization : Organization?
+      @visibility : Repositories::Visibility?
 
       def initialize(@agent : Agent)
       end
@@ -59,14 +60,16 @@ module Vintage
         latest = revisions.last?
         Views::Feedback.new(review.label, review.number, review.title, review.status, repository.full_name,
           review.base_ref, review.source_ref, review.author_name, url(review),
-          latest.try { |revision| revision_info(revision) }, policy(review, revisions), landing(review, repository), threads(review),
+          latest.try { |revision| revision_info(revision) }, policy(review, repository, revisions), landing(review, repository), threads(review, repository),
           review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest),
-          verdicts(review, revisions), intent_info(review, revisions))
+          verdicts(review, revisions), intent_info(review, repository, revisions))
       end
 
-      private def intent_info(review : Review, revisions : Array(Revision)) : Views::IntentInfo?
+      private def intent_info(review : Review, repository : Repository, revisions : Array(Revision)) : Views::IntentInfo?
         target = Reviews::Standing.target(revisions) || return
-        findings = Intent.refresh(target, review).map { |found| Views::FindingInfo.new(found.path, found.tag, found.sentence) }
+        sight = visibility.on(review)
+        findings = Intent.refresh(target, review).select { |found| sight.visible?(repository, found.path) }
+          .map { |found| Views::FindingInfo.new(found.path, found.tag, found.sentence) }
         Views::IntentInfo.new(target.label, target.intent_checked == Intent::VERSION, findings)
       end
 
@@ -89,13 +92,18 @@ module Vintage
 
       # The diff of the revision approvals and verdicts are given to, for any agent that may read the review.
       def diff(number : Int32, path : String = "") : Views::Diff
-        review, _ = review!(number)
+        review, repository = review!(number)
         revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
         target = Reviews::Standing.target(revisions) || raise Refused.new("#{review.label}'s latest revision has not been read yet. Try again shortly.")
         scope = RevisionFile.where(revision_id: target.id.not_nil!)
         wanted = path.strip
         scope = scope.where(path: wanted) unless wanted.empty?
         records = scope.order(position: :asc).all
+        # A hidden file is answered like one that is not there.
+        sight = visibility.on(review)
+        all = records.size
+        records = records.select { |record| sight.visible?(repository, record.path, record.old_path) }
+        hidden = all - records.size
         raise Missing.new("#{wanted} is not a file of #{review.label}'s #{target.label}") if records.empty? && !wanted.empty?
         files = [] of Views::DiffFile
         left_out = [] of String
@@ -116,14 +124,17 @@ module Vintage
             record.additions, record.deletions, record.is_binary, record.too_large, hunks)
         end
         Views::Diff.new(review.label, target.number, target.head_sha || "", target.base_sha, target.risk, files,
-          !left_out.empty? || target.truncated, left_out)
+          !left_out.empty? || target.truncated, left_out, hidden)
       end
 
       # A thread on a line of the review's diff, by an agent reviewing it.
       def open_thread(number : Int32, body : String, path : String? = nil, line : Int32? = nil,
                       side : String = ReviewThread::NEW_SIDE) : Views::Opened
-        review, _ = review!(number)
+        review, repository = review!(number)
         review_task!(review)
+        unless visibility.on(review).visible?(repository, path.try(&.strip.presence))
+          raise Refused.new("#{path} is not a file of #{review.label} you can open a thread on.")
+        end
         revisions = Revision.where(review_id: review.id.not_nil!).order(number: :asc).all
         target = Reviews::Standing.target(revisions) || raise Refused.new("#{review.label}'s latest revision has not been read yet.")
         thread = Threads::Open.new.call(review, target, author, body, path.try(&.strip.presence), side, line)
@@ -292,6 +303,11 @@ module Vintage
         Views::Done.new(true, Landing::Queue.request(organization, review, repository, agent.name))
       end
 
+      # What this agent sees: what the person who answers for it sees.
+      private def visibility : Repositories::Visibility
+        @visibility ||= Repositories::Visibility.for(agent, organization)
+      end
+
       private def author : Reviews::Author
         Reviews::Author.new(Review::AGENT, agent.name, nil, agent.id)
       end
@@ -354,24 +370,27 @@ module Vintage
           revision.files_count, revision.additions, revision.deletions)
       end
 
-      private def policy(review : Review, revisions : Array(Revision)) : Views::PolicyInfo
+      private def policy(review : Review, repository : Repository, revisions : Array(Revision)) : Views::PolicyInfo
         target = Reviews::Standing.target(revisions)
         status = target.try { |revision| Reviews::Standing.of(organization, revision) }
         return Views::PolicyInfo.new("unknown", false, ["The latest revision has not been read yet."]) unless status
         return Views::PolicyInfo.new("waived", true, [] of String) if status.waived?
-        Views::PolicyInfo.new(status.satisfied? ? "satisfied" : "waiting", status.satisfied?, status.sentences)
+        Views::PolicyInfo.new(status.satisfied? ? "satisfied" : "waiting", status.satisfied?,
+          status.sentences.map { |sentence| visibility.on(review).scrub(repository, sentence) })
       end
 
       private def landing(review : Review, repository : Repository) : Views::LandingInfo
         standing = Landing::Standing.of(review, repository)
         state = standing.state.in?("none", "off") ? "not_requested" : standing.state
         checks = standing.checks.map { |check| Views::CheckInfo.new(check.name, check.state, check.summary) }
-        Views::LandingInfo.new(state, standing.sentence.presence, review.land_requested_by, review.land_requested_at, checks)
+        Views::LandingInfo.new(state, standing.sentence.presence.try { |said| visibility.on(review).scrub(repository, said) }, review.land_requested_by, review.land_requested_at, checks)
       end
 
-      private def threads(review : Review) : Array(Views::ThreadInfo)
+      private def threads(review : Review, repository : Repository) : Array(Views::ThreadInfo)
         id = review.id.not_nil!
+        sight = visibility.on(review)
         found = ReviewThread.where(review_id: id).order(id: :asc).all
+          .select { |thread| sight.visible?(repository, thread.path, thread.origin_path) }
         return [] of Views::ThreadInfo if found.empty?
         comments = Comment.where(review_id: id).order(id: :asc).all.group_by(&.thread_id)
         tasks = AgentTask.where(review_id: id).order(id: :asc).all.group_by(&.thread_id)

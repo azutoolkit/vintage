@@ -148,4 +148,20 @@ describe "Vintage::Policy::Document beyond_intent" do
   it "refuses a beyond_intent that is not true or false" do
     problems("rules:\n  - name: s\n    when: {beyond_intent: maybe}\n    require: {approvals: 2}\n").join.should contain "“beyond_intent”"
   end
+
+  it "reads visibility from the organization's policy only, strictly" do
+    text = "visibility:\n  - paths: [\"infra/secrets/**\", \"billing/**\"]\n    teams: [\"@security\"]\n    repositories: [platform]\n"
+    hidden = Vintage::Policy::Document.parse(text).visibility
+    hidden.size.should eq 1
+    hidden.first.paths.should eq ["infra/secrets/**", "billing/**"]
+    hidden.first.teams.should eq ["security"]
+    hidden.first.repositories.should eq ["platform"]
+    Vintage::Policy::Document.parse("default:\n  approvals: 1\n").visibility.should be_empty
+
+    expect_raises(Vintage::Policy::Invalid, /only for the organization's policy/) { Vintage::Policy::Document.parse(text, repository: true) }
+    expect_raises(Vintage::Policy::Invalid, /needs “teams”/) { Vintage::Policy::Document.parse("visibility:\n  - paths: [\"a/**\"]\n") }
+    expect_raises(Vintage::Policy::Invalid, /needs “paths”/) { Vintage::Policy::Document.parse("visibility:\n  - teams: [security]\n") }
+    expect_raises(Vintage::Policy::Invalid, /does not know: “team”/) { Vintage::Policy::Document.parse("visibility:\n  - paths: [\"a/**\"]\n    team: security\n") }
+    expect_raises(Vintage::Policy::Invalid, /must be a list/) { Vintage::Policy::Document.parse("visibility: all\n") }
+  end
 end
