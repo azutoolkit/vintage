@@ -1,5 +1,5 @@
 ---
-description: The eight tags Vintage gives a change, the risk each carries and how the classifier decides.
+description: The ten tags Vintage gives a change, the risk each carries and how the classifier decides.
 ---
 
 # Risk and tags
@@ -14,6 +14,8 @@ In the order a reader should care about them:
 | Tag | Shown as | Risk | Means |
 | --- | --- | --- | --- |
 | `security_sensitive` | Security sensitive | High | The path or the changed lines touch authentication, tokens, keys, crypto, permissions or secrets |
+| `contract_change` | Contract changed | High | What the code promises changed: Azu's `azu.contracts.lock`, or a line of Crystal that declares a `validate` rule or an `expects`, `ensures` or `invariant` contract |
+| `test_weakened` | Tests weakened | High | A hunk of a test that checks less than before: it skips or focuses an example, or removes examples or assertions the file does not add back |
 | `public_api_change` | Public API change | High | An exported declaration changed, or the file is a contract |
 | `internal_logic` | Logic | Medium | Code changed and nothing above applies |
 | `test_only` | Tests only | Low | The file is a test |
@@ -36,7 +38,7 @@ A file's risk is the highest of its tags; a revision's is the highest of its fil
 
 The classifier is a set of rules over paths and changed lines, not a parser. For one file, in this order:
 
-1. **By path**: generated files and tests. By extension: prose (`.md`, `.rst`, `.txt`, `.adoc` and the like).
+1. **By path**: `azu.contracts.lock`, generated files and tests. By extension: prose (`.md`, `.rst`, `.txt`, `.adoc` and the like).
 2. **By the changed lines of each hunk**: all comments, the same code with other whitespace, or a moved block of
    at least three lines.
 3. **What is left is logic.** It carries `security_sensitive` or `public_api_change` in place of
@@ -44,6 +46,25 @@ The classifier is a set of rules over paths and changed lines, not a parser. For
 
 It errs towards the riskier tag: a hunk is called mechanical only when its changed lines prove it. Expect a
 false "Security sensitive" now and then, and no false "Mechanical".
+
+### Contracts changed
+
+The file `azu.contracts.lock`, in any directory, is a contract change as a whole. In a `.cr` file, a hunk is one
+when a changed line starts with `validate`, `expects`, `ensures` or `invariant`. A hunk that only reformats such a
+line is formatting.
+
+### Tests weakened
+
+A hunk of a test is `test_weakened` instead of `test_only` when:
+
+- it adds a line that skips or focuses examples: `pending`, `skip`, `xit`, `fit`, `focus: true`, `.only(`,
+  `.skip(`, `@pytest.mark.skip`, `@Disabled`, `t.Skip(`, `#[ignore]` and the like;
+- it removes an example (`it`, `describe`, `context`, `test`, `def test_`, `func Test…`, `@Test`), and the file has
+  fewer examples than before;
+- it removes an assertion (`should`, `expect(`, `assert…`, `t.Error(`), and the file has fewer assertions than
+  before.
+
+Examples and assertions are counted over the whole file, so one moved from one hunk to another weakens nothing.
 
 ### Generated
 

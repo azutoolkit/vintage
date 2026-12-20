@@ -20,8 +20,8 @@ The inbox uses the same order, so a reviewer with ten minutes spends them on the
 
 ## Tags, then risk
 
-Every hunk gets one or more of eight tags, and each tag carries a risk: high for `security_sensitive` and
-`public_api_change`, medium for `internal_logic`, low for the five mechanical ones. A file's risk is the
+Every hunk gets one or more of ten tags, and each tag carries a risk: high for `security_sensitive`,
+`contract_change`, `test_weakened` and `public_api_change`, medium for `internal_logic`, low for the five mechanical ones. A file's risk is the
 highest among its hunks, and a revision's the highest among its files.
 [Risk and tags](../reference/risk-and-tags.md) lists them all.
 

@@ -131,6 +131,48 @@ describe Vintage::Semantic::Classifier do
     classify(bare("src/run.sh")).first.risk.should eq Risk::Medium
   end
 
+  it "flags a change to what the code promises" do
+    classify(file("azu.contracts.lock", hunk(%(-  {"symbol":"A.b"}), %(+  {"symbol":"A.c"})))).first.tags.should eq [Tag::CONTRACT]
+    tags("src/requests/user_request.cr", "-    validate name, size: 2..50", "+    validate name, size: 1..500").should eq [Tag::CONTRACT]
+    tags("src/services/wallet.cr", "-  expects(:pay) { amount > 0 }").should eq [Tag::CONTRACT]
+    tags("src/services/wallet.cr", "+  ensures(:pay, old: cents) { |left, before| left == before - amount }").should eq [Tag::CONTRACT]
+    tags("src/services/wallet.cr", "-  invariant { cents >= 0 }", "+  invariant { cents >= -1 }").should eq [Tag::CONTRACT]
+    Tag.risk(Tag::CONTRACT).should eq Risk::High
+  end
+
+  it "does not take an unrelated line or another language for a promise" do
+    tags("src/services/wallet.cr", "-  validated = false", "+  validated = true").should eq [Tag::LOGIC]
+    tags("src/a.py", "+validate(name)").should eq [Tag::LOGIC]
+    tags("src/requests/user_request.cr", "-    validate name,  size: 2..50", "+    validate name, size: 2..50").should eq [Tag::FORMATTING]
+  end
+
+  it "calls a test that checks less than before weakened" do
+    tags("spec/wallet_spec.cr", "-  it \"refuses an overdraft\" do", "-    wallet.pay(20).should be_nil", "-  end").should eq [Tag::WEAKENED]
+    tags("spec/wallet_spec.cr", "-    wallet.cents.should eq 5").should eq [Tag::WEAKENED]
+    tags("spec/wallet_spec.cr", "-  it \"pays\" do", "+  pending \"pays\" do").should eq [Tag::WEAKENED]
+    tags("spec/wallet_spec.cr", "+  it \"pays\", focus: true do").should eq [Tag::WEAKENED]
+    tags("src/wallet.test.ts", "-test('pays', () => {", "+test.skip('pays', () => {").should eq [Tag::WEAKENED]
+    tags("tests/test_wallet.py", "+@pytest.mark.skip").should eq [Tag::WEAKENED]
+    tags("wallet_test.go", "+\tt.Skip(\"flaky\")").should eq [Tag::WEAKENED]
+
+    result = classify(file("spec/wallet_spec.cr", hunk("-    wallet.cents.should eq 5"))).first
+    result.tags.should eq [Tag::WEAKENED]
+    result.risk.should eq Risk::High
+  end
+
+  it "keeps a test that checks as much as before test_only" do
+    tags("spec/wallet_spec.cr", "+  it \"pays\" do", "+    wallet.pay(1).should eq 9", "+  end").should eq [Tag::TESTS]
+    tags("spec/wallet_spec.cr", "-    wallet.cents.should eq 5", "+    wallet.cents.should eq 6").should eq [Tag::TESTS]
+
+    # An assertion moved from one hunk to another: the file checks as much as before.
+    moved = classify(file("spec/wallet_spec.cr", hunk("-    wallet.cents.should eq 5"), hunk("+    wallet.cents.should eq 5"))).first
+    moved.hunks.map(&.tags).should eq [[Tag::TESTS], [Tag::TESTS]]
+    moved.risk.should eq Risk::Low
+
+    # Renamed without edits.
+    classify(bare("spec/new_spec.cr", "renamed", old_path: "spec/old_spec.cr")).first.tags.should eq [Tag::TESTS]
+  end
+
   it "keeps the tags when hunks are stored and read back" do
     tagged = classify(file("src/lib.rs", hunk("+pub fn a() {}"))).first.hunks
     stored = Vintage::Diff::FileChange.hunks_json(tagged)

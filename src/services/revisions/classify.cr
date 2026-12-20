@@ -57,6 +57,8 @@ module Vintage
         first = top.max_by { |index| files[index].additions + files[index].deletions }
         what = case results[first].tags.first?
                when Semantic::Tag::SECURITY then "Security-sensitive change in"
+               when Semantic::Tag::CONTRACT then "Contract changed in"
+               when Semantic::Tag::WEAKENED then "Tests weakened in"
                when Semantic::Tag::API      then "Public API changed in"
                else                              "Logic changed in"
                end

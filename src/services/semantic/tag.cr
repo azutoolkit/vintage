@@ -6,7 +6,7 @@ module Vintage
   # built to err towards the riskier tag: a hunk is only called mechanical when its changed lines prove it.
   module Semantic
     # Raise this when the rules change: revisions classified by an older version are classified again.
-    VERSION = 1
+    VERSION = 2
 
     enum Risk
       Low
@@ -35,14 +35,17 @@ module Vintage
       LOGIC      = "internal_logic"
       API        = "public_api_change"
       SECURITY   = "security_sensitive"
+      CONTRACT   = "contract_change"
+      WEAKENED   = "test_weakened"
 
       # In the order a reader should care about them.
-      ALL = [SECURITY, API, LOGIC, TESTS, MOVED, GENERATED, FORMATTING, COMMENTS]
+      ALL = [SECURITY, CONTRACT, WEAKENED, API, LOGIC, TESTS, MOVED, GENERATED, FORMATTING, COMMENTS]
 
       LABELS = {
         COMMENTS => "Comments and docs only", FORMATTING => "Formatting only", TESTS => "Tests only",
         GENERATED => "Generated", MOVED => "Moved, no edits", LOGIC => "Logic",
-        API => "Public API change", SECURITY => "Security sensitive",
+        API => "Public API change", SECURITY => "Security sensitive", CONTRACT => "Contract changed",
+        WEAKENED => "Tests weakened",
       }
 
       def self.label(tag : String) : String
@@ -51,9 +54,9 @@ module Vintage
 
       def self.risk(tag : String) : Risk
         case tag
-        when SECURITY, API then Risk::High
-        when LOGIC         then Risk::Medium
-        else                    Risk::Low
+        when SECURITY, CONTRACT, WEAKENED, API then Risk::High
+        when LOGIC                             then Risk::Medium
+        else                                        Risk::Low
         end
       end
 
