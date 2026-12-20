@@ -44,6 +44,21 @@ module Vintage
         hunks.sum { |hunk| hunk.lines.size + 1 }
       end
 
+      # Lines of a file as it is at the revision's commit, drawn like context lines: for code a claim points at
+      # outside the diff (`Peek`). `marked` is the line pointed at; ids are `<anchor>-R<line>`.
+      def self.context(lines : Array({Int32, String}), anchor : String, marked : Int32, language : Syntax::Language? = nil) : String
+        String.build do |io|
+          io << %(<div class="diff">)
+          lines.each do |number, text|
+            io << %(<div class="diff-line) << (number == marked ? " at" : "") << %(" id=") << anchor << "-R" << number << %(">)
+            io << %(<span class="n"></span><span class="n">) << number << %(</span><span class="s"></span><span class="t">)
+            code(io, text.to_slice, language, nil)
+            io << "</span></div>"
+          end
+          io << "</div>"
+        end
+      end
+
       private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?) : Nil
         step = stepper.try(&.take(hunk))
         io << %(<div class="hunk-head")

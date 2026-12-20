@@ -309,9 +309,61 @@ describe "risk on the review page" do
     body.should contain %(href="/acme/reviews/#{review.number}?rev=1#f#{file.id}-R2">login.rb:2</a>)
     body.should contain %(#f#{notes.id}-R1">notes.md:1</a>)
     body.should contain "&lt;b&gt;Nothing&lt;/b&gt; else changes"
-    body.should contain %(<span class="mono muted">app.rb:900</span>)
-    body.scan("In the diff</span>").size.should eq 2
-    body.scan("Not in the diff</span>").size.should eq 2
+    body.should contain %(<span class="mono muted" title="app.rb:900 is not part of this revision's diff.">app.rb:900</span>)
+    body.should contain %(At lines this revision changes <span class="count">2</span>)
+    body.should contain %(<span class="tag reach">Outside the diff</span> <span class="count">1</span>)
+    body.should contain %(Pointing at no line <span class="count">1</span>)
+    # A claim is never marked as verified: the page says where it points, not that it is true.
+    body.should_not contain "In the diff</span>"
+    body.should_not contain %(class="state ok")
+  end
+
+  it "shows the lines a claim points at outside the diff, read from Git" do
+    mchen, organization, repository, workshop = setup
+    workshop.commit("reach", "Change", {"src/app.rb" => "line one\n" + (2..12).map { |n| "line #{n}" }.join("\n") + "\n"}, from: "main")
+    claims = "Line 1 is spelled out src/app.rb:1\nLine 10 is read by the report app.rb:10\nThe readme still describes it README.md:3\nGone missing.rb:4"
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Spell out line one", "reach",
+      intent: "Line 1 reads as a word.", claims: Vintage::Reviews::Claims.parse(claims)).review
+    file = RevisionFile.find_by!(path: "src/app.rb")
+
+    body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
+    # Under the file it belongs to: the line pointed at, with the lines around it.
+    drawer = body.index!(%(<details class="peek" id="peek-1">))
+    (body.index!(%(id="f#{file.id}")) < drawer).should be_true
+    body.should contain %(<a class="link mono" href="#peek-1" data-peek)
+    body.should contain %(<div class="diff-line at" id="peek-1-R10"><span class="n"></span><span class="n">10</span><span class="s"></span><span class="t">line )
+    body.should contain %(id="peek-1-R7")
+    body.should contain %(id="peek-1-R12")
+    body.should_not contain %(id="peek-1-R6")
+    # A file the revision does not change gets its drawer after the files.
+    body.should contain "Lines the author points at in files this page does not show as changed"
+    body.should contain %(<div class="diff-line at" id="peek-2-R3"><span class="n"></span><span class="n">3</span><span class="s"></span><span class="t">A small service.</span></div>)
+    # A file Git does not have stays a claim in words.
+    body.should_not contain %(id="peek-3")
+    body.should contain "missing.rb:4</span>"
+    # Why the file is where it is in the list, and what to check before approving.
+    body.should contain "Logic · 1 line outside the diff</span>"
+    body.should contain "Required carefulness"
+    body.should contain "3 lines outside the diff. Before approving:"
+    body.should contain "Check app.rb:10: the author points at it, and it is not part of the diff."
+    body.should contain %(<a class="link mono" href="#peek-1" data-peek>app.rb:10</a>)
+    body.should contain %(<span class="strong">1 logic hunk</span> to read closely)
+    body.should_not contain "Intent mismatch"
+  end
+
+  it "shows no drawers while two revisions are compared" do
+    mchen, organization, repository, workshop = setup
+    workshop.commit("reach", "Change", {"src/app.rb" => "line one\n" + (2..12).map { |n| "line #{n}" }.join("\n") + "\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(mchen), "Spell out line one", "reach",
+      intent: "Line 1 reads as a word.", claims: Vintage::Reviews::Claims.parse("Line 10 is read by the report app.rb:10")).review
+    workshop.commit("reach", "Again", {"src/app.rb" => "line one\nline two\n" + (3..12).map { |n| "line #{n}" }.join("\n") + "\n"})
+    client = Web.signed_in_as(mchen)
+    Web.post(client, "/acme/reviews/#{review.number}/revisions")
+
+    body = Web.get(client, "/acme/reviews/#{review.number}?from=1&rev=2").body
+    body.should contain "v1 → v2:"
+    body.should_not contain %(class="peek")
+    body.should_not contain "Required carefulness"
   end
 
   it "says what the change does beyond what its review says, linked to the file" do
@@ -321,14 +373,30 @@ describe "risk on the review page" do
     file = RevisionFile.find_by!(path: "src/auth/login.rb")
 
     body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
-    body.should contain "Beyond what it says, in v1"
+    body.should contain %(<section class="mismatch" id="mismatch" role="status")
+    body.should contain "Intent mismatch in v1"
     body.should contain %(<span class="tag hi">Security sensitive</span>)
     body.should contain "The review says it fixes a typo, but src/auth/login.rb changes security-sensitive code."
     body.should contain %(href="/acme/reviews/#{review.number}?rev=1#f#{file.id}">src/auth/login.rb</a>)
     body.should_not contain "Matches what it says"
+    # The mismatch comes before what the review says, and before the diff.
+    (body.index!("Intent mismatch in v1") < body.index!("did not say what this change is for")).should be_true
+    body.should contain "High risk · Mismatch"
+    body.should contain %(<span class="chip hi">High caution</span>)
+    body.should contain "The description and the diff disagree. Before approving:"
+    body.should contain "Confirm that the security-sensitive change in src/auth/login.rb is intended."
+    body.should contain %(<a class="link mono" href="#f#{file.id}">login.rb</a>)
+    body.should contain "Resolve the mismatch between the description and the diff, or approve knowing it."
+    body.should contain %(<span class="dot hi" aria-hidden="true"></span>Security sensitive · beyond the description</span>)
+    # A person's review has no agent to instruct.
+    body.should_not contain "to fix the description or the diff"
 
     honest = risky_review(repository, mchen, workshop)
-    Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{honest.number}").body.should contain "Matches what it says (checked by rules)."
+    matching = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{honest.number}").body
+    matching.should contain "Matches what it says (checked by rules)."
+    matching.should_not contain %(class="mismatch")
+    matching.should_not contain "Required carefulness"
+    matching.should contain "1 risky hunk</span> to read closely"
   end
 
   it "classifies what changed between two revisions" do

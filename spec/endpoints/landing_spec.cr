@@ -54,6 +54,43 @@ private def deliver(event : String, payload) : Vintage::Webhooks::Receive::Outco
 end
 
 describe "landing a review from its page" do
+  it "holds a change that does more than it says until it has its approvals" do
+    scene = scene()
+    scene.workshop.commit("typo", "Typo", {"README.md" => "# App\n\nA smal service.\n", "src/app.rb" => "line 1\nline two\n"}, from: "main")
+    review = Vintage::Reviews::Submit.new.open(scene.repository, Fixtures.author(scene.ana), "Fix typo in README", "typo").review
+    ben = Web.signed_in_as(scene.ben)
+
+    page = Web.get(ben, "/acme/reviews/1").body
+    page.should contain "Held by mismatch"
+    page.should contain %(<button class="btn" type="button" disabled>Land when approved</button>)
+    page.should contain "V-1 does more than its review says. It can be asked to land once v1 has its approvals, or once the mismatch is resolved."
+    page.should_not contain %(action="/acme/reviews/1/landing")
+
+    Web.post(ben, "/acme/reviews/1/landing").status_code.should eq 303
+    Review.find!(review.id.not_nil!).land_requested_at.should be_nil
+    Web.get(ben, "/acme/reviews/1").body.should contain "V-1 does more than its review says."
+
+    Web.post(ben, "/acme/reviews/1/approvals", {"revision" => "1", "acknowledged" => "1"})
+    approved = Web.get(ben, "/acme/reviews/1").body
+    approved.should_not contain "Held by mismatch"
+    approved.should contain %(action="/acme/reviews/1/landing")
+    approved.should contain "Land V-1"
+    Web.post(ben, "/acme/reviews/1/landing").status_code.should eq 303
+    status(review).should eq Review::LANDED
+  end
+
+  it "lets a change that is what it says be asked for ahead of its approvals" do
+    scene = scene()
+    review = opened(scene)
+    ben = Web.signed_in_as(scene.ben)
+
+    page = Web.get(ben, "/acme/reviews/1").body
+    page.should_not contain "Held by mismatch"
+    page.should contain "Land when approved"
+    Web.post(ben, "/acme/reviews/1/landing").status_code.should eq 303
+    Review.find!(review.id.not_nil!).land_requested_at.should_not be_nil
+  end
+
   it "offers to land an approved review, and lands it when someone with write access asks" do
     scene = scene()
     review = opened(scene)

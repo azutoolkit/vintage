@@ -17,6 +17,8 @@ module Vintage
         Session.session.flash["error"] = "Landing needs write access to #{repository.full_name} on GitHub."
       elsif blocker = Landing::Queue.blocker(review, repository)
         Session.session.flash["error"] = blocker
+      elsif held = Landing::Queue.held(organization, review, repository)
+        Session.session.flash["error"] = held
       else
         Session.session.flash["notice"] = Landing::Queue.request(organization, review, repository, user.handle)
       end

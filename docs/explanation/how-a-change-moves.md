@@ -41,8 +41,9 @@ pending revision refreshes itself.
 
 ## 4. People read it
 
-The review page shows the intent first, then the claims ("In the diff" or "Not in the diff"), then what the
-policy still needs, then the files in three groups: **Read closely**, **Logic** and **Mechanical**. A
+The review page shows the intent first (and above it, a mismatch between the intent and the diff, when the
+rules find one), then the claims by where they point (at lines the revision changes, or outside the diff), then
+what the policy still needs, then the files in three groups: **Read closely**, **Logic** and **Mechanical**. A
 **thread** is a conversation about one line or about the whole change.
 
 ## 5. The change is revised

@@ -63,8 +63,8 @@ Press **Open review**. The page says "Reading v1 from Git" for a moment, then sh
 The review page puts things in the order worth reading:
 
 1. **What changes** and **Why**, as the author wrote them.
-2. **Claims**, each marked "In the diff" (with a link to the line) or "Not in the diff". Vintage checks only
-   that the line is part of the diff; whether the claim is true is yours to judge.
+2. **Claims**, grouped by where they point: at lines this revision changes (with a link to the line), outside
+   the diff, or at no line. Vintage checks only where the line is; whether the claim is true is yours to judge.
 3. **What v1 needs before it can land**: one line per requirement of the policy, with the rule that asks for it.
 4. The files, grouped as **Read closely**, **Logic** and **Mechanical**. This change touches only a Markdown
    file, so it is "Low risk" and tagged "Comments and docs only".

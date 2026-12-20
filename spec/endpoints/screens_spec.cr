@@ -64,7 +64,11 @@ describe "the review page header" do
     ben = Web.signed_in_as(scene.ben)
     page = Web.get(ben, "/acme/reviews/2").body
     page.should contain %(<div class="review-actions">)
-    page.scan(%(action="/acme/reviews/2/approvals")).size.should eq 3 # the header, the Approval panel, the phone bar
+    # One place to approve, beside what the revision needs (and the bar that stands in for it on a phone): the
+    # header keeps the revisions and the agent.
+    page.scan(%(action="/acme/reviews/2/approvals")).size.should eq 2
+    header = page[page.index!(%(<div class="review-actions">))...page.index!("</header>")]
+    header.should_not contain "Approve"
     page.should contain "agent, supervised by @cat"
     page.should contain "Instruct agent"
 
