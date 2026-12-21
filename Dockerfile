@@ -9,7 +9,8 @@ WORKDIR /app
 COPY shard.yml shard.lock* ./
 RUN shards install --production
 COPY . .
-RUN mkdir -p bin && crystal build --release --no-debug src/main.cr -o bin/vintage
+RUN mkdir -p bin && crystal build --release --no-debug src/main.cr -o bin/vintage-server \
+ && crystal build --release --no-debug src/cli.cr -o bin/vintage
 
 # Runtime stage: the shared libraries the binary links against, and Git (every mirror operation runs it).
 FROM ubuntu:26.04
@@ -21,7 +22,9 @@ RUN apt-get update \
  && chown -R app /data
 RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 WORKDIR /app
-COPY --from=build /app/bin/vintage ./vintage
+COPY --from=build /app/bin/vintage-server ./vintage-server
+# The command-line client, for `docker compose exec web vintage ...`.
+COPY --from=build /app/bin/vintage /usr/local/bin/vintage
 COPY --from=build /app/public ./public
 COPY --from=build /app/config ./config
 USER app
@@ -36,5 +39,5 @@ VOLUME /data
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
-ENTRYPOINT ["./vintage"]
+ENTRYPOINT ["./vintage-server"]
 CMD ["web"]

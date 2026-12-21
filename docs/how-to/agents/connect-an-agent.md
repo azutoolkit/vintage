@@ -164,6 +164,11 @@ Errors always have one shape:
 | 422 | `refused`, `invalid` | The operation was refused; `message` says why |
 | 429 | `too_many_requests` | Over the limit; `Retry-After` has the seconds to wait |
 
+## From a terminal
+
+The `vintage` command makes the same calls from a shell or a script:
+[Use the command line](use-the-cli.md).
+
 ## Limits and rules
 
 - 300 calls a minute per agent (`AGENT_RATE_LIMIT`); a long wait for work is one call. 20 wrong tokens a minute

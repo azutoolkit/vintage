@@ -1,5 +1,5 @@
 module Vintage
-  # What one `vintage` binary can run as: the web server, the worker, or the database migrations.
+  # What the `vintage-server` binary can run as: the web server, the worker, or the database migrations.
   # `src/main.cr` chooses by its first argument; `src/server.cr` and `src/worker.cr` are the two a developer starts.
   module Processes
     COMMANDS = {
@@ -34,7 +34,7 @@ module Vintage
 
     def self.usage : String
       String.build do |text|
-        text << "Usage: vintage [command]\n\n"
+        text << "Usage: vintage-server [command]\n\n"
         COMMANDS.each { |name, does| text << "  " << name.ljust(9) << does << '\n' }
       end
     end
