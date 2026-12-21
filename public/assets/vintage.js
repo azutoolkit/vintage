@@ -210,7 +210,7 @@
 
   // Threads. The page lists them in one section; a thread about a line on screen is moved under that line.
   function drop(el) { if (el.parentNode) el.parentNode.removeChild(el); }
-  function placeThreads() {
+  function placeThreads(stay) {
     $$(".thread[data-at]").forEach(function (thread) {
       var at = thread.getAttribute("data-at"), row = at && doc.getElementById(at);
       if (!row || thread.parentElement.classList.contains("thread-slot")) return;
@@ -219,13 +219,36 @@
       row.parentNode.insertBefore(slot, row.nextSibling);
       slot.appendChild(thread);
     });
-    // A link to a thread arrives before the thread has moved: bring it back into view.
-    if (/^#thread-\d+$/.test(location.hash)) {
-      var target = doc.getElementById(location.hash.slice(1));
-      if (target) { var file = target.closest("details.file"); if (file) file.open = true; target.scrollIntoView({ block: "center" }); }
+    applyFolds();
+    // A link to a thread arrives before the thread has moved: bring it back into view, opened.
+    var named = stay !== true && /^#(thread|draft|batch)-[0-9]+$/.test(location.hash) ? doc.getElementById(location.hash.slice(1)) : null;
+    if (named) {
+      var file = named.closest("details.file"); if (file) file.open = true;
+      var batch = named.closest("details.batch"); if (batch) batch.open = true;
+      if (named.matches("details")) named.open = true;
+      named.scrollIntoView({ block: "center" });
     }
   }
+  // Which threads are folded is remembered for this review while the tab lives, so a live refresh keeps it.
+  var foldKey = "vintage:folds:" + location.pathname;
+  function folds() { try { return JSON.parse(sessionStorage.getItem(foldKey) || "{}"); } catch (e) { return {}; } }
+  function remember(el) {
+    if (!el.id) return;
+    var kept = folds(); kept[el.id] = el.open;
+    try { sessionStorage.setItem(foldKey, JSON.stringify(kept)); } catch (e) {}
+  }
+  function applyFolds() {
+    var kept = folds();
+    $$("details[data-fold]").forEach(function (el) { if (el.id in kept) el.open = kept[el.id]; });
+  }
   placeThreads();
+  window.addEventListener("hashchange", function () { placeThreads(); });
+  doc.addEventListener("click", function (e) {
+    var all = e.target.closest && e.target.closest("[data-fold-all]");
+    if (!all) return;
+    var open = all.getAttribute("data-fold-all") === "open";
+    $$("details[data-fold]").forEach(function (el) { el.open = open; remember(el); });
+  });
 
   // A click on a line number opens a comment box under that line.
   function closeComposer() { $$(".thread-slot.composing").forEach(drop); }
@@ -249,6 +272,7 @@
   }
   doc.addEventListener("toggle", function (e) {
     var d = e.target;
+    if (d.matches && d.matches("details[data-fold]")) remember(d);
     if (d.open && d.matches && d.matches("details.reply, details.thread-new")) { var box = $("textarea", d); if (box) box.focus(); }
   }, true);
 
@@ -259,7 +283,7 @@
   function editing(scope) {
     var active = doc.activeElement;
     if (active && scope.contains(active) && typing(active)) return true;
-    return $$("textarea", scope).some(function (box) { return box.value.trim() !== ""; });
+    return $$("textarea", scope).some(function (box) { return box.value.trim() !== "" && box.value !== box.defaultValue; });
   }
   if (live && window.EventSource && window.fetch && window.DOMParser) {
     var marks = {}, busy = false, again = false, wait = 0;
@@ -291,7 +315,7 @@
         marks[name] = mark;
         withScript(copy);
       });
-      placeThreads();
+      placeThreads(true);
       arrived(fresh);
       if (postponed) { clearTimeout(wait); wait = setTimeout(freshen, 4000); }
     };

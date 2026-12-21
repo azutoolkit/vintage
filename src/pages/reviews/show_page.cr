@@ -203,8 +203,13 @@ module Vintage
     private def threads_data(base : String, selected : Revision?)
       entries = @board.entries.map { |entry| thread_data(entry, base, selected) }
       review = @view.review
+      drafts = @board.drafts.map { |draft, row| draft_data(draft, row, base, selected) }
       {
         "items"     => entries,
+        "groups"    => groups_data(entries),
+        "drafts"    => drafts,
+        "pending"   => drafts.size == 1 ? "1 comment pending" : "#{drafts.size} comments pending",
+        "batch"     => "#{base}/batch",
         "open"      => @board.open_count,
         "resolved"  => entries.size - @board.open_count,
         "compose"   => !selected.nil?,
@@ -215,6 +220,47 @@ module Vintage
         "instruct"  => @board.can_instruct?,
         "agent"     => review.by_agent? ? review.author_name : "",
         "comparing" => @view.comparing?,
+      }
+    end
+
+    # The threads in the order of the page, those sent together under one heading where the first of them is.
+    private def groups_data(entries)
+      groups = [] of Hash(String, String | Int64 | Bool | Array(typeof(entries.first)))
+      at = {} of Int64 => Int32
+      @board.entries.each_with_index do |entry, index|
+        batch = entry.thread.batch_id.try { |id| @board.batches[id]? }
+        if batch && (found = at[batch.id.not_nil!]?)
+          groups[found]["items"].as(Array) << entries[index]
+          next
+        end
+        group = {"batch" => !batch.nil?, "items" => [entries[index]]} of String => String | Int64 | Bool | Array(typeof(entries.first))
+        if batch
+          at[batch.id.not_nil!] = groups.size
+          group["id"] = batch.id.not_nil!
+          group["author"] = batch.author_name
+          group["sent"] = batch.to_agent ? "sent to #{@view.review.author_name}" : ""
+          group["ago"] = Glance.ago(batch.created_at)
+        end
+        groups << group
+      end
+      groups.each do |group|
+        items = group["items"].as(Array)
+        next unless group["batch"]
+        group["count"] = items.size == 1 ? "1 comment" : "#{items.size} comments"
+        group["open"] = items.any? { |item| item["open"] == true }
+      end
+      groups
+    end
+
+    private def draft_data(draft : DraftComment, row : String, base : String, selected : Revision?)
+      on = @view.revisions.find { |revision| revision.id == draft.revision_id }
+      {
+        "id"       => draft.id,
+        "row"      => row,
+        "where"    => draft.path.try { |path| "#{File.basename(path)}:#{draft.line}" } || "The whole change",
+        "revision" => on && on.id != selected.try(&.id) ? on.label : "",
+        "body"     => draft.body,
+        "action"   => "#{base}/drafts/#{draft.id}",
       }
     end
 
@@ -240,7 +286,9 @@ module Vintage
         "author"       => thread.author_name,
         "summary"      => first.size > 90 ? "#{first[0, 90].rstrip}…" : first,
         "resolved_by"  => thread.resolved_by || "",
-        "comments"     => entry.comments.map { |comment| comment_data(comment) },
+        "comments"     => entry.comments.map { |comment| comment_data(comment, "#{base}/threads/#{thread.id}") },
+        "replies"      => entry.comments.size <= 1 ? "" : (entry.comments.size == 2 ? "1 reply" : "#{entry.comments.size - 1} replies"),
+        "expanded"     => thread.open? && !thread.outdated,
         "task"         => task_data(entry, base),
         "can_resolve"  => entry.can_resolve,
         "can_instruct" => entry.instruct_refusal.nil?,
@@ -254,8 +302,11 @@ module Vintage
       entry.thread.open? && entry.rounds >= Agents::Tasks::MAX_ROUNDS && entry.task.try(&.live?) == false
     end
 
-    private def comment_data(comment : Comment)
+    private def comment_data(comment : Comment, action : String)
       {
+        "id"          => comment.id,
+        "deleted_by"  => comment.deleted_by || "",
+        "delete"      => @board.may_delete?(comment) ? "#{action}/comments/#{comment.id}/delete" : "",
         "author"      => comment.author_name,
         "agent"       => comment.by_agent?,
         "reviewer"    => comment.by_agent? && !comment.agent_id.nil? && comment.agent_id != @view.review.agent_id,
@@ -280,7 +331,9 @@ module Vintage
              when AgentTask::QUEUED  then waiting(agent, absent)
              when AgentTask::CLAIMED then task.progress.presence || "#{agent} is working on it."
              when AgentTask::DONE    then revision ? "#{agent} answered with #{revision.label}." : "#{agent} answered."
-             else                         "#{agent} could not do it: #{task.failure.presence || "no reason given"}."
+             else
+               failure = task.failure.presence || "no reason given"
+               failure.starts_with?("Withdrawn by") ? failure : "#{agent} could not do it: #{failure}."
              end
       {
         "state"   => task.state,
@@ -303,12 +356,7 @@ module Vintage
     end
 
     private def waiting(agent : String, absent : {String, Time?}?) : String
-      case absent.try(&.[0])
-      when "revoked" then "#{agent} cannot pick this up: its token was revoked. An owner gives it a new one under Settings, Agents."
-      when "never"   then "#{agent} has not connected yet. It picks this up when it does."
-      when "offline" then "#{agent} is offline. It picks this up when it connects."
-      else                "Waiting for #{agent} to pick this up."
-      end
+      Agents::Tasks.waiting(@view.review)
     end
 
     # Met only because the policy trusted the agent: every line asks for nothing and nobody approved.
@@ -592,7 +640,15 @@ module Vintage
           "href"     => anchor ? "#{base}?rev=#{selected.number}##{anchor}" : "",
         }
       end
-      {"shown" => true, "label" => selected.label, "findings" => findings, "instruction" => instruction(selected, found)}
+      {"shown" => true, "label" => selected.label, "findings" => findings, "instruction" => instruction(selected, found), "sent" => sent_data(selected, found)}
+    end
+
+    # The banner's instruction, when the agent already has it and has not answered: when, and where.
+    private def sent_data(selected : Revision, found : Array(Intent::Finding))
+      text = instruction(selected, found)
+      task = text.empty? ? nil : Agents::Tasks.repeat(@view.review, text)
+      return {"shown" => false, "ago" => "", "href" => ""} unless task
+      {"shown" => true, "ago" => Glance.ago(task.created_at), "href" => task.thread_id.try { |id| "#thread-#{id}" } || "#threads"}
     end
 
     # What the banner's button tells the review's agent: the findings, and the two ways out.

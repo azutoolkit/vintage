@@ -178,6 +178,12 @@ Read it there instead of answering from memory: these libraries change between r
 - A token is shown once (the flash `agent_token`) and stored as a digest. Never log one or put one in a spec.
 - The model for a thread is `ReviewThread` (table `threads`): `Thread` is Crystal's own class. A thread is opened
   through `Threads::Open`, which checks that the line is in the revision's diff.
+- A comment a person has not sent yet is a `DraftComment`, read only through `Threads::Drafts` (always by its
+  author): no page, tool, notification or mirror shows one. `Threads::Batch` sends a person's drafts together
+  (one `ReviewBatch`, threads and tasks sharing its `batch_id`), tells people once (`Notify.batch`) and wakes the
+  agent once; `Agents::Tasks.claim` hands a batch's tasks over together. A comment is deleted only by
+  `Threads::Delete` (its text is erased; `Threads::Delete.may?` says who may), and unfinished work is taken back
+  only by `Agents::Tasks.withdraw`. The words for where an agent stands with queued work are `Agents::Tasks.waiting`.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

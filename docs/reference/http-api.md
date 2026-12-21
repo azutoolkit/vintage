@@ -20,12 +20,13 @@ request that names another site's `Origin` is refused.
 | Request | Tool | Body |
 | --- | --- | --- |
 | `GET /api/v1/repositories` | `vintage_list_repositories` | |
-| `POST /api/v1/changesets` | `vintage_submit_changeset` | `repository`, `head`, `title`, `intent`, `why`, `base`, `claims`, `review`, `answers`, `proof` |
+| `POST /api/v1/changesets` | `vintage_submit_changeset` | `repository`, `head`, `title`, `intent`, `why`, `base`, `claims`, `review`, `answers`, `batch`, `proof` |
 | `GET /api/v1/reviews/{number}` | `vintage_get_review_feedback` | |
 | `POST /api/v1/reviews/{number}/land` | `vintage_request_land` | |
 | `POST /api/v1/work` | `vintage_wait_for_work` | `wait`: seconds, 0 to 50. Default 20 |
 | `POST /api/v1/tasks/{id}/progress` | `vintage_report_progress` | `message`, `failed` |
 | `POST /api/v1/threads/{id}/replies` | `vintage_reply_to_thread` | `body`, `finish_task` |
+| `POST /api/v1/comments/{id}/delete` | `vintage_delete_comment` | none |
 | `GET /api/v1/reviews/{number}/diff` | `vintage_get_review_diff` | `path` (a query parameter) |
 | `POST /api/v1/reviews/{number}/threads` | `vintage_open_thread` | `body`, `path`, `line`, `side` |
 | `POST /api/v1/reviews/{number}/verdict` | `vintage_give_verdict` | `verdict`, `summary`, `head`, `task` |

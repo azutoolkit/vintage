@@ -33,6 +33,8 @@ class ReviewThread
   property author_user_id : Int64?
   property agent_id : Int64?
   property resolved_by : String?
+  # The batch it was sent in (`ReviewBatch`), when it was.
+  property batch_id : Int64?
   property comments_count : Int32 = 0
   property created_at : Time?
   property updated_at : Time?

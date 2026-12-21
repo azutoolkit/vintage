@@ -342,8 +342,35 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .dot.agent { background: var(--agent); }
 .wrap { flex-wrap: wrap; }
 .clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thread-link { align-items: flex-start; gap: 4px 10px; padding: 10px 20px; flex-wrap: nowrap; }
-.thread-link > .dot { margin-top: 6px; } .thread-link > .col { min-width: 0; }
+/* A thread folds to one row: where, who, its first line, and how it stands. */
+.thread > summary, .batch > summary, .comment-delete > summary { list-style: none; cursor: pointer; }
+.thread > summary::-webkit-details-marker, .batch > summary::-webkit-details-marker, .comment-delete > summary::-webkit-details-marker { display: none; }
+.thread-fold { flex-direction: row; align-items: center; gap: 8px; padding: 8px 14px; min-width: 0; }
+.fold-mark { flex: none; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform .12s; }
+details[open] > summary > .fold-mark { transform: rotate(45deg); }
+.fold-line { flex: 1; min-width: 0; color: var(--muted); }
+.fold-meta { margin-left: auto; flex: none; font-size: 12px; white-space: nowrap; }
+.thread[open] > .thread-fold > .fold-line { visibility: hidden; }
+.thread-head.plain { display: none; }
+.batch { margin: 0 20px 16px; border: 1px solid var(--line-2); border-radius: 12px; }
+.batch-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 10px 14px; border-radius: 12px; font-size: 13px; }
+.batch > .thread { margin: 0 12px 12px; }
+.fold-all { margin-left: auto; }
+/* Comments their author has not sent yet. */
+.pending { margin: 4px 20px 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border: 1px dashed var(--line-2); border-radius: 12px; }
+.pending-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.pending > .thread { margin: 0; }
+.thread.draft { border-style: dashed; }
+.pending-chip { border-color: var(--med); color: var(--med); }
+.comment-delete { font-size: 12px; } .comment-delete > summary { width: fit-content; color: var(--muted); }
+.comment-delete[open] > summary { display: none; } .comment-delete > form { align-items: center; }
+.comment.is-deleted { font-style: italic; }
+.mismatch-sent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+@media (max-width: 640px) {
+  .thread-fold { flex-wrap: wrap; } .fold-line { flex-basis: 100%; order: 5; }
+  .thread[open] > .thread-fold > .fold-line { display: none; }
+  .batch, .pending { margin-left: 12px; margin-right: 12px; }
+}
 .js .diff-line > .n { cursor: pointer; } .js .diff-line > .n:hover { color: var(--text); }
 
 .diff { tab-size: 4; overflow-wrap: anywhere; }

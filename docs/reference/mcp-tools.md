@@ -49,6 +49,7 @@ the agent opened. Vintage fetches the commit itself; it never takes code from th
 | `base` | text | The branch the change is for. Defaults to the repository's default branch |
 | `review` | number | The number of a review the agent opened (V-12 is 12), to add a revision to it |
 | `answers` | list of numbers | Task ids from `vintage_wait_for_work` that this revision answers. Needs `review` |
+| `batch` | number | The id of a batch from `vintage_wait_for_work`: this revision answers every comment of it. Needs `review` |
 | `proof` | object or `null` | How the change proves itself: `kind` (`fix` or `refactor`) and, for a fix, `tests` (at most 20 test files the change adds or changes). It belongs to the review: later revisions are proved with it until a call gives a new one, or `null` to remove it. See [Prove a change](../how-to/agents/prove-a-change.md) |
 
 With `review`, a `title`, `intent`, `why` or `claims` given replace what the review says; what is left out
@@ -77,8 +78,26 @@ Where a review stands. Argument: `review` (required: `12` or `"V-12"`).
 
 The agent's next task. Argument: `wait_seconds` (0 to 50, default 20): how long to wait when there is none.
 
-Answer: `task` and `message`. `task` is `null` when nothing came in time; call again to keep waiting. A task is
-the agent's once returned, and the agent holds one at a time: asking again before finishing returns the same one.
+Answer: `task`, `message` and, for comments a reviewer sent together, `batch`. `task` is `null` when nothing came
+in time; call again to keep waiting. A task is the agent's once returned, and the agent holds one piece of work
+at a time: asking again before finishing returns the same one.
+
+A `batch` is several instructions to answer with ONE revision (`vintage_submit_changeset` with `batch`). `task`
+is then its first task.
+
+| Field of `batch` | Meaning |
+| --- | --- |
+| `id` | For `batch` in `vintage_submit_changeset` |
+| `review`, `number`, `repository`, `branch`, `head_sha` | The review, said once for all comments |
+| `asked_by`, `summary` | Who sent it, and what they said about the change as a whole (may be `null`) |
+| `tasks` | Every task id of the batch |
+| `files` | In path order: `path` and `comments`, each with `task`, `thread`, `line`, `side`, `body` and `context` |
+| `general` | Comments about the whole change: `task`, `thread`, `body`. The summary is one of them |
+
+`context` is the commented line with up to three diff lines either side, one per line as sign (`+`, `-` or a
+space), line number, two spaces and the text. It is empty when the line is no longer in the diff.
+`vintage_report_progress` on any task of a batch shows on all its threads; with `failed` it gives back only
+that task.
 
 | Field of `task` | Meaning |
 | --- | --- |
@@ -102,6 +121,12 @@ One sentence about what the agent is doing, shown live in the thread.
 | `failed` | true or false | True to give the task back as not done; the message is then the reason, and a person takes over |
 
 Answer: `ok` and `message`.
+
+### `vintage_delete_comment`
+
+Deletes a comment the agent wrote. Argument: `comment` (required: its `id` in the `comments` of
+`vintage_get_review_feedback`). The text is erased. Alone in its thread, the thread goes too; with replies after
+it the thread keeps a line saying it was deleted (`deleted` is then true and `body` empty).
 
 ### `vintage_reply_to_thread`
 

@@ -24,10 +24,11 @@ module Vintage
       def submit(repository : String = "", head : String = "", title : String = "", intent : String = "",
                  why : String = "", claims : Array(Reviews::Claims::Input) = [] of Reviews::Claims::Input,
                  base : String = "", review : Int32? = nil, answers : Array(Int64) = [] of Int64,
-                 proof : Proofs::Change = Proofs::Change.keep) : Views::Submitted
+                 proof : Proofs::Change = Proofs::Change.keep, batch : Int64? = nil) : Views::Submitted
         if number = review
           target, _ = own_review!(number)
           tasks = answers.uniq.map { |id| own_task!(id, target).as(AgentTask) }
+          tasks = (tasks + batch_tasks!(batch, target)).uniq(&.id) if batch
           described = Reviews::Submit.describes?(target, title, intent, why, claims)
           # Stored first, so the revision's proof (which reading the diff may start) is the one asked for now.
           before = Proofs.declared(target)
@@ -44,7 +45,7 @@ module Vintage
           added += ", with what you now say about it" if described
           submitted(result, "#{added}. Vintage is reading the diff#{proved}.", tasks)
         else
-          raise Refused.new("`answers` needs `review`: a task is answered with a new revision of its review") unless answers.empty?
+          raise Refused.new("`answers` and `batch` need `review`: a task is answered with a new revision of its review") unless answers.empty? && batch.nil?
           chosen = repository!(repository)
           result = Reviews::Submit.new.open(chosen, author, title, head, base, intent, why, claims)
           proved = prove(result, proof)
@@ -257,7 +258,55 @@ module Vintage
                else
                  "Answer with a new revision (`answers`), or report that you cannot."
                end
+        together = Tasks.batch(task)
+        if task.batch_id && together.size > 1
+          return Views::Work.new(info, "#{resumed ? "You already hold this batch. Finish it before asking for more." : "Claimed for you."} " \
+                                       "#{together.size} comments came together: read `batch`, make every change, and answer with ONE new revision (`batch: #{task.batch_id}`). " \
+                                       "Report that you cannot on the task of a comment you cannot do.", batch_info(task, together))
+        end
         Views::Work.new(info, "#{note} #{ways}")
+      end
+
+      # Deletes a comment the agent wrote.
+      def delete_comment(comment_id : Int64) : Views::Done
+        comment = Comment.find?(comment_id)
+        review = comment.try { |found| Review.find?(found.review_id) }
+        raise Missing.new("There is no comment #{comment_id} for you") unless comment && review && review.organization_id == agent.organization_id
+        raise Refused.new("You can delete only comments you wrote") unless comment.agent_id == agent.id
+        gone = Threads::Delete.new.call(review, comment, author.name)
+        Views::Done.new(true, gone ? "Deleted, and its thread with it." : "Deleted. The thread keeps a line saying so.")
+      rescue ex : Threads::Refused
+        raise Refused.new(ex.message)
+      end
+
+      private def batch_tasks!(id : Int64, review : Review) : Array(AgentTask)
+        found = AgentTask.where(batch_id: id, agent_id: agent.id.not_nil!, review_id: review.id.not_nil!).all.select(&.live?)
+        raise Missing.new("There is no open batch #{id} on #{review.label} for you") if found.empty?
+        found
+      end
+
+      private def batch_info(first : AgentTask, tasks : Array(AgentTask)) : Views::Batch
+        review = Review.find!(first.review_id)
+        repository = Repository.find!(review.repository_id)
+        batch = ReviewBatch.find!(first.batch_id.not_nil!)
+        latest = Revision.where(review_id: review.id.not_nil!).order(number: :desc).first
+        threads = ReviewThread.where(id: tasks.compact_map(&.thread_id)).all.index_by(&.id)
+        sight = visibility.on(review)
+        files = {} of String => Array(Views::BatchComment)
+        general = [] of Views::BatchNote
+        tasks.each do |task|
+          thread = task.thread_id.try { |id| threads[id]? }
+          path, line = thread.try(&.path), thread.try(&.line)
+          if thread && path && line && sight.visible?(repository, path)
+            context = Threads::Place.context(thread.revision_id, path, thread.side, line)
+            (files[path] ||= [] of Views::BatchComment) << Views::BatchComment.new(task.id.not_nil!, thread.id, line, thread.side, context, task.instruction)
+          else
+            general << Views::BatchNote.new(task.id.not_nil!, task.thread_id, task.instruction)
+          end
+        end
+        listed = files.keys.sort!.map { |path| Views::BatchFile.new(path, files[path].sort_by! { |comment| comment.line || 0 }) }
+        Views::Batch.new(batch.id.not_nil!, review.label, review.number, repository.full_name, review.source_ref, latest.try(&.head_sha),
+          batch.author_name, batch.summary, tasks.map(&.id.not_nil!), listed, general)
       end
 
       def progress(task_id : Int64, message : String, failed : Bool = false) : Views::Done
@@ -397,7 +446,7 @@ module Vintage
         found.map do |thread|
           own = tasks[thread.id]? || [] of AgentTask
           said = (comments[thread.id.not_nil!]? || [] of Comment).map do |comment|
-            Views::CommentInfo.new(comment.author_name, comment.author_kind, comment.body, comment.instruction, comment.created_at)
+            Views::CommentInfo.new(comment.author_name, comment.author_kind, comment.body, comment.instruction, comment.created_at, comment.id, comment.erased?)
           end
           Views::ThreadInfo.new(thread.id.not_nil!, thread.state, thread.outdated, thread.path, thread.line, thread.side,
             thread.snippet, said, own.last?.try(&.id), own.last?.try(&.state), own.size)

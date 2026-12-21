@@ -14,10 +14,16 @@ class Comment
   property body : String
   # True for a message that asked the review's agent to change something.
   property instruction : Bool = false
+  # Set when the comment was deleted while others had replied: its text is gone, the row holds the thread together.
+  property deleted_by : String?
   property created_at : Time?
   property updated_at : Time?
 
   def initialize(@thread_id : Int64, @review_id : Int64, @author_name : String, @body : String)
+  end
+
+  def erased? : Bool
+    !deleted_by.nil?
   end
 
   def by_agent? : Bool

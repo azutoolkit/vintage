@@ -39,6 +39,8 @@ class AgentTask
   property result_revision_id : Int64?
   # A person's login, or `policy:<rule>` when a policy rule asked for a review.
   property requested_by : String?
+  # The batch of comments it came in (`ReviewBatch`): an agent is handed a batch's tasks together.
+  property batch_id : Int64?
   property claimed_at : Time?
   property finished_at : Time?
   property created_at : Time?

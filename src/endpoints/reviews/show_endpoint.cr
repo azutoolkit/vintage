@@ -23,7 +23,7 @@ module Vintage
       visibility = Repositories::Visibility.for(organization, user)
       view = Reviews::Workspace.new(review, repository, revisions, selected, from, show_request.file.to_i64?, visibility)
       verdict = Reviews::Verdict.new(organization, review, repository, revisions, user, access.write?(repository), visibility)
-      board = Threads::Board.new(review, view, user, access.write?(repository))
+      board = Threads::Board.new(review, view, user, access.write?(repository), organization_admin?(organization))
       # A page that refreshes itself in the background must not use up a message meant for the next page.
       messages = show_request.live.empty? ? flash_messages : {} of String => String
       landing = Landing::Panel.new(organization, review, repository, access.write?(repository))

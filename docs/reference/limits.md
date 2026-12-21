@@ -75,6 +75,8 @@ description: Every size, count and time limit in Vintage, in one place.
 | Wrong tokens per address per minute | 20 |
 | One wait for work | 50 seconds |
 | Instructions per thread | 3; then a person takes it |
+| Pending comments per person per review | 50 |
+| Diff lines of context with a batch comment | 3 either side |
 | Repairs per review after a failed landing | 3 |
 | Repairs per review after a failed proof | 3, counted apart from landing's |
 | Proved landings a policy may ask an agent to earn trust with (`trust.after`) | 1 to 100 |
