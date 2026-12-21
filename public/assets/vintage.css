@@ -452,6 +452,8 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .files-group { margin: 12px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 500; }
 .files-title + .files-group { margin-top: 0; }
 .claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.claim-list.model-findings { padding: 12px 20px 14px; }
+.model-note { margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--line); font-size: 13px; }
 .intent-match { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); font-size: 13px; }
 .claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }

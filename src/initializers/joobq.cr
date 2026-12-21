@@ -33,6 +33,8 @@ JoobQ::QueueFactory.register_job_type(Vintage::SyncPullRequestsJob)
 JoobQ.config.queue_configs["pull-sync"] = {job_class_name: "Vintage::SyncPullRequestsJob", workers: 1, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::ProveJob)
 JoobQ.config.queue_configs["proof"] = {job_class_name: "Vintage::ProveJob", workers: 2, throttle: nil}
+JoobQ::QueueFactory.register_job_type(Vintage::CheckInvariantsJob)
+JoobQ.config.queue_configs["model-check"] = {job_class_name: "Vintage::CheckInvariantsJob", workers: 2, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::NotifySlackJob)
 JoobQ.config.queue_configs["notify"] = {job_class_name: "Vintage::NotifySlackJob", workers: 1, throttle: nil}
 

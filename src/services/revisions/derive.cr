@@ -57,6 +57,7 @@ module Vintage
         Notify.approval_needed(review, revision, organization)
         Agents::Reviewers.consider(review, revision, requirements)
         Proofs.start(review, revision)
+        Invariants.consider(review, revision, repository, organization)
         Landing::Queue.revised(review)
       end
 

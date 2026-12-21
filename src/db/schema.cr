@@ -205,6 +205,28 @@ VintageDB = Azu::CQL.schema :vintage_db do
     timestamps
   end
 
+  table :invariant_checks do
+    primary :id, Int64
+    bigint :review_id
+    bigint :revision_id
+    text :state, default: "'pending'::character varying"
+    text :reason, null: true
+    text :summary, null: true
+    text :findings, null: true
+    text :provider, null: true
+    text :model, null: true
+    integer :files_sent, default: "0"
+    integer :files_left_out, default: "0"
+    integer :input_tokens, default: "0"
+    integer :output_tokens, default: "0"
+    timestamps
+    index [:review_id]
+    index [:revision_id]
+    index [:revision_id], unique: true, name: "uq_invariant_checks_revision"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+  end
+
   table :landing_batches do
     primary :id, Int64
     bigint :organization_id
@@ -343,6 +365,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :required_checks, default: "''::character varying"
     boolean :pull_requests, default: "false"
     boolean :bisect_enabled, default: "true"
+    boolean :model_check, default: "false"
     timestamps
     index [:organization_id, :name], name: "idx_repositories_org_name"
     index [:organization_id]
@@ -451,11 +474,6 @@ VintageDB = Azu::CQL.schema :vintage_db do
     index [:review_id]
     index [:review_id, :number], unique: true, name: "uq_revisions_review_number"
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
-  end
-
-  table :seed_versions do
-    primary :seed_name, String, auto_increment: false
-    text :executed_at
   end
 
   table :settings do

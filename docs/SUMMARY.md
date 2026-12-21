@@ -27,6 +27,7 @@
 * [Read a review](how-to/review/read-a-review.md)
 * [Read a diff](how-to/review/read-a-diff.md)
 * [Search code](how-to/review/search-code.md)
+* [Check changes against your invariants](how-to/review/check-against-invariants.md)
 * [Approve a change](how-to/review/approve-a-change.md)
 * [Instruct an agent](how-to/review/instruct-an-agent.md)
 * [Ask an agent to review](how-to/review/ask-an-agent-to-review.md)

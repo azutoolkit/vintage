@@ -27,6 +27,9 @@ class Repository
   property bisect_enabled : Bool = true
   # Reviews are mirrored as GitHub pull requests, and pull requests opened on GitHub become reviews.
   property pull_requests : Bool = false
+  # New revisions are read by a model against `INVARIANTS.md` (`Vintage::Invariants`). The diff leaves Vintage
+  # for the provider the organization chose, so an owner switches it on.
+  property model_check : Bool = false
   property state : String = Repository::ACTIVE
   property fetched_at : Time?
   property fetch_error : String?

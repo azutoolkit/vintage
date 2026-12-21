@@ -138,6 +138,35 @@
         <p class="intent-match muted">Matches what it says (checked by rules).</p>
         {% endif %}
       </section>
+      {% if model.shown %}
+      <section class="panel model-check" id="model-check" aria-labelledby="model-check-title">
+        <div class="panel-head"><h2 class="h2" id="model-check-title">Model check against <span class="mono">{{ model.file }}</span></h2>
+          <span class="chip {% if model.state == "done" and model.findings | length > 0 %}inferred{% elif model.state == "done" %}quiet{% else %}waiting{% endif %}">{{ model.headline }}{% if model.state == "done" and model.findings | length > 0 %} · {{ model.findings | length }} to look at{% endif %}</span></div>
+        {% if model.state == "pending" %}
+        <p class="panel-text muted">{{ model.by }} is reading {{ model.label }}. This part fills in when it answers.</p>
+        {% elif model.state == "done" %}
+        {% if model.summary != "" %}<p class="panel-text">{{ model.summary }}</p>{% endif %}
+        {% if model.findings | length > 0 %}
+        <ul class="claim-list model-findings">
+          {% for finding in model.findings %}
+          <li class="claim">
+            <span class="tag{% if finding.high %} hi{% endif %}">{{ finding.severity | capitalize }}</span>
+            <span class="grow">{{ finding.sentence }}{% if finding.invariant != "" %} <span class="muted">Invariant: {{ finding.invariant }}</span>{% endif %}</span>
+            {% if finding.href != "" %}<a class="link mono" href="{{ finding.href }}">{{ finding.where }}</a>{% elif finding.where != "" %}<span class="mono muted">{{ finding.where }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="panel-text muted">It found nothing in {{ model.label }} that goes against {{ model.file }}.</p>
+        {% endif %}
+        {% else %}
+        <p class="panel-text muted">{{ model.reason }}</p>
+        {% endif %}
+        {% if model.state == "done" %}
+        <p class="model-note muted">Read by <span class="mono">{{ model.by }}</span>. One model's reading of the diff, not a verification: it changes nothing about what this review needs.{% if model.left_out != "" %} {{ model.left_out }}{% endif %}</p>
+        {% endif %}
+      </section>
+      {% endif %}
       {% if approval.shown and approval.lines | length > 0 %}
       <section class="panel" aria-labelledby="needs-title">
         <div class="claims plain">

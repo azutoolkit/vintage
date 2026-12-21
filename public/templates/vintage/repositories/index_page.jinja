@@ -24,7 +24,7 @@
       {% for r in repositories %}
       <div class="item repo-row" data-row>
         <span class="col gap-4 grow"><span class="mono strong">{{ r.full_name }}</span><span class="muted">{{ r.meta }}</span></span>
-        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}{% if r.pulls and not r.archived %}<span class="muted">Mirrored as pull requests</span>{% endif %}</span>
+        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}{% if r.pulls and not r.archived %}<span class="muted">Mirrored as pull requests</span>{% endif %}{% if r.model and not r.archived %}<span class="muted">Read by a model against {{ model.file }}</span>{% endif %}</span>
         {% if admin %}
         {% if r.archived %}<span class="w-80"></span>{% else %}
         <details class="reveal repo-form">
@@ -49,6 +49,12 @@
             <span class="muted">A review gets a pull request that carries its status, and a pull request opened on GitHub becomes a review. Comments stay in Vintage.</span>
             <div><button class="btn" type="submit">Save</button></div>
           </form>
+          <form class="col gap-12 reveal-body reveal-more" action="{{ r.model_action }}" method="post">
+            {{ csrf_tag | safe }}
+            <label class="check"><input type="checkbox" name="check" value="on"{% if r.model %} checked{% endif %}{% if not model.set %} disabled{% endif %}><span>Read changes against <span class="mono">{{ model.file }}</span> with a model</span></label>
+            <span class="muted">{% if model.set %}Each new revision's diff and <span class="mono">{{ model.file }}</span> are sent to {{ model.provider }} under your organization's key. Files your policy hides from anyone are never sent. What the model says informs reviewers and decides nothing.{% else %}Save a model key under Model check below first.{% endif %}</span>
+            <div><button class="btn" type="submit"{% if not model.set %} disabled{% endif %}>Save</button></div>
+          </form>
         </details>
         {% endif %}
         {% endif %}
@@ -62,6 +68,35 @@
     </div>
     {% endif %}
   </section>
+  {% if admin %}
+  <section class="panel" id="model-check" aria-labelledby="model-title">
+    <div class="panel-head">
+      <div class="col gap-2"><h2 class="h2" id="model-title">Model check</h2>
+        <p class="muted">A model of your choice reads each new revision against the repository's <span class="mono">{{ model.file }}</span>, summarises it and points at what may break an invariant. Off until you save a key and switch it on for a repository.</p></div>
+      <span class="row gap-6"><span class="dot {% if model.set %}ok{% else %}idle{% endif %}" aria-hidden="true"></span>{% if model.set %}{{ model.provider }} · <span class="mono">{{ model.name }}</span>{% else %}Not set{% endif %}</span>
+    </div>
+    {% if model.error != "" %}<p class="panel-text t-hi">The last check did not go through. {{ model.error }}</p>{% endif %}
+    <form class="panel-foot col gap-12" action="{{ model.action }}" method="post">
+      {{ csrf_tag | safe }}
+      <div class="field"><label for="model-provider">Provider</label>
+        <select class="select" id="model-provider" name="provider" required>
+          {% for p in model.providers %}<option value="{{ p.id }}">{{ p.name }}{% if p.model != "" %} (default {{ p.model }}){% endif %}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="model-name">Model</label>
+        <input class="input mono" id="model-name" name="model" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <span class="muted">The model's name exactly as the provider writes it. Leave it empty for Claude's default; the other providers need one.</span></div>
+      <div class="field"><label for="model-key">{% if model.set %}Replace the API key{% else %}API key{% endif %}</label>
+        <input class="input mono" id="model-key" name="key" type="password" required maxlength="400" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <span class="muted">Your own key from the provider; you pay the provider for what is read. It is kept sealed and not shown again.</span></div>
+      <div><button class="btn primary" type="submit">Save key</button></div>
+    </form>
+    {% if model.set %}
+    <div class="panel-foot row wrap gap-8">
+      <form action="{{ model.remove }}" method="post">{{ csrf_tag | safe }}<button class="btn danger" type="submit">Remove the key and stop every check</button></form>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
   {% if admin and repositories | length > 0 %}
   <section class="panel" aria-labelledby="needs-title">
     <div class="panel-head"><h2 class="h2" id="needs-title">What landing needs on GitHub</h2></div>

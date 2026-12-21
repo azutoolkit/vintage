@@ -67,7 +67,22 @@ module Vintage
         base : String, branch : String?, author : String, url : String, revision : RevisionInfo?,
         policy : PolicyInfo, landing : LandingInfo, threads : Array(ThreadInfo),
         pull_request_url : String? = nil, proof : ProofInfo? = nil, trust : TrustInfo? = nil,
-        agent_reviews : Array(VerdictInfo) = [] of VerdictInfo, intent : IntentInfo? = nil do
+        agent_reviews : Array(VerdictInfo) = [] of VerdictInfo, intent : IntentInfo? = nil,
+        model_check : ModelCheckInfo? = nil do
+        include JSON::Serializable
+      end
+
+      # What a model read in the latest read revision (`revision`) against the repository's INVARIANTS.md, where
+      # the organization switched that on; nil where it did not. `state` is pending, done, skipped, too_large,
+      # refused or failed, with `reason` saying why for the last four. It is one model's reading: nothing in
+      # Vintage is decided from it.
+      record ModelCheckInfo, revision : String, state : String, reason : String?, model : String?, summary : String?,
+        findings : Array(ModelFinding) do
+        include JSON::Serializable
+      end
+
+      # `severity` is high (breaks an invariant as written), medium or low. `line` is 0 when it names none.
+      record ModelFinding, invariant : String, path : String, line : Int32, severity : String, sentence : String do
         include JSON::Serializable
       end
 

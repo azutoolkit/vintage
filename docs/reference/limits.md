@@ -28,6 +28,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | Lines drawn on one page | About 4,000; the files after that open one at a time |
 | Hunks searched for moved blocks | 400 |
 | Code search | A query of 2 to 200 characters; 20 repositories a search; 200 matching lines a repository and 50 a file; a line is cut at 400 characters; 5 seconds and 1 MB a repository; 30 searches a minute for one person or agent (`SEARCH_RATE_LIMIT`) |
+| Model check | `INVARIANTS.md` up to 64 KB and a diff up to 400 KB, else nothing is sent; at most 20 findings a revision; a summary of 1,500 characters and a finding of 500; one check a revision; a busy provider is asked 3 times; an answer is waited for 5 minutes |
 | Blame | One file at a time, for at most 2,000 earlier lines; past that the page says so |
 | Lines in one answer of `vintage_get_review_diff` | About 4,000; the files after that are named in `left_out` |
 
