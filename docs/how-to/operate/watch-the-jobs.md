@@ -34,12 +34,18 @@ Vintage's worker, and keeps its own accounts in a PostgreSQL database of its own
 
 The service is up when its page says **Live**; `GET /healthz` answers 200.
 
+## What the console lists
+
+Only Vintage's queues. The Blueprint sets `JOOBQUI_SAMPLES=off`, which leaves out the sample queues (`email`,
+`fail`, `test`) and workflows (`smoke-test`, `frontend-e2e`) JoobQUI ships for trying it. It takes a JoobQUI
+build that knows the setting; an older one ignores it and lists its samples too.
+
 ## Create the first account
 
 Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`). On the service's **Shell** page:
 
 ```bash
-./joobqui accounts:create you@example.com you
+./joobqui-selfhosted accounts:create you@example.com you
 ```
 
 It asks for a password twice. The first account is an admin. Sign in at `<address>/ui/` and invite the others

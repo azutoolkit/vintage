@@ -50,5 +50,6 @@ describe "the Render Blueprints" do
     found = variables(blueprint("deploy/render-joobqui.yaml"))
     found.find! { |variable| variable["key"].as_s == "REDIS_URL" }["sync"].as_bool.should be_false
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SIGNUP" }["value"].as_s.should eq "closed"
+    found.find! { |variable| variable["key"].as_s == "JOOBQUI_SAMPLES" }["value"].as_s.should eq "off"
   end
 end

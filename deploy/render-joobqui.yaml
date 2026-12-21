@@ -36,6 +36,9 @@ services:
       # Accounts are made from the service's Shell, or by invitation: nobody signs up from the internet.
       - key: JOOBQUI_SIGNUP
         value: closed
+      # Only Vintage's queues and workflows: JoobQUI's own sample queues and workflows are left out.
+      - key: JOOBQUI_SAMPLES
+        value: "off"
 
 databases:
   # JoobQUI's own accounts, tokens and audit log. Not Vintage's database: both keep a migrations table.
