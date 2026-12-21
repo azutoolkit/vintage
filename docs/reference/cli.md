@@ -1,5 +1,5 @@
 ---
-description: The vintage command: every command and option, what it prints, and its exit codes.
+description: "The vintage command: every command and option, what it prints, and its exit codes."
 ---
 
 # The `vintage` command

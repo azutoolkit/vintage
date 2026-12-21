@@ -1,5 +1,5 @@
 ---
-description: Run Vintage on Render from the Blueprint in render.yaml: one web service with a disk, PostgreSQL and Key Value.
+description: "Run Vintage on Render from the Blueprint in render.yaml: one web service with a disk, PostgreSQL and Key Value."
 ---
 
 # Deploy on Render
