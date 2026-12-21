@@ -90,8 +90,8 @@
       <section class="panel brief" aria-label="What this change is for">
         {% if review.intent != "" or review.why != "" %}
         <div class="brief-grid">
-          <div class="col gap-8"><h2 class="cap">{% if intent.shown and intent.findings | length > 0 %}What it says it changes{% else %}What changes{% endif %}</h2><p class="brief-text">{{ review.intent }}</p></div>
-          {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><p class="brief-why">{{ review.why }}</p></div>{% endif %}
+          <div class="col gap-8"><h2 class="cap">{% if intent.shown and intent.findings | length > 0 %}What it says it changes{% else %}What changes{% endif %}</h2><div class="brief-text md">{{ review.intent_html | safe }}</div></div>
+          {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><div class="brief-why md">{{ review.why_html | safe }}</div></div>{% endif %}
         </div>
         {% else %}
         <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
@@ -281,7 +281,7 @@
         <article class="thread draft" id="draft-{{ d.id }}" data-at="{{ d.row }}" aria-label="Pending comment on {{ d.where }}">
           <div class="thread-part">
             <p class="row gap-8 wrap"><span class="chip pending-chip">Pending</span><span class="mono strong">{{ d.where }}</span>{% if d.revision != "" %}<span class="muted">in {{ d.revision }}</span>{% endif %}</p>
-            <div class="comment-body">{{ d.body }}</div>
+            <div class="comment-body md">{{ d.html | safe }}</div>
           </div>
           <footer class="thread-part thread-actions">
             <details class="reply">
@@ -340,7 +340,7 @@
           <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
           <div class="comment-main">
             <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% if c.reviewer %}<span class="chip quiet">Reviewer</span>{% endif %}{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
-            <div class="comment-body">{{ c.body }}</div>
+            <div class="comment-body md">{{ c.html | safe }}</div>
             {% if c.delete != "" %}
             <details class="comment-delete">
               <summary class="link">Delete</summary>

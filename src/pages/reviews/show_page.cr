@@ -263,6 +263,7 @@ module Vintage
         "where"    => draft.path.try { |path| "#{File.basename(path)}:#{draft.line}" } || "The whole change",
         "revision" => on && on.id != selected.try(&.id) ? on.label : "",
         "body"     => draft.body,
+        "html"     => Markdown.html(draft.body),
         "action"   => "#{base}/drafts/#{draft.id}",
       }
     end
@@ -318,6 +319,7 @@ module Vintage
         "iso"         => comment.created_at.try(&.to_rfc3339) || "",
         "initials"    => Glance.initials(comment.author_name),
         "body"        => comment.body,
+        "html"        => Markdown.html(comment.body),
         "instruction" => comment.instruction,
       }
     end
@@ -509,6 +511,8 @@ module Vintage
         "title"       => review.title,
         "intent"      => review.intent,
         "why"         => review.why,
+        "intent_html" => Markdown.html(review.intent),
+        "why_html"    => Markdown.html(review.why),
         "author"      => review.author_name,
         "supervisor"  => supervisor(review),
         "agent"       => review.by_agent?,

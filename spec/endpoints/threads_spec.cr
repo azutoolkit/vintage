@@ -52,9 +52,34 @@ describe "threads on a review" do
 
     page = Web.get(client, "/acme/reviews/1").body
     page.should contain %(id="thread-#{thread.id}" data-at="#{file_anchor(review)}-R6")
-    page.should contain "Why &lt;b&gt;six&lt;/b&gt;?\nIt was fine."
+    page.should contain %(<div class="comment-body md"><p>Why &lt;b&gt;six&lt;/b&gt;?<br>\nIt was fine.</p></div>)
     page.should contain "app.rb:6"
     page.should contain "1 open"
+  end
+
+  it "draws the description and comments as Markdown, and keeps what was written for editing" do
+    author, organization, _workshop, review = setup
+    Review.where(id: review.id.not_nil!).update_all(
+      intent: "## What\n\nRemoves **the portal**.\n\n- `catalog/`\n\n<script>alert(1)</script>\n\nA [link](javascript:alert(2)).",
+      why: "See [the plan](https://example.com/plan).")
+    mchen = person(organization, "mchen")
+    client = Web.signed_in_as(mchen)
+    Web.post(client, "/acme/reviews/1/threads", {"revision" => "1", "body" => "Is `catalog/` **really** unused?"})
+    Web.post(client, "/acme/reviews/1/threads", {"revision" => "1", "path" => "src/app.rb", "side" => "new", "line" => "6", "body" => "A *pending* note", "mode" => "draft"})
+
+    page = Web.get(client, "/acme/reviews/1").body
+
+    page.should contain %(<div class="brief-text md"><h4>What</h4>\n<p>Removes <strong>the portal</strong>.</p>)
+    page.should contain "<li><code>catalog/</code></li>"
+    page.should contain "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n<p>A link.</p>"
+    page.should_not contain "<script>alert(1)"
+    page.should_not contain "javascript:alert"
+    page.should contain %(<div class="brief-why md"><p>See <a href="https://example.com/plan" rel="noopener noreferrer nofollow">the plan</a>.</p></div>)
+    page.should contain %(<div class="comment-body md"><p>Is <code>catalog/</code> <strong>really</strong> unused?</p></div>)
+    page.should contain %(<div class="comment-body md"><p>A <em>pending</em> note</p></div>)
+    # The box for editing a pending comment holds the text as it was written.
+    page.should contain ">A *pending* note</textarea>"
+    author.should_not be_nil
   end
 
   it "takes a thread about the whole change, a reply, and a thread on a removed line" do
