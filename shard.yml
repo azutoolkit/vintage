@@ -18,10 +18,11 @@ dependencies:
   # The Azu and CQL releases the generated code is compiled and run against by the e2e gates
   # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on. azu 1.7.0 is the first with
   # azu/mcp, which serves the agent tools at /mcp; 1.10.0 the first with Azu::Auth::Agent, AgentToken and
-  # Handler::AgentGate, which the agent gate and tokens are built on.
+  # Handler::AgentGate, which the agent gate and tokens are built on; 1.13.1 the first with azu/runs and its
+  # dev feed, which the agent-task watch and the proof build run on.
   azu:
     github: azutoolkit/azu
-    version: ">= 1.10.0, < 2.0"
+    version: ">= 1.13.1, < 2.0"
 
   cql:
     github: azutoolkit/cql
@@ -32,10 +33,11 @@ dependencies:
     github: azutoolkit/session
     version: ~> 1.1
 
-  # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh)
+  # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh);
+  # azu/runs needs 0.9, where JoobQ Pro (the workflows) ships in this shard
   joobq:
     github: azutoolkit/joobq
-    version: ~> 0.8
+    version: ~> 0.9
 
   redis:
     github: stefanwille/crystal-redis

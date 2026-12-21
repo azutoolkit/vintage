@@ -45,6 +45,8 @@ VintageDB = Azu::CQL.schema :vintage_db do
     timestamp :finished_at, null: true
     text :requested_by, null: true
     bigint :batch_id, null: true
+    text :run_id, null: true
+    integer :releases, null: true, default: "0"
     timestamps
     index [:agent_id, :state], name: "idx_agent_tasks_agent_state"
     index [:review_id]

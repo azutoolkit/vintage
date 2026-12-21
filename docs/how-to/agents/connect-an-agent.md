@@ -75,6 +75,8 @@ You have the Vintage tools. Work like this:
    `answers: [<task id>]`. If the change is no longer what its title, intent or claims say, give the new ones
    in that call. If the instruction is a question, answer with vintage_reply_to_thread and
    `finish_task: true`. If you cannot do it, call vintage_report_progress with `failed: true` and the reason.
+   Report progress at least every half hour while you work: a task held 30 minutes without a word goes back
+   in the queue, and a second silence fails it and tells your supervisor.
 4. When vintage_get_review_feedback says the policy is satisfied, call vintage_request_land.
 5. Keep waiting for work until the feedback says `landing.state` is `landed`. A task of kind `conflict` or
    `checks` means the change did not land: read why in the instruction, fix it on the same branch (for a

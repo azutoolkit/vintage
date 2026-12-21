@@ -28,6 +28,9 @@ module Vintage
       end
 
       def self.agent_stuck(review : Review, task : AgentTask) : String
+        if task.failure == Agents::Quiet::REASON
+          return "#{review.author_name} went quiet on a task for #{review.label} twice: it was handed back once, and it has failed now."
+        end
         why = task.failure.try(&.presence)
         "#{review.author_name} gave up on a task for #{review.label}#{why ? ": #{why}" : "."}"
       end

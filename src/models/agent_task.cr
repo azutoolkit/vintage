@@ -41,6 +41,10 @@ class AgentTask
   property requested_by : String?
   # The batch of comments it came in (`ReviewBatch`): an agent is handed a batch's tasks together.
   property batch_id : Int64?
+  # The watch of its current claim (azu/runs run `agent-task`, `Vintage::Agents::Quiet`), and how often it was
+  # taken back from an agent that went quiet.
+  property run_id : String?
+  property releases : Int32? = 0
   property claimed_at : Time?
   property finished_at : Time?
   property created_at : Time?

@@ -73,7 +73,23 @@ module Vintage
       if inline?
         Proofs::Build.new.run(proof_id)
       else
-        ProveJob.enqueue(proof_id: proof_id)
+        Proofs::Run.start(proof_id)
+      end
+    end
+
+    # Watches a task an agent picked up (`Agents::Quiet`). The specs have no worker, so nothing watches there:
+    # they call `Quiet.check` themselves. `watched` records the tasks asked for.
+    class_getter watched = [] of Int64
+
+    def self.watch_task(task : AgentTask) : Nil
+      if inline?
+        @@watched << task.id.not_nil!
+      else
+        begin
+          Agents::Watch.start(task)
+        rescue ex : IO::Error | ::Redis::Error
+          Log.warn { "Task #{task.id} is not watched: #{ex.message}" }
+        end
       end
     end
 

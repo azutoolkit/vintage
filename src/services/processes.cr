@@ -19,6 +19,10 @@ module Vintage
       sweep_landing_queues
       prune_notifications
       poll_github
+      # The durable runs (azu/runs): the watches of agent tasks and the builds of proofs.
+      runs = Azu::Runs.worker
+      runs.start
+      at_exit { runs.stop }
       # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
       JoobQ.forge
     end
