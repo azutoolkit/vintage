@@ -18,4 +18,22 @@ describe Vintage::Processes do
   it "lists the command that runs everything in one container" do
     Vintage::Processes.usage.should contain "all"
   end
+
+  it "announces the worker to a JoobQ console, with the queues it serves" do
+    registry = JoobQ::WorkerRegistry.new(id: "vintage-spec-worker")
+    Vintage::Processes.announce(registry)
+    begin
+      found = nil
+      50.times do
+        found = JoobQ::WorkerRegistry.all.find { |worker| worker.id == "vintage-spec-worker" }
+        break if found
+        sleep 20.milliseconds
+      end
+      found.should_not be_nil
+      found.not_nil!.queues.should contain "landing"
+    ensure
+      registry.stop
+    end
+    JoobQ::WorkerRegistry.all.map(&.id).should_not contain "vintage-spec-worker"
+  end
 end

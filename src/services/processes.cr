@@ -20,8 +20,19 @@ module Vintage
       sweep_landing_queues
       prune_notifications
       poll_github
+      registry = announce
+      # JoobQ.forge ends the process itself once the queues have drained, so the worker takes itself off the list there.
+      at_exit { registry.stop }
       # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
       JoobQ.forge
+    end
+
+    # Publishes this process as a JoobQ worker: a heartbeat every ten seconds that a console (JoobQUI) lists under
+    # Workers, with the queues it serves. The same loop follows a worker count an operator sets there for a queue.
+    # A process that dies without stopping drops off the list by itself after thirty seconds.
+    def self.announce(registry : JoobQ::WorkerRegistry = JoobQ::WorkerRegistry.new) : JoobQ::WorkerRegistry
+      registry.start
+      registry
     end
 
     # The migration classes must be loaded by the caller (`require "./db/migrations/*"`). The schema file is a

@@ -40,6 +40,10 @@ Only Vintage's queues. The Blueprint sets `JOOBQUI_SAMPLES=off`, which leaves ou
 `fail`, `test`) and workflows (`smoke-test`, `frontend-e2e`) JoobQUI ships for trying it. It takes a JoobQUI
 build that knows the setting; an older one ignores it and lists its samples too.
 
+Under **Workers** the console lists Vintage's worker process with the queues it serves: the worker reports
+itself every ten seconds, and is gone from the list thirty seconds after it stops. A worker count an operator
+sets for a queue in the console is followed by the running worker until its next deploy.
+
 ## Create the first account
 
 Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`). On the service's **Shell** page:
