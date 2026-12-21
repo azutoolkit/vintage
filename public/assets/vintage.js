@@ -132,6 +132,13 @@
       var hay = (c.label + " " + c.note).toLowerCase();
       return words.every(function (w) { return hay.indexOf(w) !== -1; });
     });
+    // What was typed can also be searched for in the code.
+    var code = $("[data-search-code]"), typed = input.value.trim();
+    if (code && typed.length >= 2) {
+      shown.push({ label: 'Search code for "' + typed + '"', group: "Search", key: "", note: "", el: { click: function () {
+        location.href = code.getAttribute("href") + "?q=" + encodeURIComponent(typed);
+      } } });
+    }
     if (current >= shown.length) current = Math.max(0, shown.length - 1);
     list.textContent = "";
     var group = null;

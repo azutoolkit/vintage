@@ -199,6 +199,7 @@
     {% if files | length > 0 %}
     <div class="files-bar" id="files">
       <span class="muted grow">{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %}</span>
+      <a class="link" href="/{{ org.slug }}/search?review={{ review.number }}" data-command="Search this change's code">Search this code</a>
       <nav class="segmented" aria-label="Diff layout">
         <a href="{{ layout.unified }}"{% if not layout.split %} aria-current="page"{% endif %} data-command="Diff layout: unified">Unified</a>
         <a href="{{ layout.side }}"{% if layout.split %} aria-current="page"{% endif %} data-command="Diff layout: split">Split</a>

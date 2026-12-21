@@ -88,6 +88,7 @@ over the stored values only when it names the whole app: every one of the first 
 
 | Variable | Default | For |
 | --- | --- | --- |
+| `SEARCH_RATE_LIMIT` | `30` | Code searches one person or agent may make per minute |
 | `AGENT_RATE_LIMIT` | `300` | Calls one agent may make per minute; over it, the agent waits 30 seconds |
 | `THROTTLE_STORE` | `memory` | Where that limit and the limit on wrong tokens are counted: `memory` (per web process) or `redis` (shared). The bundle sets `redis` |
 | `THROTTLE_REDIS_URL` | `REDIS_URL` | The Redis that counts them |

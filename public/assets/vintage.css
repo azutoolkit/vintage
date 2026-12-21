@@ -323,6 +323,20 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
   .diff.blamed .diff-row > .diff-line[id]:not(.add):not(.del) { display: none; }
   .diff-line > .b { flex-basis: 96px; } .diff-line > .b > .who { display: none; }
 }
+/* Search results: found lines drawn like context lines, the matching ones tinted. */
+.diff.found .diff-line > .n { flex-basis: 56px; padding-right: 12px; }
+.diff.found .diff-line > .n > a { color: inherit; }
+.diff.found .diff-line > .t { padding-left: 4px; }
+.diff.found .diff-line.hit { background: var(--raised); }
+.diff.found .x { background: var(--x-add); border-radius: 2px; }
+.diff-gap { height: 8px; border-top: 1px dashed var(--line-2); margin-top: 8px; }
+.found-file + .found-file { border-top: 1px solid var(--line-2); }
+.found-file > .file-head { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
+.found-file > .diff { padding-bottom: 8px; }
+.field-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.check-inline { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.search-filters { align-items: center; }
+.search-filters > .field-inline.grow { flex: 1 1 220px; }
 .diff .hc { color: var(--muted); font-style: italic; }
 .diff .hc.x { color: var(--text); } /* on the stronger tint the muted grey is too faint */
 .diff .hs { color: var(--syn-str); } .diff .hn { color: var(--syn-num); } .diff .hk { color: var(--syn-key); }
@@ -523,6 +537,7 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
   /* One number per line on a phone: the new line's, or the old one's for a removed line. */
   .diff-line > .n:first-child, .diff-line.del > .n:nth-child(2) { display: none; }
   .diff-line.del > .n:first-child { display: block; }
+  .diff.found .diff-line > .n:first-child { display: block; flex-basis: 44px; }
   /* A split half has one number, and with blame the numbers come after its column. */
   .diff.sides .diff-row > .diff-line > .n { display: block; }
   .diff.blamed > .diff-line > .n:nth-child(2), .diff.blamed > .diff-line.del > .n:nth-child(3) { display: none; }

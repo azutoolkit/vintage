@@ -15,6 +15,7 @@ private TOOLS = {
   "vintage_open_thread"         => %w[review body path line side],
   "vintage_give_verdict"        => %w[review verdict summary head task],
   "vintage_delete_comment"      => %w[comment],
+  "vintage_search_code"         => %w[query repository path review regex match_case word],
 }
 
 private def setup : {Agent, String}
@@ -81,7 +82,7 @@ describe "MCP at /mcp" do
     ask(token, "resources/list")[1]["error"]["code"].should eq -32601
   end
 
-  it "lists the eleven tools under the names and arguments agents already use" do
+  it "lists the twelve tools under the names and arguments agents already use" do
     _agent, token = setup
     tools = ask(token, "tools/list")[1]["result"]["tools"].as_a
 
