@@ -59,6 +59,28 @@ signed in can read job arguments (ids of repositories, reviews and deliveries; n
 the people who operate this Vintage, turn on two-factor authentication, and keep sign-up closed.
 {% endhint %}
 
+## Take Redis from the console
+
+Optional. Vintage can ask the console where Redis is, with a join token, in place of being given `REDIS_URL`.
+The console's admins can then end that access by revoking the token.
+
+1. In the console, **Settings**, **Workers**: make a join token. It is shown once.
+2. On Vintage's service, Environment page, add `JOOBQUI_URL` (the console's address,
+   `https://<name>.onrender.com`) and `JOOBQUI_JOIN_TOKEN` (the token), and save. Render deploys again.
+3. The log says `Joined https://...: took nothing (the environment sets everything)` while `REDIS_URL` is still
+   set on the service: what the environment sets wins. Remove `REDIS_URL` there for Vintage to take the
+   connection from the console; the log then names `REDIS_URL` among what it took.
+
+{% hint style="warning" %}
+A join token gives the Redis connection and the job payload keys: treat it like the Redis password. Keep it on
+the Environment page only, never in `render.yaml`, an issue or a log. After revoking one that leaked, change
+the Redis password and the payload keys too.
+{% endhint %}
+
+Vintage asks again every minute. When the console gives another connection, or refuses the token (revoked or
+expired), the container ends within about a minute and a half and Render starts it again; with a refused token
+it does not start until the variable holds a working one, or both variables are removed.
+
 ## Things to know
 
 - **It deploys when you ask.** The service does not follow JoobQUI's every push: use **Manual Deploy** on its

@@ -1,3 +1,11 @@
+# First of all, a Vintage given `JOOBQUI_URL` and `JOOBQUI_JOIN_TOKEN` takes its Redis connection from that JoobQUI
+# server (`Vintage::Join`). JoobQ reads its configuration as soon as it is required, so this runs before
+# `./vintage`; `.env` is loaded first, as `./vintage` does itself. `all` asks once for the processes it starts.
+require "azu/env"
+Azu::Env.load_all
+require "./join"
+Vintage::Join.boot if ARGV.first?.in?("worker", "all")
+
 require "./vintage"
 require "./db/migrations/*"
 

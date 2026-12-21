@@ -70,6 +70,7 @@ Read it there instead of answering from memory: these libraries change between r
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
 | `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate`, `vintage-server all` (migrate, then web and worker as children: `Processes.supervise`) (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/join.cr` | `Vintage::Join`: with `JOOBQUI_URL` and `JOOBQUI_JOIN_TOKEN`, `worker` and `all` take the Redis connection and job payload keys from a JoobQUI server before anything else loads (`src/main.cr`), and end when it changes them or refuses the token (`Processes.follow_join`). Standard library only |
 | `src/cli.cr`, `src/cli/` | The `vintage` command-line client: `Cli.run` (commands and options), `Http` (the one place it talks to a server), `Render` (text output), `Workdir` (what the Git directory says) |
 | `render.yaml` | The Render Blueprint: one web service running `vintage-server all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
 | `deploy/render-joobqui.yaml` | A second, optional Render Blueprint: the JoobQUI console on the same Redis, with a database of its own (`docs/how-to/operate/watch-the-jobs.md`) |
@@ -218,6 +219,9 @@ Read it there instead of answering from memory: these libraries change between r
   new route gets its command, a row in `docs/reference/cli.md` and a line in `spec/cli/cli_spec.cr`. The token
   comes from `VINTAGE_TOKEN` alone: never an option, a file or any output. There is no switch that turns
   certificate checks off.
+- The join token (`JOOBQUI_JOIN_TOKEN`) is read by `Vintage::Join.from_env` alone, which removes it from the
+  environment; it reaches the JoobQUI server in an Authorization header and nowhere else. It is never a `value`
+  in a Blueprint, never logged, and a spec uses a made-up one. Of a bundle, only the names in `Join::TAKEN` are applied.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

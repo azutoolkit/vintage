@@ -1,3 +1,5 @@
+require "../join"
+
 module Vintage
   # What the `vintage-server` binary can run as: the web server, the worker, or the database migrations.
   # `src/main.cr` chooses by its first argument; `src/server.cr` and `src/worker.cr` are the two a developer starts.
@@ -21,6 +23,7 @@ module Vintage
       prune_notifications
       poll_github
       # The durable runs (azu/runs): the watches of agent tasks and the builds of proofs.
+      follow_join
       runs = Azu::Runs.worker
       runs.start
       at_exit { runs.stop }
@@ -43,6 +46,7 @@ module Vintage
       return 1 unless writable?(Git::Mirror.root)
       migrated = Process.run(program, ["migrate"], output: :inherit, error: :inherit)
       return 1 unless migrated.success?
+      follow_join
       supervise([{program, ["worker"]}, {program, ["web"]}])
     end
 
@@ -51,6 +55,7 @@ module Vintage
     # to every child, and each gets the time to finish what it holds. 0 only after such a signal.
     def self.supervise(commands : Array({String, Array(String)})) : Int32
       children = commands.map { |(program, arguments)| Process.new(program, arguments, output: :inherit, error: :inherit) }
+      @@children = children
       asked = false
       ended = ::Channel(Process::Status).new(children.size)
       children.each { |child| spawn { ended.send child.wait } }
@@ -78,6 +83,21 @@ module Vintage
     rescue ex : File::Error
       Log.error { "The mirror directory #{directory} cannot be written by this process (user id #{LibC.getuid}): #{ex.message}" }
       false
+    end
+
+    @@children = [] of Process
+
+    # A process that joined a JoobQUI server (`Vintage::Join`) follows it: when that server changes what it gives,
+    # or refuses the token, this process ends with status 1 and its host starts it again, to join afresh. `all`
+    # ends by stopping its children (`supervise` then returns 1); a worker of its own exits, and the jobs it held
+    # go back to their queues (JoobQ's recovery of a process that went away).
+    def self.follow_join(join : Join? = Join.current) : Nil
+      join.try &.follow(->(why : String) { join_ended(why) })
+    end
+
+    def self.join_ended(why : String) : Nil
+      Log.error { "Stopping: #{why}. This process ends so that it starts again with what the server says now." }
+      @@children.empty? ? exit(1) : stop(@@children)
     end
 
     private def self.stop(children : Array(Process)) : Nil
