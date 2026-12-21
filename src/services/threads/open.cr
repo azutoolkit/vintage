@@ -6,23 +6,26 @@ module Vintage
       # whole change.
       def call(review : Review, revision : Revision, author : Reviews::Author, body : String,
                path : String? = nil, side : String = ReviewThread::NEW_SIDE, line : Int32? = nil,
-               instruct : Bool = false) : ReviewThread
+               instruct : Bool = false, batch : ReviewBatch? = nil) : ReviewThread
         text = clean(body)
         raise Refused.new("#{revision.label} belongs to another review") unless revision.review_id == review.id
         thread = ReviewThread.new(review.organization_id, review.id.not_nil!, revision.id.not_nil!, author.name)
         thread.author_kind = author.kind
         thread.author_user_id = author.user_id
         thread.agent_id = author.agent_id
+        thread.batch_id = batch.try(&.id)
         place(thread, revision, path, side, line) if path || line
 
         first = VintageDB.transaction do
           thread.comments_count = 1
           thread.save!
           added = comment(thread, author, text, instruct)
-          Agents::Tasks.request(review, thread, added) if instruct
+          Agents::Tasks.request(review, thread, added, batch) if instruct
           review.touch
           added
         end.as(Comment)
+        # A batch says all of this once, when every thread of it is there (`Batch`).
+        return thread if batch
         Live.review(review, "thread")
         Notify.comment(review, thread, first)
         wake(review) if instruct
@@ -50,11 +53,16 @@ module Vintage
         review.agent_id.try { |agent| Live.work(agent) }
       end
 
-      private def clean(body : String) : String
+      # What a comment's text is stored as. Raises `Refused` for nothing, or too much.
+      def self.clean(body : String) : String
         text = body.gsub("\r\n", "\n").strip
         raise Refused.new("Write something first") if text.empty?
         raise Refused.new("Keep it under #{BODY_MAX} characters") if text.size > BODY_MAX
         text
+      end
+
+      private def clean(body : String) : String
+        Open.clean(body)
       end
 
       private def comment(thread : ReviewThread, author : Reviews::Author, text : String, instruct : Bool) : Comment
@@ -68,17 +76,11 @@ module Vintage
       end
 
       private def place(thread : ReviewThread, revision : Revision, path : String?, side : String, line : Int32?) : Nil
-        raise Refused.new("Name both the file and the line, or neither") unless path && line
-        raise Refused.new("#{revision.label} has not been read yet") unless revision.ready?
-        side = ReviewThread::NEW_SIDE unless side == ReviewThread::OLD_SIDE
-        file = RevisionFile.where(revision_id: revision.id.not_nil!, path: path).first ||
-               raise Refused.new("#{path} is not a file of #{revision.label}")
-        row = Anchor.row(file.to_change.hunks, side, line) ||
-              raise Refused.new("Line #{line} of #{path} is not part of #{revision.label}'s diff")
-        thread.path = thread.origin_path = path
-        thread.side = side
-        thread.line = thread.origin_line = line
-        thread.snippet = row.text[0, SNIPPET_MAX]
+        found = Place.of(revision, path, side, line) || return
+        thread.path = thread.origin_path = found.path
+        thread.side = found.side
+        thread.line = thread.origin_line = found.line
+        thread.snippet = found.snippet
       end
     end
 

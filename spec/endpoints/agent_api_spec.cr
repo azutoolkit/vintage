@@ -211,7 +211,7 @@ describe "what an agent calls" do
     noted.body.should eq ""
 
     tools = rpc(setup.token, {"jsonrpc" => "2.0", "id" => 2, "method" => "tools/list"}, {"MCP-Protocol-Version" => "2025-11-25"})
-    tools.json["result"]["tools"].as_a.size.should eq 10
+    tools.json["result"]["tools"].as_a.size.should eq 11
 
     rpc(setup.token, {"jsonrpc" => "2.0", "id" => 3, "method" => "ping"}, {"MCP-Protocol-Version" => "1999-01-01"}).status_code.should eq 400
 
@@ -232,7 +232,7 @@ describe "what an agent calls" do
 
     json["openapi"].as_s.should start_with "3.1"
     paths = json["paths"].as_h
-    paths.keys.sort!.should eq %w[/api/v1/changesets /api/v1/repositories /api/v1/reviews/{number} /api/v1/reviews/{number}/diff
+    paths.keys.sort!.should eq %w[/api/v1/changesets /api/v1/comments/{id}/delete /api/v1/repositories /api/v1/reviews/{number} /api/v1/reviews/{number}/diff
       /api/v1/reviews/{number}/land /api/v1/reviews/{number}/threads /api/v1/reviews/{number}/verdict
       /api/v1/tasks/{id}/progress /api/v1/threads/{id}/replies /api/v1/work]
     json["components"]["securitySchemes"]["agentToken"]["scheme"].should eq "bearer"

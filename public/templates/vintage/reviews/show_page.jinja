@@ -17,6 +17,7 @@
     </p>
   </div>
   <div class="review-actions">
+  {% if threads.drafts | length > 0 %}<a class="btn large" href="#pending" data-command="Send pending comments">{{ threads.pending }}</a>{% endif %}
   {% if threads.instruct %}<a class="btn agent large{% if intent.shown and intent.findings | length > 0 %} lead{% endif %}" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
   {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
   </div>
@@ -24,7 +25,7 @@
 <nav class="review-tabs" aria-label="On this page">
   <a href="#intent">Intent</a>
   {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
-  <a href="#threads">Threads{% if threads.open > 0 %} <span class="count">{{ threads.open }}</span>{% endif %}</a>
+  <a href="#threads" id="open-threads">{% if threads.open > 0 %}<span class="count">{{ threads.open }}</span> open {% if threads.open == 1 %}thread{% else %}threads{% endif %}{% else %}Threads{% endif %}</a>
   {% if approval.shown %}<a href="#approval">Approval</a>{% endif %}
   {% if landing.shown %}<a href="#landing">Landing</a>{% endif %}
   <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
@@ -72,7 +73,9 @@
           {% endfor %}
         </ul>
         <p class="muted">Checked by rules against the review's words and the classifier's tags. Say what the change does, or split it.</p>
-        {% if threads.instruct %}
+        {% if intent.sent.shown %}
+        <p class="mismatch-sent" role="status"><span class="dot agent" aria-hidden="true"></span>Sent to {{ threads.agent }} {{ intent.sent.ago }}. <a class="link" href="{{ intent.sent.href }}">Open the thread</a></p>
+        {% elif threads.instruct %}
         <details class="reveal">
           <summary class="btn small agent">Instruct {{ threads.agent }} to fix the description or the diff</summary>
           <form class="reveal-body col gap-8" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
@@ -231,9 +234,56 @@
 
     <section class="panel threads" id="threads" aria-labelledby="threads-title" data-live="threads">
       <div class="panel-head"><h2 class="h2" id="threads-title">Threads</h2>
-        <span class="muted">{% if threads.items | length == 0 %}None yet{% else %}{{ threads.open }} open{% if threads.resolved > 0 %} · {{ threads.resolved }} resolved{% endif %}{% endif %}</span></div>
-      {% for th in threads.items %}
-      <article class="thread{% if not th.open %} is-resolved{% endif %}{% if th.task.working %} is-working{% endif %}{% if th.stuck != "" %} is-stuck{% endif %}" id="thread-{{ th.id }}" data-at="{{ th.row }}" tabindex="-1" aria-label="Thread on {{ th.where }}">
+        <span class="muted">{% if threads.items | length == 0 %}None yet{% else %}{{ threads.open }} open{% if threads.resolved > 0 %} · {{ threads.resolved }} resolved{% endif %}{% endif %}</span>
+        {% if threads.items | length > 1 %}<span class="row gap-8 fold-all" data-with-js hidden><button class="btn small" type="button" data-fold-all="close" data-command="Collapse all threads">Collapse all</button><button class="btn small" type="button" data-fold-all="open" data-command="Expand all threads">Expand all</button></span>{% endif %}</div>
+      {% if threads.drafts | length > 0 %}
+      <div class="pending" id="pending">
+        <div class="pending-head"><span class="chip pending-chip">Pending</span><span class="strong">{{ threads.pending }}</span><span class="muted">Only you see {% if threads.drafts | length == 1 %}it{% else %}them{% endif %} until you send.</span></div>
+        {% for d in threads.drafts %}
+        <article class="thread draft" id="draft-{{ d.id }}" data-at="{{ d.row }}" aria-label="Pending comment on {{ d.where }}">
+          <div class="thread-part">
+            <p class="row gap-8 wrap"><span class="chip pending-chip">Pending</span><span class="mono strong">{{ d.where }}</span>{% if d.revision != "" %}<span class="muted">in {{ d.revision }}</span>{% endif %}</p>
+            <div class="comment-body">{{ d.body }}</div>
+          </div>
+          <footer class="thread-part thread-actions">
+            <details class="reply">
+              <summary class="btn small">Edit</summary>
+              <form class="col gap-8" action="{{ d.action }}" method="post">{{ csrf_tag | safe }}
+                <label class="sr-only" for="draft-body-{{ d.id }}">Pending comment</label>
+                <textarea class="textarea" id="draft-body-{{ d.id }}" name="body" rows="3" required maxlength="10000">{{ d.body }}</textarea>
+                <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Save</button></div>
+              </form>
+            </details>
+            <form action="{{ d.action }}/discard" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">Discard</button></form>
+          </footer>
+        </article>
+        {% endfor %}
+        <form class="pending-send col gap-8" action="{{ threads.batch }}" method="post">{{ csrf_tag | safe }}
+          <input type="hidden" name="revision" value="{{ threads.revision }}">
+          <div class="field"><label for="batch-summary">Summary <span class="muted">(optional)</span></label><textarea class="textarea" id="batch-summary" name="summary" rows="2" maxlength="10000" placeholder="What you think of the change as a whole"></textarea></div>
+          <div class="row gap-8 wrap">
+            {% if threads.instruct %}<button class="btn small agent" type="submit" name="action" value="agent" data-command="Send pending comments to {{ threads.agent }}">Send to {{ threads.agent }}</button>{% endif %}
+            <button class="btn small{% if not threads.instruct %} primary{% endif %}" type="submit" name="action" value="post">Post comments</button>
+            <button class="btn small danger" type="submit" name="action" value="discard">Discard all</button>
+          </div>
+          {% if threads.instruct %}<p class="muted">{{ threads.agent }} gets all of them in one piece of work and answers with one revision.</p>{% endif %}
+        </form>
+      </div>
+      {% endif %}
+      {% for group in threads.groups %}
+      {% if group.batch %}
+      <details class="batch" id="batch-{{ group.id }}" data-fold{% if group.open %} open{% endif %}>
+        <summary class="batch-head"><span class="fold-mark" aria-hidden="true"></span><span class="strong">Review by {{ group.author }}</span><span class="muted">{{ group.count }}{% if group.sent != "" %} · {{ group.sent }}{% endif %} · {{ group.ago }}</span></summary>
+      {% endif %}
+      {% for th in group.items %}
+      <details class="thread{% if not th.open %} is-resolved{% endif %}{% if th.task.working %} is-working{% endif %}{% if th.stuck != "" %} is-stuck{% endif %}" id="thread-{{ th.id }}" data-at="{{ th.row }}" data-fold tabindex="-1" aria-label="Thread on {{ th.where }}"{% if th.expanded %} open{% endif %}>
+        <summary class="thread-part thread-fold">
+          <span class="fold-mark" aria-hidden="true"></span>
+          <span class="mono strong">{{ th.where }}</span>
+          <span class="muted">{{ th.author }}</span>
+          <span class="fold-line clip">{{ th.summary }}</span>
+          <span class="fold-meta muted">{% if th.replies != "" %}{{ th.replies }} · {% endif %}{% if not th.open %}resolved{% elif th.stuck != "" %}needs a person{% elif th.task.working %}{{ threads.agent }} is working{% elif th.task.state == "queued" %}waiting for {{ threads.agent }}{% elif th.task.state == "done" %}answered{% elif th.outdated %}outdated{% else %}open{% endif %}</span>
+        </summary>
         <header class="thread-part thread-head{% if th.open and not th.outdated %} plain{% endif %}">
           <p class="row gap-8 wrap">
             {% if th.here or th.path == "" %}<span class="mono strong">{{ th.where }}</span>{% else %}<a class="link mono" href="{{ th.href }}">{{ th.where }}</a>{% endif %}
@@ -245,12 +295,22 @@
           {% if th.snippet != "" %}<code class="thread-snippet">{{ th.snippet }}</code>{% endif %}
         </header>
         {% for c in th.comments %}
-        <div class="thread-part comment">
+        <div class="thread-part comment{% if c.deleted_by != "" %} is-deleted{% endif %}" id="comment-{{ c.id }}">
+          {% if c.deleted_by != "" %}
+          <p class="muted">Deleted by {{ c.deleted_by }}</p>
+          {% else %}
           <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
           <div class="comment-main">
             <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% if c.reviewer %}<span class="chip quiet">Reviewer</span>{% endif %}{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
             <div class="comment-body">{{ c.body }}</div>
+            {% if c.delete != "" %}
+            <details class="comment-delete">
+              <summary class="link">Delete</summary>
+              <form class="row gap-8 wrap" action="{{ c.delete }}" method="post">{{ csrf_tag | safe }}<span class="muted">Delete this comment? Its text is erased.</span><button class="btn small danger" type="submit">Delete comment</button></form>
+            </details>
+            {% endif %}
           </div>
+          {% endif %}
         </div>
         {% endfor %}
         {% if th.task.state != "" %}
@@ -268,7 +328,9 @@
           </details>
           {% if th.can_resolve %}<form action="{{ th.action }}/{% if th.open %}resolve{% else %}reopen{% endif %}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">{% if th.open %}Resolve{% else %}Reopen{% endif %}</button></form>{% endif %}
         </footer>
-      </article>
+      </details>
+      {% endfor %}
+      {% if group.batch %}</details>{% endif %}
       {% endfor %}
       {% if threads.compose %}
       <details class="thread-new">
@@ -282,7 +344,7 @@
           </div>
           {% endif %}
           <div class="field"><label for="thread-body">Comment</label><textarea class="textarea" id="thread-body" name="body" rows="3" required maxlength="10000"></textarea></div>
-          <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}</div>
+          <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="submit" name="mode" value="draft">Add to batch</button></div>
           <p class="muted" data-with-js hidden>To comment on one line, click its line number in the diff.</p>
         </form>
       </details>
@@ -407,22 +469,6 @@
       </div>
     </section>
     {% endif %}
-    <section class="panel" id="thread-list" aria-label="Thread list">
-      <div class="panel-head"><h2 class="h2" id="thread-list-title">Threads</h2>{% if threads.open > 0 %}<span class="count">{{ threads.open }}</span>{% endif %}</div>
-      {% if threads.items | length > 0 %}
-      <div class="list">
-        {% for th in threads.items %}
-        <a class="item thread-link" href="#thread-{{ th.id }}">
-          <span class="dot {% if not th.open %}ok{% elif th.stuck != "" %}hi{% elif th.task.working %}agent{% else %}hollow{% endif %}" aria-hidden="true"></span>
-          <span class="col gap-4 grow"><span class="clip">{{ th.summary }}</span>
-            <span class="muted clip"><span class="mono">{{ th.where }}</span> · {{ th.author }}{% if not th.open %} · resolved{% elif th.stuck != "" %} · needs a person{% elif th.task.working %} · {{ threads.agent }} is working{% elif th.outdated %} · outdated{% endif %}</span></span>
-        </a>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p class="panel-text muted">Nobody has commented yet.</p>
-      {% endif %}
-    </section>
     <section class="panel" id="revisions" aria-labelledby="revisions-title">
       <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
       <div class="list">
@@ -485,7 +531,7 @@
     <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="path"><input type="hidden" name="side"><input type="hidden" name="line">
     <div class="thread-part">
       <label class="col gap-8"><span class="mono muted" data-where></span><textarea class="textarea" name="body" rows="3" required maxlength="10000"></textarea></label>
-      <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="button" data-cancel>Cancel</button></div>
+      <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="submit" name="mode" value="draft">Add to batch</button><button class="btn small" type="button" data-cancel>Cancel</button></div>
     </div>
   </form>
 </template>

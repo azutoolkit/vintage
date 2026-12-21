@@ -17,9 +17,12 @@ module Vintage
 
       if instruct && (refusal = Agents::Tasks.refusal(review, thread, access.write?(repository)))
         Session.session.flash["error"] = refusal
+      elsif instruct && (again = Agents::Tasks.repeat(review, create_request.body))
+        Session.session.flash["error"] = Agents::Tasks.repeated(review, again)
       else
         begin
           Threads::Open.new.reply(review, thread, Reviews::Author.user(user), create_request.body, instruct)
+          Session.session.flash["notice"] = "Sent to #{review.author_name}. #{Agents::Tasks.waiting(review)}" if instruct
         rescue ex : Threads::Refused
           Session.session.flash["error"] = ex.message || "The reply was not saved."
         end

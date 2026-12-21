@@ -5,7 +5,7 @@ require "../spec_helper"
 # The tools agents knew before they moved onto the endpoints: the same names, taking the same arguments.
 private TOOLS = {
   "vintage_list_repositories"   => [] of String,
-  "vintage_submit_changeset"    => %w[repository head title intent why base claims review answers proof],
+  "vintage_submit_changeset"    => %w[repository head title intent why base claims review answers batch proof],
   "vintage_get_review_feedback" => %w[review],
   "vintage_wait_for_work"       => %w[wait_seconds],
   "vintage_report_progress"     => %w[task message failed],
@@ -14,6 +14,7 @@ private TOOLS = {
   "vintage_get_review_diff"     => %w[review path],
   "vintage_open_thread"         => %w[review body path line side],
   "vintage_give_verdict"        => %w[review verdict summary head task],
+  "vintage_delete_comment"      => %w[comment],
 }
 
 private def setup : {Agent, String}
@@ -80,7 +81,7 @@ describe "MCP at /mcp" do
     ask(token, "resources/list")[1]["error"]["code"].should eq -32601
   end
 
-  it "lists the ten tools under the names and arguments agents already use" do
+  it "lists the eleven tools under the names and arguments agents already use" do
     _agent, token = setup
     tools = ask(token, "tools/list")[1]["result"]["tools"].as_a
 
@@ -98,7 +99,9 @@ describe "MCP at /mcp" do
       (schema["required"]?.try(&.as_a.map(&.as_s)) || [] of String).each { |required| properties.has_key?(required).should be_true }
       tool["annotations"]["openWorldHint"].should eq false
       # Left out, a client takes a tool that writes for a destructive one and asks before every call.
-      tool["annotations"]["destructiveHint"].should eq false unless tool["annotations"]["readOnlyHint"] == true
+      # Deleting a comment erases its text: that one says so.
+      destructive = name == "vintage_delete_comment"
+      tool["annotations"]["destructiveHint"].should eq destructive unless tool["annotations"]["readOnlyHint"] == true
     end
     by_name = tools.to_h { |tool| {tool["name"].as_s, tool} }
     by_name["vintage_get_review_feedback"]["annotations"]["readOnlyHint"].should eq true

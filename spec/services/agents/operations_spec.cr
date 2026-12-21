@@ -202,7 +202,7 @@ describe Vintage::Agents::Operations do
     instruct(world, review)
     task = world.operations.work.task.not_nil!
 
-    expect_raises(Vintage::Agents::Refused, /`answers` needs `review`/) do
+    expect_raises(Vintage::Agents::Refused, /`answers` and `batch` need `review`/) do
       world.operations.submit("acme/platform", "work", "Another", answers: [task.id])
     end
     expect_raises(Vintage::Agents::Missing, "There is no task 999 for you") { world.operations.submit(head: "work", review: 1, answers: [999_i64]) }

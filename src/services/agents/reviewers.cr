@@ -144,12 +144,7 @@ module Vintage
       def self.cancel(review : Review, task : AgentTask, by : String) : Nil
         raise Refused.new("That is not a review of #{review.label}.") unless task.review? && task.review_id == review.id
         raise Refused.new("#{task.state.capitalize} reviews cannot be withdrawn.") unless task.live?
-        task.state = AgentTask::FAILED
-        task.failure = "Withdrawn by @#{by}."
-        task.finished_at = Time.utc
-        task.save!
-        Live.work(task.agent_id)
-        Live.review(review, "task")
+        Tasks.withdraw(task, by)
       end
 
       # Who asked, in words: "@ana" or "rule “agent-reviewed”".

@@ -44,6 +44,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     timestamp :claimed_at, null: true
     timestamp :finished_at, null: true
     text :requested_by, null: true
+    bigint :batch_id, null: true
     timestamps
     index [:agent_id, :state], name: "idx_agent_tasks_agent_state"
     index [:review_id]
@@ -161,6 +162,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     bigint :agent_id, null: true
     text :body
     boolean :instruction, default: "false"
+    text :deleted_by, null: true
     timestamps
     index [:thread_id, :id], name: "idx_comments_thread"
     index [:thread_id]
@@ -173,6 +175,25 @@ VintageDB = Azu::CQL.schema :vintage_db do
     bigint :version, unique: true
     text :created_at, null: true
     text :updated_at, null: true
+  end
+
+  table :draft_comments do
+    primary :id, Int64
+    bigint :review_id
+    bigint :revision_id
+    bigint :user_id
+    text :path, null: true
+    text :side, default: "'new'::character varying"
+    integer :line, null: true
+    text :body
+    timestamps
+    index [:review_id]
+    index [:review_id, :user_id], name: "idx_draft_comments_review_user"
+    index [:revision_id]
+    index [:user_id]
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+    foreign_key [:user_id], references: :users, references_columns: [:id], on_delete: :cascade
   end
 
   table :identities do
@@ -328,6 +349,20 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:organization_id], references: :organizations, references_columns: [:id], on_delete: :cascade
   end
 
+  table :review_batches do
+    primary :id, Int64
+    bigint :review_id
+    text :author_name
+    bigint :author_user_id, null: true
+    boolean :to_agent, default: "false"
+    text :summary, null: true
+    integer :comments_count, default: "0"
+    timestamps
+    index [:review_id], name: "idx_review_batches_review"
+    index [:review_id]
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
   table :reviews do
     primary :id, Int64
     bigint :organization_id
@@ -475,6 +510,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     bigint :agent_id, null: true
     text :resolved_by, null: true
     integer :comments_count, default: "0"
+    bigint :batch_id, null: true
     timestamps
     index [:review_id]
     index [:review_id, :state], name: "idx_threads_review_state"

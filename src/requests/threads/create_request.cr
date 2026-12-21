@@ -8,7 +8,7 @@ module Vintage
     getter side : String = "new"
     getter line : String = ""
     getter body : String = ""
-    # `instruct` hands the comment to the review's agent as work to do.
+    # `instruct` hands the comment to the review's agent as work to do; `draft` keeps it for the author's batch.
     getter mode : String = ""
 
     validate revision, size: 1..9

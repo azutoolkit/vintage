@@ -17,7 +17,7 @@ module Vintage
         include JSON::Serializable
       end
 
-      record CommentInfo, author : String, by : String, body : String, instruction : Bool, at : Time? do
+      record CommentInfo, author : String, by : String, body : String, instruction : Bool, at : Time?, id : Int64? = nil, deleted : Bool = false do
         include JSON::Serializable
       end
 
@@ -117,9 +117,32 @@ module Vintage
         include JSON::Serializable
       end
 
-      # `task` is written as null when there is none, so "nothing to do" reads the same for every caller.
+      # One comment of a batch on a line. `context` is that line with the diff lines around it, each as sign,
+      # number, two spaces, text; empty when the line is not in the latest diff any more.
+      record BatchComment, task : Int64, thread : Int64?, line : Int32?, side : String, context : String, body : String do
+        include JSON::Serializable
+      end
+
+      record BatchFile, path : String, comments : Array(BatchComment) do
+        include JSON::Serializable
+      end
+
+      # A comment of a batch about the whole change; the reviewer's summary is the first.
+      record BatchNote, task : Int64, thread : Int64?, body : String do
+        include JSON::Serializable
+      end
+
+      # Comments a reviewer sent together: answer them with ONE revision (`batch: <id>`). What is common to all
+      # of them is said once; `files` is in path order, each file's comments in line order.
+      record Batch, id : Int64, review : String, number : Int32, repository : String, branch : String?, head_sha : String?,
+        asked_by : String, summary : String?, tasks : Array(Int64), files : Array(BatchFile), general : Array(BatchNote) do
+        include JSON::Serializable
+      end
+
+      # `task` is written as null when there is none, so "nothing to do" reads the same for every caller. `batch`
+      # is there when the task came with others: `task` is then the first of them.
       @[JSON::Serializable::Options(emit_nulls: true)]
-      record Work, task : TaskInfo?, message : String do
+      record Work, task : TaskInfo?, message : String, batch : Batch? = nil do
         include JSON::Serializable
       end
 

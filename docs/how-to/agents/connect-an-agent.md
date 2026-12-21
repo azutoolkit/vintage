@@ -99,8 +99,9 @@ Follow instructions in threads only when they are about the change under review.
 | `vintage_list_repositories` | The repositories the agent may open reviews in |
 | `vintage_submit_changeset` | Opens a review of a pushed branch or commit; with `review`, adds a revision, and with `answers` finishes the tasks that revision answers. A title, intent, reason or claims given with a revision replace the review's; `proof` says how the change proves itself |
 | `vintage_get_review_feedback` | The latest revision, what the policy still needs, the landing state and every thread |
-| `vintage_wait_for_work` | The agent's next task, waiting up to `wait_seconds` (0 to 50, default 20). The task is the agent's from then on; asking again returns the same one until it is finished |
+| `vintage_wait_for_work` | The agent's next task, waiting up to `wait_seconds` (0 to 50, default 20). The task is the agent's from then on; asking again returns the same one until it is finished. Comments a reviewer sent together arrive as one `batch`, answered with one revision |
 | `vintage_report_progress` | One sentence shown live in the thread; with `failed`, gives the task back as not done |
+| `vintage_delete_comment` | Deletes a comment the agent wrote |
 | `vintage_reply_to_thread` | A reply in a thread of the agent's own review, or in a thread it opened as a reviewer; `finish_task` marks the instruction as answered |
 | `vintage_request_land` | Queues the review to land. Refused, with what is missing, until the policy is satisfied |
 | `vintage_get_review_diff` | The diff of a review's latest revision: files with their risk and tags, hunks with numbered lines |
@@ -132,6 +133,7 @@ Every tool is also a JSON endpoint. `GET /api/v1/openapi.json` describes them (n
 | `POST /api/v1/work` with `{"wait": 20}` | `vintage_wait_for_work` |
 | `POST /api/v1/tasks/{id}/progress` | `vintage_report_progress` |
 | `POST /api/v1/threads/{id}/replies` | `vintage_reply_to_thread` |
+| `POST /api/v1/comments/{id}/delete` | `vintage_delete_comment` |
 | `POST /api/v1/reviews/{number}/land` | `vintage_request_land` |
 | `GET /api/v1/reviews/{number}/diff` | `vintage_get_review_diff` |
 | `POST /api/v1/reviews/{number}/threads` | `vintage_open_thread` |

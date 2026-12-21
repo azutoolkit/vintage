@@ -13,6 +13,12 @@ module Vintage
         "#{comment.author_name} #{verb} on #{review.label}: #{title(review)}."
       end
 
+      def self.batch(review : Review, batch : ReviewBatch) : String
+        count = batch.comments_count == 1 ? "1 comment" : "#{batch.comments_count} comments"
+        sent = batch.to_agent ? " and sent them to #{review.author_name}" : ""
+        "#{batch.author_name} left #{count} on #{review.label}#{sent}: #{title(review)}."
+      end
+
       def self.did_not_land(review : Review, reason : String) : String
         "#{review.label} did not land. #{reason}"
       end

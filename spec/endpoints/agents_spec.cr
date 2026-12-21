@@ -157,14 +157,14 @@ describe "Settings, Agents" do
     Vintage::Threads::Open.new.call(review, Revision.first!, Fixtures.author(owner), "Undo this", instruct: true)
     client = Web.signed_in_as(owner)
 
-    Web.get(client, "/acme/reviews/1").body.should contain "refactor-bot has not connected yet. It picks this up when it does."
+    Web.get(client, "/acme/reviews/1").body.should contain "refactor-bot has not connected yet. It picks this up when it connects: an agent gets its work when it calls vintage_wait_for_work."
 
     Agent.where(id: agent.id.not_nil!).update_all(last_seen_at: Time.utc)
     Web.get(client, "/acme/reviews/1").body.should contain "Waiting for refactor-bot to pick this up."
 
     Agent.where(id: agent.id.not_nil!).update_all(last_seen_at: 3.hours.ago)
     offline = Web.get(client, "/acme/reviews/1").body
-    offline.should contain "refactor-bot is offline. It picks this up when it connects."
+    offline.should contain "refactor-bot is offline. It picks this up when it connects: an agent gets its work when it calls vintage_wait_for_work."
     offline.should contain "Last call"
 
     Vintage::Agents::Registry.revoke(agent, "@owner")

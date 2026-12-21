@@ -43,6 +43,14 @@ module Vintage
       end
     end
 
+    # Someone sent their comments together: told once, not once per comment.
+    def self.batch(review : Review, batch : ReviewBatch) : Nil
+      quietly(COMMENT) do
+        event = Event.new(review.organization_id, COMMENT, "batch:#{batch.id}", Lines.batch(review, batch))
+        tell(event, [Recipients.owner(review)].compact, review: review, actor: Recipients.person(batch.author_user_id))
+      end
+    end
+
     def self.did_not_land(review : Review, entry : LandingEntry, reason : String) : Nil
       quietly(DID_NOT_LAND) do
         event = Event.new(review.organization_id, DID_NOT_LAND, "#{DID_NOT_LAND}:#{entry.id}", Lines.did_not_land(review, reason))

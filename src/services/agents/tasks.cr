@@ -25,16 +25,45 @@ module Vintage
         nil
       end
 
+      # The instruction on `review` the agent has not answered that says exactly `text`, if any. Sending the same
+      # words again would only queue the same work twice.
+      def self.repeat(review : Review, text : String) : AgentTask?
+        said = Threads::Open.clean(text)
+        AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::INSTRUCTION, state: [AgentTask::QUEUED, AgentTask::CLAIMED])
+          .all.find { |task| task.instruction == said }
+      rescue Threads::Refused
+        nil
+      end
+
+      def self.repeated(review : Review, task : AgentTask) : String
+        "#{review.author_name} already has this instruction and has not answered it yet#{task.thread_id.try { |id| " (thread #{id})" }}."
+      end
+
+      # Where the agent stands with work it has been sent and not picked up: connected, offline, never seen,
+      # or revoked. The thread and the notice after sending say the same sentence.
+      def self.waiting(review : Review) : String
+        name = review.author_name
+        agent = review.agent_id.try { |id| Agent.find?(id) }
+        return "Waiting for #{name} to pick this up." unless agent
+        return "#{name} cannot pick this up: its token was revoked. An owner gives it a new one under Settings, Agents." unless agent.active?
+        return "#{name} has not connected yet. #{ASKS}" unless agent.last_seen_at
+        agent.online? ? "Waiting for #{name} to pick this up." : "#{name} is offline. #{ASKS}"
+      end
+
+      ASKS = "It picks this up when it connects: an agent gets its work when it calls vintage_wait_for_work."
+
       def self.rounds(thread_id : Int64) : Int32
         AgentTask.where(thread_id: thread_id).count.to_i
       end
 
       # Queues the instruction in `comment` for the review's agent. Call `refusal` first.
-      def self.request(review : Review, thread : ReviewThread, comment : Comment) : AgentTask
+      def self.request(review : Review, thread : ReviewThread, comment : Comment, batch : ReviewBatch? = nil) : AgentTask
         agent = review.agent_id || raise Threads::Refused.new("#{review.label} was not opened by an agent")
         task = AgentTask.new(review.organization_id, review.id.not_nil!, agent, comment.body)
         task.thread_id = thread.id
         task.comment_id = comment.id
+        task.batch_id = batch.try(&.id)
+        task.requested_by = comment.author_name
         task.round = rounds(thread.id.not_nil!) + 1
         task.save!
         task
@@ -60,14 +89,21 @@ module Vintage
         task
       end
 
-      # Hands the agent its oldest waiting task, marked as picked up. Two calls never get the same task.
+      # Hands the agent its oldest waiting task, marked as picked up, with every other task of the batch it came
+      # in (`batch`). Two calls never get the same task.
       def self.claim(agent_id : Int64) : AgentTask?
         id = VintageDB.exec_query do |connection|
           connection.query_one?(<<-SQL, AgentTask::CLAIMED, agent_id, AgentTask::QUEUED, as: Int64)
-            UPDATE agent_tasks SET state = $1, claimed_at = now(), updated_at = now()
-            WHERE id = (SELECT id FROM agent_tasks WHERE agent_id = $2 AND state = $3
-                        ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING id
+            WITH first AS (
+              SELECT id, batch_id FROM agent_tasks WHERE agent_id = $2 AND state = $3
+              ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+            ), taken AS (
+              UPDATE agent_tasks SET state = $1, claimed_at = now(), updated_at = now()
+              WHERE state = $3 AND agent_id = $2
+                AND (id = (SELECT id FROM first) OR batch_id = (SELECT batch_id FROM first))
+              RETURNING id
+            )
+            SELECT min(id) FROM taken HAVING count(*) > 0
             SQL
         end
         task = id.try { |found| AgentTask.find?(found) }
@@ -75,11 +111,33 @@ module Vintage
         task
       end
 
-      # A status line from the agent, shown in the thread while it works.
+      # The tasks an agent holds together: those of `task`'s batch it has picked up, in order. Just `task`
+      # when it came alone.
+      def self.batch(task : AgentTask) : Array(AgentTask)
+        id = task.batch_id || return [task]
+        AgentTask.where(batch_id: id, agent_id: task.agent_id, state: AgentTask::CLAIMED).order(id: :asc).all
+      end
+
+      # A status line from the agent, shown in the thread while it works: in every thread of a batch.
       def self.progress(task : AgentTask, line : String) : Nil
         return unless task.state == AgentTask::CLAIMED
-        task.progress = line.gsub(/\s+/, " ").strip[0, PROGRESS_MAX]
+        text = line.gsub(/\s+/, " ").strip[0, PROGRESS_MAX]
+        batch(task).each do |held|
+          held.progress = text
+          held.save!
+        end
+        tell(task)
+      end
+
+      # A person takes back work the agent has not finished. An agent that had picked it up is not handed it
+      # again, and learns it on its next call.
+      def self.withdraw(task : AgentTask, by : String) : Nil
+        return unless task.live?
+        task.state = AgentTask::FAILED
+        task.failure = "Withdrawn by @#{by}."
+        task.finished_at = Time.utc
         task.save!
+        Live.work(task.agent_id)
         tell(task)
       end
 

@@ -83,6 +83,8 @@ module Vintage
       getter review : Int32? = nil
       @[Azu::Doc("Task ids from `vintage_wait_for_work` that this revision answers. Needs `review`.")]
       getter answers : Array(Int64) = [] of Int64
+      @[Azu::Doc("The id of a batch from `vintage_wait_for_work` that this revision answers: every comment of it at once. Needs `review`.")]
+      getter batch : Int64? = nil
       # Missing: the review keeps what it said about its proof. Null: no proof any more.
       @[Azu::Doc("How the change proves itself; Vintage then runs the repository's CI to check it. A fix: `{\"kind\": \"fix\", \"tests\": [...]}` names the test files this change adds or changes that show the bug. CI must fail on the base branch with only those files and pass with the whole change. A refactor: `{\"kind\": \"refactor\"}` changes no test, and CI must pass with it. Every later revision is proved with it too; null stops proving. Leave it out to keep what the review says.")]
       @[JSON::Field(presence: true)]
@@ -119,6 +121,14 @@ module Vintage
       getter failed : Bool = false
 
       validate message, size: 1..2000
+    end
+
+    struct DeleteCommentRequest
+      include Azu::Request
+
+      # The comment in the path (`/api/v1/comments/:id/delete`), declared so that the MCP tool describes it.
+      @[Azu::Doc("The comment id.")]
+      getter id : Int64 = 0
     end
 
     struct ReplyRequest
