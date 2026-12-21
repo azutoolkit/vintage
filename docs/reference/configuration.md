@@ -61,6 +61,12 @@ over the stored values only when it names the whole app: every one of the first 
 | `GITHUB_URL` | GitHub Enterprise Server: its web address. Default `https://github.com` |
 | `GITHUB_API_URL` | GitHub Enterprise Server: its API address. Default `https://api.github.com` |
 
+## Agents
+
+| Variable | Default | For |
+| --- | --- | --- |
+| `AGENT_TASK_QUIET_MINUTES` | `30` | How long an agent may hold a task without a word. The first silence puts the task back in the queue, the second fails it and tells the agent's supervisor. Give the web process and the worker the same value: a watch keeps the time of the process that started it (the one the agent called) |
+
 ## The server
 
 | Variable | Default | For |

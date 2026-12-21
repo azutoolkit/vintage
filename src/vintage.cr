@@ -9,6 +9,8 @@ require "azu"
 require "azu/dev"
 # MCP tools from the /api/v1 endpoints (`mcp_tool`), served at /mcp by Mcp.handler.
 require "azu/mcp"
+# Durable runs (JoobQ workflows in Redis): the watch of an agent's task and the build of a proof.
+require "azu/runs"
 require "./initializers/**"
 # Only the schema: src/db/seed.cr would run on every boot, and `azu db:migrate` requires the migrations itself.
 require "./db/schema"

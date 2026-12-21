@@ -84,13 +84,13 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/semantic/` | The classifier: tags per hunk and a risk per file and revision (`Semantic::VERSION` changes when its answers do) |
 | `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
 | `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line); deriving, classifying and judging a revision |
-| `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one) |
+| `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one), `Quiet` (work an agent went silent on) and `Watch` (the `agent-task` run that asks it) |
 | `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert`, `Bisect` (finds the commit a failing default branch started with and opens its revert) |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1`, built on Azu's `Azu::Handler::AgentGate` (`AgentGate.build`); `Agents::Principal` is an `Azu::Auth::Agent` and `Agents::Token` an `Azu::Auth::AgentToken` with the `vtg_` prefix |
-| `src/services/proofs/` | Proof-carrying changes: `Proofs` (a review's declaration, starting a revision's proof), `Build` (the commits, `Mirror#overlay`), `Step` (deciding from the checks), `Words` |
+| `src/services/proofs/` | Proof-carrying changes: `Proofs` (a review's declaration, starting a revision's proof), `Build` (the commits, `Mirror#overlay`), `Step` (deciding from the checks), `Words`, `Run` (the `proof` run on azu/runs that builds one) |
 | `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
@@ -157,6 +157,11 @@ Read it there instead of answering from memory: these libraries change between r
   poller and the check webhook). It pushes commits unchanged as `vintage/landing/bisect-<id>-<commit>` and removes
   them, runs once per failing commit, and opens the culprit's revert through `Revert#open_found`: it never moves a
   branch itself.
+- Work an agent holds without a word is taken back only by `Agents::Quiet` (`check`, asked by the `agent-task` run
+  of each claim, `Agents::Watch`): once back to the queue, a second time failed with `Quiet::REASON` and
+  `Notify.agent_stuck`. A batch is held, watched and taken back together. Durable work of several steps is a run
+  on azu/runs (`Runs.define`, started with an id of its own so a repeat does nothing), not a JoobQ job; the specs
+  run none (`Background.inline?`), except those that start a runs worker against Redis in a namespace of their own.
 - A proof is decided only by `Proofs::Step` (`Step.finish`, a conditional update on a live proof), from what CI
   said about its commits. Its commits are pushed only as `vintage/landing/proof-<review>-<revision>-with|without`
   (they run on CI's landing pattern) and unpublished once it is decided. A revision has at most one proof; starting
@@ -232,6 +237,9 @@ shards build
 ```
 
 All three must pass. If a command fails, report its output; do not skip or delete the failing spec.
+On Ubuntu 26.04 (binutils 2.46) link with lld, as CI and the image do: `apt-get install lld` and
+`export CC="cc -fuse-ld=lld"`. Its `ld` turns the `@` in Crystal's symbol names into symbol versions, and a binary with
+more than 32767 of them dies at start with "undefined symbol: environ".
 
 A change to landing (`src/services/landing/`, the queue, checks, the mirror's push) also runs the simulation:
 
