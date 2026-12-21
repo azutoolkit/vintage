@@ -18,6 +18,7 @@
 ### Install
 
 * [Deploy with Docker](how-to/install/deploy-with-docker.md)
+* [Deploy on Render](how-to/install/deploy-on-render.md)
 * [Create the GitHub App](how-to/install/create-the-github-app.md)
 * [Trust your network's certificates](how-to/install/trust-network-certificates.md)
 

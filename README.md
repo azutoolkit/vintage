@@ -60,6 +60,7 @@ GitHub App.
 - On your own computer first, against the real GitHub, in about twenty minutes:
   [The first installation](docs/tutorials/first-installation.md).
 - On a server: [Deploy with Docker](docs/how-to/install/deploy-with-docker.md).
+- On Render, from the Blueprint in `render.yaml`: [Deploy on Render](docs/how-to/install/deploy-on-render.md).
 - On a network that re-signs HTTPS (the build stops at "certificate signer not trusted"):
   [Trust your network's certificates](docs/how-to/install/trust-network-certificates.md).
 

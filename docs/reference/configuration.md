@@ -28,7 +28,7 @@ Production and staging refuse to start without these. Elsewhere a missing one is
 
 | Variable | For |
 | --- | --- |
-| `APP_URL` | The public address of this Vintage, without a trailing slash: links, the GitHub App's callback and webhook addresses, the address agents connect to (`<APP_URL>/mcp`). Default `http://localhost:4000` |
+| `APP_URL` | The public address of this Vintage, without a trailing slash: links, the GitHub App's callback and webhook addresses, the address agents connect to (`<APP_URL>/mcp`). Unset or empty: `RENDER_EXTERNAL_URL`, which Render sets on a web service, else `http://localhost:4000` |
 | `CSRF_SECRET` | Signs the tokens in forms |
 | `SESSION_SECRET` | Encrypts the session cookie |
 | `SPARK_SECRET` | Signs the join token of live components |

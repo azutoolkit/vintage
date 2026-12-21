@@ -6,6 +6,7 @@ module Vintage
       "web"     => "serve HTTP (the default)",
       "worker"  => "run the background jobs and the landing queues",
       "migrate" => "apply the pending database migrations, then exit",
+      "all"     => "migrate, then run web and worker together (one container)",
       "version" => "print the version",
     }
 
@@ -30,6 +31,43 @@ module Vintage
       pending = migrator.pending_migrations.size
       migrator.up
       Log.info { pending.zero? ? "The database is up to date." : "Applied #{pending} migrations." }
+    end
+
+    # For a host that gives one container one disk (the web process and the worker must share the mirrors):
+    # applies the migrations, then runs `web` and `worker` as children of this process. Returns the exit status.
+    def self.all(program : String = Process.executable_path || "./vintage") : Int32
+      migrated = Process.run(program, ["migrate"], output: :inherit, error: :inherit)
+      return 1 unless migrated.success?
+      supervise([{program, ["worker"]}, {program, ["web"]}])
+    end
+
+    # Runs the commands side by side until one ends, then stops the others: a half-running Vintage looks alive
+    # and does nothing, so the container ends and its host starts it again. A termination signal is passed on
+    # to every child, and each gets the time to finish what it holds. 0 only after such a signal.
+    def self.supervise(commands : Array({String, Array(String)})) : Int32
+      children = commands.map { |(program, arguments)| Process.new(program, arguments, output: :inherit, error: :inherit) }
+      asked = false
+      ended = ::Channel(Process::Status).new(children.size)
+      children.each { |child| spawn { ended.send child.wait } }
+      Process.on_terminate do
+        asked = true
+        stop children
+      end
+      first = ended.receive
+      Log.error { "A process ended (#{first.exit_code? || "signal"}); stopping the others." } unless asked
+      stop children
+      (children.size - 1).times { ended.receive }
+      asked ? 0 : 1
+    ensure
+      Process.restore_interrupts!
+    end
+
+    private def self.stop(children : Array(Process)) : Nil
+      children.each do |child|
+        child.terminate unless child.terminated?
+      rescue RuntimeError
+        # It ended in between.
+      end
     end
 
     def self.usage : String

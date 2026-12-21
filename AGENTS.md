@@ -69,7 +69,8 @@ Read it there instead of answering from memory: these libraries change between r
 | Path | Holds |
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
-| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage web`, `vintage worker`, `vintage migrate` (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage web`, `vintage worker`, `vintage migrate`, `vintage all` (migrate, then web and worker as children: `Processes.supervise`) (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `render.yaml` | The Render Blueprint: one web service running `vintage all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
 | `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
