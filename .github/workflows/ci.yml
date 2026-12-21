@@ -38,6 +38,11 @@ jobs:
       # The service's throwaway password, not a secret: the database lives for this job only.
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/vintage_test_db
       REDIS_URL: redis://redis:6379/0
+      # Crystal links with -rdynamic, and the image's linker (binutils 2.46) turns the text after the "@" of each
+      # exported Crystal symbol into a symbol version. A binary holds at most 32767 of those: the spec binary passed
+      # that, and then stops at start with "symbol lookup error: undefined symbol: environ, version ...". These
+      # binaries carry debug information, which is what backtraces read, so they need no exported symbols.
+      CRYSTAL_OPTS: --link-flags=-Wl,--no-export-dynamic
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
