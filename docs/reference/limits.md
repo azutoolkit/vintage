@@ -79,6 +79,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | One wait for work | 50 seconds |
 | Instructions per thread | 3; then a person takes it |
 | Pending comments per person per review | 50 |
+| Text drawn as Markdown | 60,000 characters; longer text is drawn plain |
 | Diff lines of context with a batch comment | 3 either side |
 | Repairs per review after a failed landing | 3 |
 | Repairs per review after a failed proof | 3, counted apart from landing's |

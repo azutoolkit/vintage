@@ -89,6 +89,20 @@ was written on and is marked "Outdated", with the line it was about.
 On a review an agent opened, a comment can be sent as an instruction:
 [Instruct an agent](instruct-an-agent.md).
 
+## Descriptions and comments are Markdown
+
+What a change says it does, why, and every comment are drawn as GitHub draws Markdown: headings, bold and
+italic, lists and task lists, links, inline code and code blocks, quotes, tables and strikethrough. A line
+break you type is a line break on the page.
+
+Three things differ from GitHub, on purpose:
+
+- An image is shown as a link with its description. Opening a review loads nothing from another site.
+- HTML written into the text is shown as text, never run.
+- A link goes only to a web address or a mail address; anything else is plain text.
+
+Claims, what the intent check found and the model check's summary stay plain sentences.
+
 ## The page updates itself
 
 A new comment, an approval, a resolved thread or a revision that has been read appears without a reload. A part

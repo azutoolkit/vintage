@@ -40,6 +40,10 @@ shards:
     git: https://github.com/crystal-community/jwt.git
     version: 2.2.0
 
+  markd:
+    git: https://github.com/icyleaf/markd.git
+    version: 0.6.0
+
   openssl_ext:
     git: https://github.com/spider-gazelle/openssl_ext.git
     version: 2.11.0

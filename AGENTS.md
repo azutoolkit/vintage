@@ -111,9 +111,12 @@ Read it there instead of answering from memory: these libraries change between r
   Never a union of response types.
 - Input goes through a request struct and its `validate` rules before a service sees it.
 - Names follow `Vintage::<Plural>::<Action><Layer>` and the file path follows the name.
-- Templates autoescape. Use `| safe` only on HTML this application built itself (the CSRF tag, and the diff from
-  `Reviews::DiffHtml`, which escapes every line), never on a value that came from a user. Every form carries the
-  CSRF field.
+- Templates autoescape. Use `| safe` only on HTML this application built itself (the CSRF tag, the diff from
+  `Reviews::DiffHtml`, which escapes every line, and `Vintage::Markdown.html`), never on a value that came from a
+  user. Every form carries the CSRF field.
+- Text a person or an agent wrote that is drawn as rich text (a review's intent and why, a comment, a pending
+  comment) goes through `Vintage::Markdown.html` and is wrapped in `class="md"`: raw HTML in it is shown as
+  text, a link goes only to `http(s)` or `mailto`, an image is a link. Nothing else turns authored text into HTML.
 - In a template only `false`, `0`, `nil` and undefined are false: an empty list or string is true, so test
   `list | length > 0` and `text != ""`. Do not name a loop variable `t`: it hides the `t()` translation helper.
 - Git runs only through `Vintage::Git::Command` (argument arrays, a clean environment, a timeout and an output cap)

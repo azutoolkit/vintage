@@ -35,6 +35,11 @@ dependencies:
     github: azutoolkit/session
     version: ~> 1.1
 
+  # Markdown for review descriptions and comments (Vintage::Markdown is the only caller).
+  markd:
+    github: icyleaf/markd
+    version: ~> 0.6.0
+
   # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh);
   # azu/runs needs 0.9, where JoobQ Pro (the workflows) ships in this shard
   joobq:
