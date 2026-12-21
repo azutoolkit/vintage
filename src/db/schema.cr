@@ -525,6 +525,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :login, null: true
     text :name, null: true
     text :avatar_url, null: true
+    text :diff_view, default: "'unified'::character varying"
     timestamps
     index [:github_id], unique: true
   end

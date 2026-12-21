@@ -11,6 +11,13 @@ module Vintage
     # Set by the page script when it refreshes parts of an open page.
     getter live : String = ""
 
+    # `split` or `unified`: how to draw the diff. Kept as the person's choice.
+    getter view : String = ""
+    # Show who last changed the lines of this file (its id).
+    getter blame : String = ""
+
+    validate view, size: 0..7
+    validate blame, size: 0..18
     validate rev, size: 0..9
     validate from, size: 0..9
     validate file, size: 0..18

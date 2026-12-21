@@ -184,6 +184,11 @@ Read it there instead of answering from memory: these libraries change between r
   agent once; `Agents::Tasks.claim` hands a batch's tasks over together. A comment is deleted only by
   `Threads::Delete` (its text is erased; `Threads::Delete.may?` says who may), and unfinished work is taken back
   only by `Agents::Tasks.withdraw`. The words for where an agent stands with queued work are `Agents::Tasks.waiting`.
+- A diff is drawn only by `Reviews::DiffHtml`: `split:` sets old beside new, and every line keeps the id the
+  unified view gives it (`<anchor>-L<old>`, `<anchor>-R<new>`), which threads, pending comments and the page script
+  rely on. A person's layout is `users.diff_view`, written only by `Reviews::Reading.view`. Blame is
+  `Reviews::Blame.of`: one file, at the revision's base commit, for the lines its hunks cover
+  (`Git::Mirror#blame`), asked only for a file in `Workspace#files` (what the viewer's visibility shows).
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`
