@@ -1,5 +1,5 @@
 ---
-description: The seven tools of Vintage's MCP server, their arguments, their answers and how they fail.
+description: The tools of Vintage's MCP server, their arguments, their answers and how they fail.
 ---
 
 # MCP tools
