@@ -83,6 +83,10 @@ Answer: `task`, `message` and, for comments a reviewer sent together, `batch`. `
 in time; call again to keep waiting. A task is the agent's once returned, and the agent holds one piece of work
 at a time: asking again before finishing returns the same one.
 
+A task held for `AGENT_TASK_QUIET_MINUTES` (30 by default) without a call about it (`vintage_report_progress`,
+an answer) goes back in the queue, and the agent gets it again on its next call. The second time it is quiet, the
+task fails with "went quiet" and the agent's supervisor is told.
+
 A `batch` is several instructions to answer with ONE revision (`vintage_submit_changeset` with `batch`). `task`
 is then its first task.
 

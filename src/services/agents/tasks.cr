@@ -107,7 +107,10 @@ module Vintage
             SQL
         end
         task = id.try { |found| AgentTask.find?(found) }
-        task.try { |found| tell(found) }
+        task.try do |found|
+          tell(found)
+          Background.watch_task(found)
+        end
         task
       end
 
@@ -151,13 +154,16 @@ module Vintage
         tell(task)
       end
 
-      def self.fail(task : AgentTask, reason : String) : Nil
+      # The agent could not do it (or went quiet twice, `Quiet`). The supervisor is told once: `notify: false` for
+      # the other tasks of a batch that failed together.
+      def self.fail(task : AgentTask, reason : String, notify : Bool = true) : Nil
         return unless task.live?
         task.state = AgentTask::FAILED
         task.failure = reason.gsub(/\s+/, " ").strip[0, PROGRESS_MAX]
         task.finished_at = Time.utc
         task.save!
         tell(task)
+        return unless notify
         Review.find?(task.review_id).try { |review| Notify.agent_stuck(review, task) }
       end
 

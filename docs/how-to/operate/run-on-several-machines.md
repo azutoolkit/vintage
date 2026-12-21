@@ -34,6 +34,7 @@ The limits on agents' calls and on wrong tokens are counted per web process unle
 | A review's pull request | Written by one process at a time |
 | A webhook delivery | Stored once by its delivery id, handled once |
 | Handing a task to an agent | Two calls never get the same task |
+| Watching a task an agent holds, building a proof | A run on azu/runs (`agent-task-<task>-<n>`, `proof-<proof>`), kept in Redis: started once by its id, picked up by any worker, and carried on by another when one stops. `azu runs:list` lists them |
 
 ## Live updates
 
