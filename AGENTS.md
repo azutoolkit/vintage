@@ -69,8 +69,10 @@ Read it there instead of answering from memory: these libraries change between r
 | Path | Holds |
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
-| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate` (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate`, `vintage-server all` (migrate, then web and worker as children: `Processes.supervise`) (`src/server.cr` and `src/worker.cr` start the first two in development) |
 | `src/cli.cr`, `src/cli/` | The `vintage` command-line client: `Cli.run` (commands and options), `Http` (the one place it talks to a server), `Render` (text output), `Workdir` (what the Git directory says) |
+| `render.yaml` | The Render Blueprint: one web service running `vintage-server all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
+| `deploy/render-joobqui.yaml` | A second, optional Render Blueprint: the JoobQUI console on the same Redis, with a database of its own (`docs/how-to/operate/watch-the-jobs.md`) |
 | `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |

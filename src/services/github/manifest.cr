@@ -19,7 +19,7 @@ module Vintage
       EVENTS = %w[check_run check_suite status push pull_request repository membership organization team]
 
       def self.app_url : String
-        ENV.fetch("APP_URL", "http://localhost:4000").rstrip('/')
+        Address.base
       end
 
       # Whether GitHub can deliver webhooks to `APP_URL`: not to this computer's own name, a private network

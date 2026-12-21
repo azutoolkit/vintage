@@ -1,0 +1,69 @@
+# Vintage on Render: one web service (web and worker in one container, sharing the disk that holds the Git
+# mirrors), PostgreSQL and Key Value. docs/how-to/install/deploy-on-render.md
+#
+# This file names no account and holds no value that is secret: every secret is generated in the Render account
+# of whoever applies it, and stays there. Keep it so (spec/render_blueprint_spec.cr checks): a secret is
+# `generateValue: true` or `sync: false`, never a `value`.
+services:
+  - type: web
+    name: vintage
+    runtime: docker
+    plan: starter
+    region: oregon
+    # Migrates, then runs `vintage-server web` and `vintage-server worker` side by side. A Render disk belongs to one service,
+    # and both processes must see the same mirrors, so they share this container.
+    dockerCommand: ./vintage-server all
+    healthCheckPath: /health
+    # A push is deployed once its checks (CI) passed.
+    autoDeployTrigger: checksPass
+    disk:
+      name: mirrors
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      # APP_URL is left out: Vintage uses the address Render gives the service (RENDER_EXTERNAL_URL).
+      # Set APP_URL in the dashboard when you add a custom domain.
+      - key: CRYSTAL_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vintage-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: vintage-queue
+          property: connectionString
+      - key: THROTTLE_STORE
+        value: redis
+      - key: CSRF_SECRET
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SPARK_SECRET
+        generateValue: true
+      - key: SOCIAL_AUTH_SECRET
+        generateValue: true
+      # Seals the GitHub App's key in the database. Changing it makes the stored secrets unreadable.
+      - key: VINTAGE_SECRETS_KEY
+        generateValue: true
+      # <address>/setup asks for this once. Delete the variable when the GitHub App exists.
+      - key: VINTAGE_SETUP_CODE
+        generateValue: true
+
+  # Job queues, live updates, rate limits. Queued jobs must never be evicted.
+  - type: keyvalue
+    name: vintage-queue
+    plan: starter
+    region: oregon
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: vintage-db
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: vintage
+    user: vintage
+    ipAllowList: []
