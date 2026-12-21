@@ -96,6 +96,7 @@ of the page you are typing in is left alone until you are done.
 
 ## See also
 
+- [Read a diff](read-a-diff.md): one column or two, and blame
 - [Approve a change](approve-a-change.md)
 - [Keyboard shortcuts](../../reference/keyboard-shortcuts.md)
 - [Risk ordering](../../explanation/risk-ordering.md)

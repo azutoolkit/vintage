@@ -11,6 +11,8 @@ class User
   property login : String?
   property name : String?
   property avatar_url : String?
+  # `unified` or `split`: how this person reads diffs.
+  property diff_view : String = "unified"
   property created_at : Time?
   property updated_at : Time?
 
