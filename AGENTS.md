@@ -189,6 +189,10 @@ Read it there instead of answering from memory: these libraries change between r
   rely on. A person's layout is `users.diff_view`, written only by `Reviews::Reading.view`. Blame is
   `Reviews::Blame.of`: one file, at the revision's base commit, for the lines its hunks cover
   (`Git::Mirror#blame`), asked only for a file in `Workspace#files` (what the viewer's visibility shows).
+- Code is searched only by `Search::Code.run` (`Git::Mirror#grep`, the one command whose path is a glob, checked by
+  `Mirror.glob?`). The caller hands it repositories it has already checked (`Access#readable` for a person,
+  `Agents::Registry.repositories` for an agent) and the viewer's `Repositories::Visibility`; a hidden file is left
+  out and never counted. A query is text unless the caller asks for a regular expression.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

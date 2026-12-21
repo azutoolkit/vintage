@@ -84,6 +84,25 @@ module Vintage
 
       # One line of a hunk: `kind` is `+`, `-` or ` `; `old` and `new` its numbers on each side (null on the side it
       # is not on). A thread is opened on `new` (side `new`) or on `old` (side `old`).
+      # `match` is false for the line before or after a matching one.
+      record SearchLine, line : Int32, text : String, match : Bool do
+        include JSON::Serializable
+      end
+
+      record SearchFile, path : String, lines : Array(SearchLine) do
+        include JSON::Serializable
+      end
+
+      # `cut`: more lines match than are listed. `problem`: why this repository has no answer.
+      record SearchRepository, repository : String, commit : String, matches : Int32, cut : Bool, problem : String?,
+        files : Array(SearchFile) do
+        include JSON::Serializable
+      end
+
+      record Search, query : String, matches : Int32, repositories : Array(SearchRepository), not_searched : Array(String) do
+        include JSON::Serializable
+      end
+
       record DiffLine, kind : String, old : Int32?, new : Int32?, text : String do
         include JSON::Serializable
       end

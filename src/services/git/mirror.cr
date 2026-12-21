@@ -49,6 +49,20 @@ module Vintage
         end
       end
 
+      # One line `grep` found: a matching line (`match`) or a line next to one.
+      record Grepped, path : String, line : Int32, text : String, match : Bool = true do
+        # Reads `git grep -n --null` on a commit: `<commit>:<path>\0<line>\0<text>`, groups parted by `--`.
+        def self.parse(output : String, sha : String) : Array(Grepped)
+          prefix = "#{sha}:"
+          output.each_line.compact_map do |row|
+            parts = row.split('\0', 3)
+            number = parts[1]?.try(&.to_i?)
+            path = parts[0].lchop?(prefix)
+            path && number && parts.size == 3 ? new(path, number, parts[2]) : nil
+          end.to_a
+        end
+      end
+
       def initialize(@path : String)
       end
 
@@ -233,6 +247,38 @@ module Vintage
         ranges.each { |from, to| args << "-L" << "#{from},#{to}" }
         output = git(args + [sha, "--", path], allow: [0, 128], limit: BLAME_LIMIT)
         Blamed.parse(output)
+      end
+
+      # The lines of the files at commit `sha` that match `pattern`, each with one line before and after it.
+      # `pattern` is searched as it is written unless `regex` (an extended regular expression); `glob` keeps
+      # the search to matching paths. At most `per_file` matching lines are taken from one file. Raises
+      # `BadPattern` for an expression Git cannot read, `TooLarge` past `limit` bytes.
+      def grep(sha : String, pattern : String, regex : Bool = false, ignore_case : Bool = true, word : Bool = false,
+               glob : String = "", per_file : Int32 = 50, timeout : Time::Span = 5.seconds, limit : Int32 = 1_048_576) : Array(Grepped)
+        return [] of Grepped unless Git.sha?(sha) && !pattern.empty? && !pattern.includes?('\0') && !pattern.includes?('\n')
+        return [] of Grepped unless Mirror.glob?(glob)
+        args = ["grep", "-n", "-I", "--null", "--full-name", regex ? "-E" : "-F", "--max-count", per_file.to_s]
+        args << "-i" if ignore_case
+        args << "-w" if word
+        tail = ["-e", pattern, sha, "--"]
+        tail << glob unless glob.empty?
+        # Every other command reads a path literally; here the one path is a glob, checked by `glob?`.
+        env = {"GIT_LITERAL_PATHSPECS" => "0", "GIT_GLOB_PATHSPECS" => "1"}
+        matched = git(args + tail, env: env, allow: [0, 1], timeout: timeout, limit: limit)
+        return [] of Grepped if matched.empty?
+        hits = Grepped.parse(matched, sha).map { |row| {row.path, row.line} }.to_set
+        Grepped.parse(git(args + ["-C", "1"] + tail, env: env, allow: [0, 1], timeout: timeout, limit: limit), sha).map do |row|
+          row.copy_with(match: hits.includes?({row.path, row.line}))
+        end
+      rescue ex : Error
+        raise ex if ex.is_a?(TooLarge) || !regex || !ex.detail.includes?("-e option")
+        raise BadPattern.new("That is not a valid regular expression", ex.detail)
+      end
+
+      # Whether `glob` can be a path filter: empty, or a pattern that cannot be read as an option or as
+      # pathspec magic.
+      def self.glob?(glob : String) : Bool
+        glob.empty? || !(glob.starts_with?('-') || glob.starts_with?(':') || glob.includes?('\0') || glob.includes?('\n') || glob.bytesize > 300)
       end
 
       # The last `count` commits reachable from `sha` along first parents, newest first.

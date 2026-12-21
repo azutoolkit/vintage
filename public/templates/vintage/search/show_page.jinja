@@ -1,0 +1,59 @@
+{% extends "app_layout.jinja" %}
+{% block title %}{% if q != "" %}{{ q }} · {% endif %}Search · {{ org.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="col gap-4">
+    <h1 class="h1">Search code</h1>
+    <p class="lead">{% if review %}In <a class="link" href="{{ review.href }}">{{ review.label }}</a> {{ review.title }}, as the change leaves the code.{% else %}The default branch of every repository you can read.{% endif %}</p>
+  </div>
+</div>
+<div class="col gap-16">
+  <form class="panel search-form" method="get" action="{{ action }}" role="search">
+    <div class="panel-body col gap-12">
+      <div class="row gap-8 wrap">
+        <label class="sr-only" for="search-q">Search for</label>
+        <input class="input grow" id="search-q" type="search" name="q" value="{{ q }}" placeholder="Text to find" minlength="2" maxlength="200" required autofocus>
+        <button class="btn primary" type="submit">Search</button>
+      </div>
+      <div class="row gap-12 wrap search-filters">
+        {% if review %}<input type="hidden" name="review" value="{{ review.number }}">
+        {% else %}
+        <label class="field-inline"><span class="muted">Repository</span>
+          <select class="select" name="repo">
+            <option value="">All</option>
+            {% for name in repositories %}<option value="{{ name }}"{% if name == repo %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label class="field-inline grow"><span class="muted">Path</span>
+          <input class="input mono grow" type="text" name="path" value="{{ path }}" placeholder="src/**/*.rb" maxlength="300">
+        </label>
+        <label class="check-inline"><input type="checkbox" name="exact" value="1"{% if exact %} checked{% endif %}> Match case</label>
+        <label class="check-inline"><input type="checkbox" name="word" value="1"{% if word %} checked{% endif %}> Whole word</label>
+        <label class="check-inline"><input type="checkbox" name="regex" value="1"{% if regex %} checked{% endif %}> Regular expression</label>
+      </div>
+    </div>
+  </form>
+
+  {% if refusal != "" %}
+  <p class="note" role="status">{{ refusal }}</p>
+  {% elif searched %}
+  <p class="muted" role="status" id="search-summary">{{ summary }}{% if left_out | length > 0 %} · Not searched (more than 20 repositories): <span class="mono">{{ left_out | join(", ") }}</span>. Choose a repository to search it.{% endif %}</p>
+  {% for r in results %}
+  <section class="panel search-result" aria-label="{{ r.name }}">
+    <div class="panel-head"><h2 class="h2 mono">{{ r.name }}</h2>
+      <span class="muted">{% if r.problem != "" %}{{ r.problem }}{% else %}{{ r.matches }} {% if r.matches == 1 %}line{% else %}lines{% endif %}{% if r.cut %}, the first of more{% endif %} · {% if r.at != "" %}<span class="mono">{{ r.at }}</span> at {% endif %}<span class="mono">{{ r.sha }}</span>{% if r.at != "" and r.fetched != "" %} · fetched {{ r.fetched }}{% endif %}{% endif %}</span></div>
+    {% for f in r.files %}
+    <div class="found-file" data-row>
+      <div class="file-head"><span class="mono path">{% if f.href != "" %}<a href="{{ f.href }}">{% endif %}<span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span>{% if f.href != "" %}</a>{% endif %}</span><span class="file-meta">{{ f.hits }} {% if f.hits == 1 %}line{% else %}lines{% endif %}</span></div>
+      {{ f.html | safe }}
+    </div>
+    {% endfor %}
+    {% if r.cut %}<p class="file-note">More lines match here than are shown. Search for something longer, or add a path filter.</p>{% endif %}
+  </section>
+  {% endfor %}
+  {% else %}
+  <p class="muted">Finds text as it is written. Turn on <span class="strong">Regular expression</span> for patterns such as <span class="mono">retry(Policy|Delay)</span>.</p>
+  {% endif %}
+</div>
+{% endblock %}

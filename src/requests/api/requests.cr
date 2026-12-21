@@ -145,6 +145,30 @@ module Vintage
       validate body, max_bytes: 40_000
     end
 
+    # A code search (`/api/v1/search`).
+    struct SearchRequest
+      include Azu::Request
+
+      @[Azu::Doc("The text to find, 2 to 200 characters on one line. Found as written unless `regex` is true.")]
+      getter query : String = ""
+      @[Azu::Doc("`owner/name`: search only this repository. Left out, every repository you were given is searched.")]
+      getter repository : String = ""
+      @[Azu::Doc("A glob that keeps the search to matching paths, such as `src/**/*.rb`.")]
+      getter path : String = ""
+      @[Azu::Doc("A review's number (V-12 is 12): search its repository as the review's latest revision leaves it, not the default branch.")]
+      getter review : Int32? = nil
+      @[Azu::Doc("Read `query` as an extended regular expression.")]
+      getter regex : Bool = false
+      @[Azu::Doc("Match upper and lower case exactly. Off, case is ignored.")]
+      getter match_case : Bool = false
+      @[Azu::Doc("Match whole words only.")]
+      getter word : Bool = false
+
+      validate query, size: 0..1000
+      validate repository, size: 0..200
+      validate path, size: 0..400
+    end
+
     # The diff of a review (`/api/v1/reviews/:number/diff`).
     struct DiffRequest
       include Azu::Request
