@@ -52,6 +52,7 @@ the page shows the revision as being read and updates itself when the worker is 
 | Process a webhook | Handles one stored delivery, once |
 | Derive a revision | Fetches the mirror, stores the diff, tags it, works out what the policy needs |
 | Land a repository | Steps one repository's landing queue |
+| Check invariants | Where an owner switched it on: has the organization's model read a revision against `INVARIANTS.md`. The only job that calls a model provider |
 | Mirror a pull request | Brings a review's pull request and status up to date |
 
 A job that fails is tried again by the queue. Beside the jobs, the worker looks at every landing queue every 20

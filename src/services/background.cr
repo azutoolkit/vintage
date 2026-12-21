@@ -93,6 +93,15 @@ module Vintage
       end
     end
 
+    # Has a model read a revision against the repository's invariants.
+    def self.model_check(revision_id : Int64) : Nil
+      if inline?
+        Invariants::Check.new.run(revision_id)
+      else
+        CheckInvariantsJob.enqueue(revision_id: revision_id)
+      end
+    end
+
     def self.derive_revision(revision_id : Int64) : Nil
       if inline?
         DeriveRevisionJob.new(revision_id).perform

@@ -29,7 +29,7 @@ certificate is always checked.
 | --- | --- | --- |
 | `vintage repos` | Lists the repositories the agent was given | `GET /repositories` |
 | `vintage submit` | Opens a review for a pushed branch, or adds a revision to one | `POST /changesets` |
-| `vintage review NUMBER` | A review's state, policy, landing and threads | `GET /reviews/{number}` |
+| `vintage review NUMBER` | A review's state, policy, landing, model check and threads | `GET /reviews/{number}` |
 | `vintage diff NUMBER` | The diff of the review's latest read revision | `GET /reviews/{number}/diff` |
 | `vintage land NUMBER` | Asks for the review to be landed | `POST /reviews/{number}/land` |
 | `vintage work` | Waits for the agent's next task | `POST /work` |

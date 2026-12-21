@@ -63,7 +63,17 @@ module Vintage
           review.base_ref, review.source_ref, review.author_name, url(review),
           latest.try { |revision| revision_info(revision) }, policy(review, repository, revisions), landing(review, repository), threads(review, repository),
           review.pull_number.try { |pull| PullRequests.url(repository, pull) }, proof_info(review, latest), trust_info(review, latest),
-          verdicts(review, revisions), intent_info(review, repository, revisions))
+          verdicts(review, revisions), intent_info(review, repository, revisions), model_info(review, repository, revisions))
+      end
+
+      private def model_info(review : Review, repository : Repository, revisions : Array(Revision)) : Views::ModelCheckInfo?
+        target = Reviews::Standing.target(revisions) || return
+        check = Invariants.of(target) || return
+        sight = visibility.on(review)
+        findings = Invariants.findings(check).select { |found| sight.visible?(repository, found.path.presence) }
+          .map { |found| Views::ModelFinding.new(found.invariant, found.path, found.line, found.severity, sight.scrub(repository, found.sentence)) }
+        Views::ModelCheckInfo.new(target.label, check.state, check.reason, check.model,
+          check.summary.try { |text| sight.scrub(repository, text) }, findings)
       end
 
       private def intent_info(review : Review, repository : Repository, revisions : Array(Revision)) : Views::IntentInfo?

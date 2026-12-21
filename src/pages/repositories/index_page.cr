@@ -15,6 +15,7 @@ module Vintage
         "synced_at"        => @organization.synced_at,
         "suspended"        => @organization.state == Organization::SUSPENDED,
         "installation_url" => installation_url,
+        "model"            => model,
       })
     end
 
@@ -42,6 +43,25 @@ module Vintage
         "action"       => "/#{@organization.slug}/settings/repositories/#{repository.name}/landing",
         "pulls"        => repository.pull_requests,
         "pulls_action" => "/#{@organization.slug}/settings/repositories/#{repository.name}/pull-requests",
+        "model"        => repository.model_check,
+        "model_action" => "/#{@organization.slug}/settings/repositories/#{repository.name}/model-check",
+      }
+    end
+
+    # The organization's model for the model check: which one, never its key.
+    private def model
+      shown = Invariants::Config.shown(@organization)
+      {
+        "set"       => !shown.nil?,
+        "provider"  => shown.try(&.[0].name) || "",
+        "name"      => shown.try(&.[1]) || "",
+        "error"     => (@admin ? Invariants::Config.last_error(@organization) : nil) || "",
+        "file"      => Invariants::FILE,
+        "action"    => "/#{@organization.slug}/settings/model-check",
+        "remove"    => "/#{@organization.slug}/settings/model-check/remove",
+        "providers" => Invariants::Providers::ALL.map { |provider|
+          {"id" => provider.id, "name" => provider.name, "model" => provider.default_model}
+        },
       }
     end
 

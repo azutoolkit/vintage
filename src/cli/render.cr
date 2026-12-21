@@ -50,6 +50,13 @@ module Vintage
         present(doc, "intent").try do |intent|
           list(intent, "findings").each { |finding| io.puts "Beyond what the review says: #{s(finding, "path")}: #{s(finding, "sentence")}" }
         end
+        present(doc, "model_check").try do |check|
+          io.puts "Model check (#{[s(check, "model"), s(check, "state")].reject(&.empty?).join(", ")}): #{s(check, "summary", s(check, "reason"))}"
+          list(check, "findings").each do |finding|
+            where = s(finding, "path")
+            io.puts "  #{s(finding, "severity")}: #{where.empty? ? "" : "#{where}: "}#{s(finding, "sentence")}"
+          end
+        end
         list(doc, "agent_reviews").each do |verdict|
           io.puts "#{s(verdict, "agent")}: #{s(verdict, "verdict")} on v#{verdict["revision"]?} - #{s(verdict, "summary")}"
         end

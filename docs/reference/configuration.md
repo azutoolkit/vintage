@@ -117,6 +117,14 @@ Nothing to set in the environment. An organization's Slack channel is a setting 
 Notifications page, kept sealed with `VINTAGE_SECRETS_KEY` like the GitHub App's secrets. The worker runs the
 `notify` queue that posts to it. See [Get notified](../how-to/review/get-notified.md).
 
+## Model check
+
+Nothing to set in the environment. The provider, the model and the API key are a setting an organization's
+owners make under **Settings**, **Repositories**, **Model check**; the key is kept sealed with
+`VINTAGE_SECRETS_KEY`. The worker runs the `model-check` queue and must be able to reach the chosen provider
+over HTTPS: `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` or `api.x.ai`. See
+[Check changes against your invariants](../how-to/review/check-against-invariants.md).
+
 ## The Docker bundle only
 
 | Variable | Default | For |

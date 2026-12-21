@@ -49,6 +49,7 @@ module Vintage
         "landing"    => landing_data(base),
         "agents"     => agents_data(base),
         "proof"      => proof_data(selected),
+        "model"      => model_data(base, selected),
         "threads"    => threads_data(base, selected),
         "live"       => live_data(base, selected),
         "hidden"     => hidden_text,
@@ -386,6 +387,41 @@ module Vintage
 
     # The proof panel: what the change says proves it, and what CI said on the commits built for the revision
     # being read. Shown when the review declares a proof or the revision has one.
+    MODEL_HEADLINES = {"pending" => "Reading", "done" => "Read", "skipped" => "Not sent", "too_large" => "Too large",
+                       "refused" => "Declined", "failed" => "Did not finish"}
+
+    # What a model read in the selected revision against the repository's invariants. Shown only where the check
+    # ran or is running; it informs and decides nothing.
+    private def model_data(base : String, selected : Revision?)
+      check = selected.try { |revision| Invariants.of(revision) }
+      return {"shown" => false} unless selected && check
+      anchors = @view.stored.to_h { |shown| {shown.change.path, shown.anchor} }
+      findings = Invariants.findings(check).select { |found| @view.visibility.visible?(@view.repository, found.path.presence) }.map do |found|
+        anchor = anchors[found.path]?
+        {
+          "severity"  => found.severity,
+          "high"      => found.severity == "high",
+          "invariant" => found.invariant,
+          "sentence"  => seen(found.sentence),
+          "path"      => found.path,
+          "where"     => found.line > 0 ? "#{found.path}:#{found.line}" : found.path,
+          "href"      => anchor ? "#{base}?rev=#{selected.number}##{anchor}" : "",
+        }
+      end
+      {
+        "shown"    => true,
+        "state"    => check.state,
+        "headline" => MODEL_HEADLINES[check.state]? || check.state,
+        "label"    => selected.label,
+        "by"       => check.model || check.provider || "a model",
+        "file"     => Invariants::FILE,
+        "summary"  => check.summary.try { |text| seen(text) } || "",
+        "reason"   => check.reason || "",
+        "findings" => findings,
+        "left_out" => check.files_left_out > 0 ? "#{check.files_left_out} #{check.files_left_out == 1 ? "file was" : "files were"} not sent: the organization hides #{check.files_left_out == 1 ? "it" : "them"} from some people." : "",
+      }
+    end
+
     private def proof_data(selected : Revision?)
       declared = Proofs.declared(@view.review)
       proof = selected.try { |revision| Proofs.of(revision) }

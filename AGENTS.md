@@ -94,6 +94,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1`, built on Azu's `Azu::Handler::AgentGate` (`AgentGate.build`); `Agents::Principal` is an `Azu::Auth::Agent` and `Agents::Token` an `Azu::Auth::AgentToken` with the `vtg_` prefix |
 | `src/services/proofs/` | Proof-carrying changes: `Proofs` (a review's declaration, starting a revision's proof), `Build` (the commits, `Mirror#overlay`), `Step` (deciding from the checks), `Words`, `Run` (the `proof` run on azu/runs that builds one) |
 | `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences |
+| `src/services/invariants/` | The model check: `Check` (one revision read against `INVARIANTS.md`), `Config` (provider, model, sealed key), `Prompt`, `Client` with the `Anthropic` and `ChatCompletions` requests |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
@@ -201,6 +202,14 @@ Read it there instead of answering from memory: these libraries change between r
   `Mirror.glob?`). The caller hands it repositories it has already checked (`Access#readable` for a person,
   `Agents::Registry.repositories` for an agent) and the viewer's `Repositories::Visibility`; a hidden file is left
   out and never counted. A query is text unless the caller asks for a regular expression.
+- A model is asked only by `Invariants::Check`, through `Invariants::Client` (the specs install
+  `ModelRecorder`; nothing else opens a connection to a provider), for a repository whose `model_check` an owner
+  switched on, with the organization's own key (`Invariants::Config`, sealed; never logged, shown or put in an
+  error). It gets `INVARIANTS.md` at the base commit and the patch of the files `Visibility.nobody` sees, whole
+  or not at all. Its answer is untrusted text (`Invariants.reading` bounds it and drops what names a file that
+  was not sent) and decides nothing: no approval, trust, policy or landing reads an `InvariantCheck`. A provider
+  is a row of `Invariants::Providers` with a fixed host; an address is never typed. Claude's request follows
+  `Invariants::Anthropic` (no sampling settings, `stop_reason` read before the content).
 - The `vintage` command (`src/cli/`) requires the standard library and `src/version.cr` only: never Azu, a model
   or a service. A command is one existing route of `/api/v1` and sends what the user gave, nothing derived; a
   new route gets its command, a row in `docs/reference/cli.md` and a line in `spec/cli/cli_spec.cr`. The token
@@ -250,6 +259,10 @@ crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim && bin/landing_sim
 ```
 
 A failing seed is fixed in Vintage with a spec that fails without the fix, never by loosening a rule in `sim/support/rules.cr`.
+
+CI builds with `CRYSTAL_OPTS=--link-flags=-Wl,--no-export-dynamic` (`.github/workflows/ci.yml` says why): with the
+image's linker a program that exports more than 32,767 symbols containing an `@` links and then fails at start
+with "symbol lookup error". If a binary built in `crystallang/crystal` does that, this is the cause.
 
 The specs need PostgreSQL and Redis running. `spec/support/web.cr` has one test client for the whole run:
 `Web.signed_in_as(user)` signs that same client in as someone else, so call it again to act as an earlier person.
