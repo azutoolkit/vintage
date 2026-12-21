@@ -51,7 +51,12 @@ jobs:
       - name: Build
         run: shards build
       - name: Migrate the test database
-        run: bin/vintage migrate
+        run: bin/vintage-server migrate
+      - name: The command-line client runs on its own
+        run: |
+          bin/vintage version
+          status=0; bin/vintage repos 2> /dev/null || status=$?
+          if [ "$status" -ne 2 ]; then echo "vintage repos without an address should exit 2 (got $status)"; exit 1; fi
       - name: Run specs
         run: crystal spec
       # docs/contributing/simulate-landing.md. The planted bug must be found, and landing as it is must keep the rules.

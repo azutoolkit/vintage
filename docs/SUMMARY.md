@@ -37,6 +37,7 @@
 
 * [Connect an agent](how-to/agents/connect-an-agent.md)
 * [Use the HTTP API](how-to/agents/use-the-http-api.md)
+* [Use the command line](how-to/agents/use-the-cli.md)
 * [Prove a change](how-to/agents/prove-a-change.md)
 
 ### Landing
@@ -65,6 +66,7 @@
 
 * [Configuration](reference/configuration.md)
 * [Commands](reference/commands.md)
+* [The vintage command](reference/cli.md)
 * [MCP tools](reference/mcp-tools.md)
 * [HTTP API](reference/http-api.md)
 * [Policy file](reference/policy-file.md)

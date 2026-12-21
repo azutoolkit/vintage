@@ -34,7 +34,7 @@ azu routes --json                      # the routes, exact (compiles the app)
 azu test                               # crystal spec (azu test --filter NAME runs matching examples)
 azu test --json                        # the counts and the failing examples as one JSON document
 crystal tool format --check src spec sim # formatting, as CI checks it
-shards build                           # compile to bin/vintage
+shards build                           # compile bin/vintage-server (the app) and bin/vintage (the CLI)
 ```
 
 ## Generating code
@@ -69,7 +69,8 @@ Read it there instead of answering from memory: these libraries change between r
 | Path | Holds |
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
-| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage web`, `vintage worker`, `vintage migrate` (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate` (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/cli.cr`, `src/cli/` | The `vintage` command-line client: `Cli.run` (commands and options), `Http` (the one place it talks to a server), `Render` (text output), `Workdir` (what the Git directory says) |
 | `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
@@ -193,6 +194,11 @@ Read it there instead of answering from memory: these libraries change between r
   `Mirror.glob?`). The caller hands it repositories it has already checked (`Access#readable` for a person,
   `Agents::Registry.repositories` for an agent) and the viewer's `Repositories::Visibility`; a hidden file is left
   out and never counted. A query is text unless the caller asks for a regular expression.
+- The `vintage` command (`src/cli/`) requires the standard library and `src/version.cr` only: never Azu, a model
+  or a service. A command is one existing route of `/api/v1` and sends what the user gave, nothing derived; a
+  new route gets its command, a row in `docs/reference/cli.md` and a line in `spec/cli/cli_spec.cr`. The token
+  comes from `VINTAGE_TOKEN` alone: never an option, a file or any output. There is no switch that turns
+  certificate checks off.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

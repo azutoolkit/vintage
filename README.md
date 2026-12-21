@@ -72,6 +72,7 @@ Everything is in [`docs/`](docs/README.md), listed in [`docs/SUMMARY.md`](docs/S
 | Understand the model | [How a change moves](docs/explanation/how-a-change-moves.md) |
 | Review and land a first change | [Review and land a change](docs/tutorials/review-and-land-a-change.md) |
 | Connect Claude Code or another agent | [Connect an agent](docs/how-to/agents/connect-an-agent.md), [MCP tools](docs/reference/mcp-tools.md) |
+| Drive reviews from a terminal or a script | [Use the command line](docs/how-to/agents/use-the-cli.md), [The `vintage` command](docs/reference/cli.md) |
 | Create or replace the GitHub App | [Create the GitHub App](docs/how-to/install/create-the-github-app.md), [The GitHub App](docs/reference/github-app.md) |
 | Turn on landing, and deal with a failure | [Turn on landing](docs/how-to/landing/turn-on-landing.md), [When a landing fails](docs/how-to/landing/when-a-landing-fails.md) |
 | Mirror reviews as pull requests | [Mirror reviews as pull requests](docs/how-to/pull-requests/mirror-reviews-as-pull-requests.md) |

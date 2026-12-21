@@ -75,7 +75,7 @@ Point your address at a TLS-terminating proxy in front of `127.0.0.1:4000`.
 | `redis` | job queues, live updates, rate limits | volume `queue` |
 | (shared by `web` and `worker`) | Git mirrors under `/data/mirrors` | volume `mirrors` |
 
-All three Vintage services are one image and one binary: `vintage web`, `vintage worker`, `vintage migrate`
+All three Vintage services are one image and one server binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate`
 ([Commands](../../reference/commands.md)). Without the worker nothing syncs, no revision is read and nothing
 lands.
 
