@@ -250,7 +250,8 @@ shards build
 All three must pass. If a command fails, report its output; do not skip or delete the failing spec.
 On Ubuntu 26.04 (binutils 2.46) link with lld, as CI and the image do: `apt-get install lld` and
 `export CC="cc -fuse-ld=lld"`. Its `ld` turns the `@` in Crystal's symbol names into symbol versions, and a binary with
-more than 32767 of them dies at start with "undefined symbol: environ".
+more than 32767 of them dies at start with "undefined symbol: environ" (`-Wl,--no-export-dynamic` does not avoid it).
+If a binary built in `crystallang/crystal` without lld does that, this is the cause.
 
 A change to landing (`src/services/landing/`, the queue, checks, the mirror's push) also runs the simulation:
 
@@ -259,10 +260,6 @@ crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim && bin/landing_sim
 ```
 
 A failing seed is fixed in Vintage with a spec that fails without the fix, never by loosening a rule in `sim/support/rules.cr`.
-
-CI builds with `CRYSTAL_OPTS=--link-flags=-Wl,--no-export-dynamic` (`.github/workflows/ci.yml` says why): with the
-image's linker a program that exports more than 32,767 symbols containing an `@` links and then fails at start
-with "symbol lookup error". If a binary built in `crystallang/crystal` does that, this is the cause.
 
 The specs need PostgreSQL and Redis running. `spec/support/web.cr` has one test client for the whole run:
 `Web.signed_in_as(user)` signs that same client in as someone else, so call it again to act as an earlier person.
