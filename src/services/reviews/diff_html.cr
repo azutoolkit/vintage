@@ -30,12 +30,54 @@ module Vintage
         end
       end
 
+      # The blame column: who last changed each old line. A run of lines from one commit names it once.
+      class Gutter
+        @last : String? = nil
+
+        def initialize(@lines : Hash(Int32, Blame::Line), @now : Time = Azu::Clock.now)
+        end
+
+        # A new hunk starts a new run: its first line always names its commit.
+        def reset : Nil
+          @last = nil
+        end
+
+        def cell(io : IO, old_no : Int32?) : Nil
+          line = old_no.try { |number| @lines[number]? }
+          unless line
+            io << %(<span class="b"></span>)
+            return
+          end
+          if line.sha == @last
+            io << %(<span class="b same"></span>)
+            return
+          end
+          @last = line.sha
+          io << %(<span class="b" title=")
+          HTML.escape(line.summary, io)
+          io << %(">)
+          if line.href.empty?
+            io << %(<span class="mono">) << line.sha[0, 7] << "</span>"
+          else
+            io << %(<a class="mono" href=") << line.href << %(">)
+            HTML.escape(line.review, io)
+            io << "</a>"
+          end
+          io << %(<span class="who">)
+          HTML.escape(line.author, io)
+          io << %(</span><span class="faint">) << Glance.ago(line.at, @now) << "</span></span>"
+        end
+      end
+
       # `anchor` prefixes the id of every row: `<anchor>-L<old line>` and `<anchor>-R<new line>`.
       # `language` colours the code (`Syntax.language(path)`); without one the lines are shown as they are.
+      # `split` draws old beside new; `blame` adds a column naming who last changed each old line.
       def self.hunks(hunks : Array(Diff::Hunk), anchor : String, stepper : Stepper? = nil,
-                     language : Syntax::Language? = nil) : String
+                     language : Syntax::Language? = nil, split : Bool = false,
+                     blame : Hash(Int32, Blame::Line)? = nil) : String
+        gutter = blame.try { |lines| Gutter.new(lines) }
         String.build do |io|
-          hunks.each { |hunk| hunk(io, hunk, anchor, stepper, language) }
+          hunks.each { |hunk| hunk(io, hunk, anchor, stepper, language, split, gutter) }
         end
       end
 
@@ -59,7 +101,8 @@ module Vintage
         end
       end
 
-      private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?) : Nil
+      private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?,
+                            split : Bool, gutter : Gutter?) : Nil
         step = stepper.try(&.take(hunk))
         io << %(<div class="hunk-head")
         io << %( id="risk-) << step << %(" data-risk tabindex="-1") if step
@@ -71,10 +114,84 @@ module Vintage
         end
         tags(io, hunk)
         step(io, stepper, step) if stepper && step
-        io << %(</div><div class="diff">)
+        gutter.try(&.reset)
         marks = marks(hunk.lines)
-        hunk.lines.each_with_index { |line, index| line(io, line, anchor, language, marks.try(&.[index]?)) }
+        if split
+          io << %(</div><div class="diff sides) << (gutter ? " blamed" : "") << %(">)
+          split(io, hunk.lines, anchor, language, marks, gutter)
+        else
+          io << %(</div><div class="diff) << (gutter ? " blamed" : "") << %(">)
+          hunk.lines.each_with_index { |line, index| line(io, line, anchor, language, marks.try(&.[index]?), gutter) }
+        end
         io << "</div>"
+      end
+
+      # Old beside new: a context line fills both halves; a run of removed lines sits beside the run of added
+      # lines that follows it, row by row, and the longer run leaves the other half empty.
+      private def self.split(io : IO, lines : Array(Diff::Line), anchor : String, language : Syntax::Language?,
+                             marks : Hash(Int32, Range(Int32, Int32))?, gutter : Gutter?) : Nil
+        index = 0
+        while index < lines.size
+          line = lines[index]
+          if line.kind.no_newline?
+            io << %(<div class="diff-line note"><span class="t">)
+            HTML.escape(line.text, io)
+            io << "</span></div>"
+            index += 1
+          elsif line.kind.context?
+            io << %(<div class="diff-row">)
+            half(io, line, true, anchor, language, nil, gutter)
+            half(io, line, false, anchor, language, nil, nil)
+            io << "</div>"
+            index += 1
+          else
+            removed = index
+            while index < lines.size && lines[index].kind.del?
+              index += 1
+            end
+            added = index
+            while index < lines.size && lines[index].kind.add?
+              index += 1
+            end
+            Math.max(added - removed, index - added).times do |offset|
+              left = removed + offset < added ? removed + offset : nil
+              right = added + offset < index ? added + offset : nil
+              io << %(<div class="diff-row">)
+              half(io, left.try { |at| lines[at] }, true, anchor, language, left.try { |at| marks.try(&.[at]?) }, gutter)
+              half(io, right.try { |at| lines[at] }, false, anchor, language, right.try { |at| marks.try(&.[at]?) }, nil)
+              io << "</div>"
+            end
+          end
+        end
+      end
+
+      # One half of a split row. The old half of a context line has no id: the line's id is on the new half,
+      # as in the unified view.
+      private def self.half(io : IO, line : Diff::Line?, old : Bool, anchor : String, language : Syntax::Language?,
+                            mark : Range(Int32, Int32)?, gutter : Gutter?) : Nil
+        unless line
+          io << %(<div class="diff-line none">)
+          gutter.try(&.cell(io, nil))
+          io << "</div>"
+          return
+        end
+        case line.kind
+        in .add?
+          io << %(<div class="diff-line add" id=") << anchor << "-R" << line.new_no << %(">)
+        in .del?
+          io << %(<div class="diff-line del" id=") << anchor << "-L" << line.old_no << %(">)
+        in .context?
+          io << %(<div class="diff-line")
+          io << %( id=") << anchor << "-R" << line.new_no << '"' unless old
+          io << '>'
+        in .no_newline?
+          io << %(<div class="diff-line note">)
+        end
+        gutter.try(&.cell(io, line.old_no))
+        io << %(<span class="n">) << (old ? line.old_no : line.new_no) << %(</span><span class="s">)
+        io << sign(line.kind) << %(</span><span class="t">)
+        code(io, line.text.to_slice, language, mark)
+        io << "</span></div>"
       end
 
       # Where a removed line was replaced by one added line, the part of each that differs, by line index.
@@ -106,7 +223,8 @@ module Vintage
         marks
       end
 
-      private def self.line(io : IO, line : Diff::Line, anchor : String, language : Syntax::Language?, mark : Range(Int32, Int32)?) : Nil
+      private def self.line(io : IO, line : Diff::Line, anchor : String, language : Syntax::Language?, mark : Range(Int32, Int32)?,
+                            gutter : Gutter? = nil) : Nil
         case line.kind
         in .add?
           io << %(<div class="diff-line add" id=") << anchor << "-R" << line.new_no << %(">)
@@ -117,6 +235,7 @@ module Vintage
         in .no_newline?
           io << %(<div class="diff-line note">)
         end
+        gutter.try(&.cell(io, line.kind.add? ? nil : line.old_no))
         io << %(<span class="n">) << line.old_no << %(</span><span class="n">) << line.new_no << %(</span><span class="s">)
         io << sign(line.kind) << %(</span><span class="t">)
         code(io, line.text.to_slice, line.kind.no_newline? ? nil : language, mark)

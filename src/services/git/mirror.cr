@@ -14,6 +14,41 @@ module Vintage
 
       getter path : String
 
+      BLAME_LIMIT = 4_194_304
+
+      # One line of a blame: the `line` number in the blamed file, and the commit that last changed it.
+      record Blamed, line : Int32, sha : String, author : String, at : Time?, summary : String do
+        # Reads `git blame --porcelain`: a header per line (commit, original line, final line), the commit's
+        # fields the first time it is named, then the line itself after a tab.
+        def self.parse(output : String) : Array(Blamed)
+          found = [] of Blamed
+          commits = {} of String => {String, Time?, String}
+          sha = ""
+          line = 0
+          author = ""
+          at = nil.as(Time?)
+          summary = ""
+          output.each_line do |text|
+            if text.starts_with?('\t')
+              commits[sha] ||= {author, at, summary}
+              known = commits[sha]
+              found << Blamed.new(line, sha, known[0], known[1], known[2]) unless sha.empty?
+            elsif match = text.match(/\A([0-9a-f]{40,64}) \d+ (\d+)/)
+              sha = match[1]
+              line = match[2].to_i
+              author, at, summary = commits[sha]? || {"", nil.as(Time?), ""}
+            elsif value = text.lchop?("author ")
+              author = value
+            elsif value = text.lchop?("author-time ")
+              at = value.to_i64?.try { |seconds| Time.unix(seconds) }
+            elsif value = text.lchop?("summary ")
+              summary = value
+            end
+          end
+          found
+        end
+      end
+
       def initialize(@path : String)
       end
 
@@ -186,6 +221,18 @@ module Vintage
       def unpublish(remote : Remote, branch : String) : Nil
         return unless branch.starts_with?("vintage/") && Git.branch?(branch)
         Command.ok?(["push", "--quiet", "--end-of-options", remote.url, ":refs/heads/#{branch}"], dir: path, env: remote.env)
+      end
+
+      # Who last changed each line of `path` as it is in commit `sha`, for the inclusive line `ranges`. Empty
+      # when the file is not there, is not text, or a range is past its end.
+      def blame(sha : String, path : String, ranges : Array({Int32, Int32})) : Array(Blamed)
+        return [] of Blamed unless Git.sha?(sha) && !path.empty? && !path.starts_with?('-') && !path.includes?('\0')
+        ranges = ranges.select { |from, to| from >= 1 && to >= from }
+        return [] of Blamed if ranges.empty?
+        args = ["blame", "--porcelain"]
+        ranges.each { |from, to| args << "-L" << "#{from},#{to}" }
+        output = git(args + [sha, "--", path], allow: [0, 128], limit: BLAME_LIMIT)
+        Blamed.parse(output)
       end
 
       # The last `count` commits reachable from `sha` along first parents, newest first.

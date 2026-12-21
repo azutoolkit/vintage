@@ -197,13 +197,21 @@
     <p class="note stepbar"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
     {% endif %}
     {% if files | length > 0 %}
-    <div class="file-stack" id="files">
+    <div class="files-bar" id="files">
+      <span class="muted grow">{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %}</span>
+      <nav class="segmented" aria-label="Diff layout">
+        <a href="{{ layout.unified }}"{% if not layout.split %} aria-current="page"{% endif %} data-command="Diff layout: unified">Unified</a>
+        <a href="{{ layout.side }}"{% if layout.split %} aria-current="page"{% endif %} data-command="Diff layout: split">Split</a>
+      </nav>
+    </div>
+    <div class="file-stack">
     {% for f in files %}
     <details class="panel file" id="{{ f.anchor }}" data-path="{{ f.path }}"{% if not f.collapsed %} open{% endif %}>
       <summary class="file-head" data-row>
         <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
-        <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span></span>
+        <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>{% if f.blame != "" %}<a class="link" href="{{ f.blame }}"{% if f.blamed %} aria-pressed="true"{% endif %}>{% if f.blamed %}Hide blame{% else %}Blame{% endif %}</a>{% endif %}</span>
       </summary>
+      {% if f.blame_note != "" %}<p class="file-note">{{ f.blame_note }}</p>{% endif %}
       {% if f.binary %}<p class="file-note">Binary file. There are no lines to show.</p>
       {% elif f.too_large %}<p class="file-note">This file's change is too large to show here: {{ f.additions + f.deletions }} changed lines.</p>
       {% elif f.empty %}<p class="file-note">{% if f.change == "Renamed" %}Moved without changes.{% elif f.change == "Copied" %}Copied without changes.{% else %}No lines changed.{% endif %}</p>
