@@ -48,6 +48,17 @@ When a version needs a permission the GitHub App does not have, GitHub asks the 
 the organization's settings, GitHub Apps, **Review request**. Until then the worker logs "Resource not
 accessible by integration" for what needs it.
 
+GitHub reads the permissions Vintage asks for only when `/setup` creates the app. To an app that exists already,
+its owner adds the new one by hand: the app's settings on GitHub, **Permissions & events**, then **Save changes**.
+GitHub then asks for the review above.
+
+| Permission | Needed for | Without it |
+| :--- | :--- | :--- |
+| Workflows: read and write | Landing a change that edits a file in `.github/workflows` | GitHub refuses the commit to test. The review says "The Git host refused the commit to test: it changes a GitHub Actions workflow ..." and leaves the queue; other changes land as before |
+
+After accepting it, press **Try landing again** on the review. Vintage keeps a token for up to an hour, and one
+made before may lack the permission: restart the worker if GitHub still refuses.
+
 ## See also
 
 - [Commands](../../reference/commands.md)

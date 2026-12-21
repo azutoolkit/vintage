@@ -156,7 +156,10 @@ Read it there instead of answering from memory: these libraries change between r
   `docs/how-to/agents/connect-an-agent.md`.
 - The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
-  repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). The model
+  repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). When the host
+  will not have a landing commit (`Git::Refused`), the change leaves the queue with the reason; any other `Git::Error`
+  of a push blames no change and is tried again. What Git said (`Error#detail`, `#logged`) has its credentials taken
+  out in `Git::Command.detail`, the only place that reads it. The model
   for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Why a landing stopped is written by `Landing::Failure`
   (a new reason gets a builder, a `kind` and a label in `Insights::Words`). Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).

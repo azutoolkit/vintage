@@ -17,6 +17,7 @@ to a commit that failed.
 | "No check reported on `<commit>` within 60 minutes. CI has to run on branches named vintage/landing/*." | CI does not run on the landing branches |
 | "The checks on `<commit>` did not finish within 60 minutes." | CI is slow, or a named check never reports |
 | "main could not be moved: the Git host refused the push. ..." | A branch protection rule or ruleset blocks the app |
+| "The Git host refused the commit to test: ..." | GitHub did not take the `vintage/landing/<n>` branch: the app lacks the Workflows permission, or a rule forbids what is in the commit |
 | "Nothing is left to land: main already has this change." | The same change reached the branch another way |
 
 The landing page's **Activity** has every step in order.
@@ -62,8 +63,16 @@ again: main moved". Nothing failed: the batch is rebuilt on the new tip.
 
 ## A refused push
 
-Add the Vintage app to those who may bypass the branch protection rule or ruleset, then **Try landing again**.
-This failure says nothing about the change, so no agent is asked to repair it.
+**The commit to test was refused.** The reason says what GitHub objected to. When the change edits a workflow file,
+give the app the Workflows permission ([New permissions](../operate/upgrade.md#new-permissions)). Otherwise change
+what the rule forbids, or let the app bypass it for `vintage/landing/*`. Then **Try landing again**. Only the
+refused change leaves the queue. A push that failed for another reason (the network, GitHub in trouble) stops
+nothing: the changes keep their places, the worker tries again, and its log has Git's own words.
+
+**The default branch could not be moved.** Add the Vintage app to those who may bypass the
+branch protection rule or ruleset, then **Try landing again**.
+
+No agent is asked to repair either: what is missing is a permission or a rule.
 
 ## See also
 

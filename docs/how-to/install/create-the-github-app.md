@@ -53,7 +53,7 @@ organization's settings: Developer settings, GitHub Apps, **New GitHub App**. Re
 | Callback URL | `https://vintage.example.com/auth/github/callback` |
 | Setup URL | `https://vintage.example.com/setup/installed`, with "Redirect on update" ticked |
 | Webhook | URL `https://vintage.example.com/webhooks/github`, with a secret. Untick "Active" where GitHub cannot reach Vintage |
-| Repository permissions | Contents: read and write. Metadata: read. Checks: read. Commit statuses: read and write. Pull requests: read and write |
+| Repository permissions | Contents: read and write. Metadata: read. Checks: read. Commit statuses: read and write. Workflows: read and write. Pull requests: read and write |
 | Organization permissions | Members: read |
 | Subscribe to events | Check run, Check suite, Status, Push, Pull request, Repository, Membership, Organization, Team (only with a webhook) |
 | Where can this app be installed | Only on this account |
@@ -108,6 +108,12 @@ GitHub Apps.
 Mirroring needs the **Pull requests: read and write** permission and the **Pull request** event. An app
 created by `/setup` before this existed asks its owner to accept them once (GitHub, the organization's
 settings, GitHub Apps, **Review request**), or add both by hand in the app's settings.
+
+## An app made before the Workflows permission
+
+Landing a change that edits a file in `.github/workflows` needs the **Workflows: read and write** permission. An
+app created before `/setup` asked for it does not get it by itself:
+[New permissions](../operate/upgrade.md#new-permissions) has the steps.
 
 ## See also
 

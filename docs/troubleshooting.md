@@ -65,6 +65,8 @@ docker compose -f deploy/compose.yml logs -f web worker
 | "No check reported on ... within 60 minutes. CI has to run on branches named vintage/landing/*." | The workflow does not run on the landing branches. Add `"vintage/landing/**"` to its push branches |
 | "The checks on ... did not finish within 60 minutes." | CI is slower than `LANDING_CHECK_TIMEOUT_MINUTES`, or a named check never reports. Raise the timeout or correct "Checks that must pass" |
 | "... could not be moved: the Git host refused the push" | A branch protection rule or ruleset applies. Add the Vintage app to those who may bypass it |
+| "The Git host refused the commit to test: it changes a GitHub Actions workflow ..." | The app lacks the **Workflows** permission: [New permissions](how-to/operate/upgrade.md#new-permissions) |
+| The worker logs "landing: repository ... could not be stepped (...)" | A step failed and is tried again; no change is blamed. The words after "Git could not do this:" are Git's own |
 | The worker logs "Resource not accessible by integration" | The app lacks a permission. Compare its permissions on GitHub with [The GitHub App](reference/github-app.md) |
 | "It no longer merges into main: ... conflict." | The change conflicts with what landed meanwhile. [When a landing fails](how-to/landing/when-a-landing-fails.md) |
 | A queued review left the queue by itself | A new revision arrived or an approval was withdrawn. The new revision needs its own approvals |

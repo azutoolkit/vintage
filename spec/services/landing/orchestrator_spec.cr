@@ -74,6 +74,39 @@ private def feed(yard : Yard) : String
   Vintage::Landing::Feed.recent(yard.repository).map(&.line).join("\n")
 end
 
+# Has the local host treat every push of a landing branch as `script` says (`$new` is the pushed commit).
+# Real Git answers, so the examples see what a refusing or a failing host really prints.
+private def on_landing_push(yard : Yard, script : String) : Nil
+  hook = File.join(yard.workshop.path, "hooks", "pre-receive")
+  FileUtils.mkdir_p(File.dirname(hook))
+  File.write(hook, <<-SH)
+    #!/bin/sh
+    while read old new ref; do
+      case "$new" in *[!0]*) ;; *) continue ;; esac
+      case "$ref" in refs/heads/vintage/landing/*) ;; *) continue ;; esac
+      #{script}
+    done
+    SH
+  File.chmod(hook, 0o755)
+end
+
+# As GitHub does for an app without the Workflows permission.
+REFUSE_WORKFLOWS = %(if git diff --name-only main "$new" | grep -q "^.github/workflows/"; then echo "no workflows from you" >&2; exit 1; fi)
+# The connection is lost in the middle of a push.
+HANG_UP = "kill -9 $PPID"
+
+# Asks for each to land before the queue is looked at, then has the worker look once.
+private def queue(yard : Yard, *reviews : Review) : Nil
+  Vintage::Background.inline = false
+  reviews.each { |review| request(yard, review) }
+  Vintage::Background.inline = true
+  Vintage::Landing::Orchestrator.sweep
+end
+
+private def testing_batches : Array(Int64)
+  LandingBatch.where(state: LandingBatch::TESTING).all.map(&.id.not_nil!)
+end
+
 describe Vintage::Landing::Orchestrator do
   it "lands an approved review as one commit on the default branch" do
     yard = yard()
@@ -552,6 +585,98 @@ describe Vintage::Landing::Orchestrator do
       other.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true
       other.exec("SELECT pg_advisory_unlock($1)", key)
     end
+  end
+
+  # Seen on 2026-12-21: GitHub refused the landing branch of a change that edits a workflow file, and every step
+  # from then on failed on that same push, with everything behind it waiting.
+  it "takes a change the Git host refuses out of the queue with its reason, and goes on with the next" do
+    yard = yard(ci: false)
+    before = yard.main
+    on_landing_push(yard, REFUSE_WORKFLOWS)
+    files = {".github/workflows/ci.yml" => "on: push\n", "src/app.rb" => app(6, "line six")} of String => String?
+    workflow = approved(yard, "ci", files, "Run CI")
+    # It touches a file of the first, so the two are never in one batch.
+    behind = approved(yard, "nine", {"src/app.rb" => app(9, "line nine")}, "Spell out nine")
+    queue(yard, workflow, behind)
+
+    refused = entry(workflow)
+    refused.state.should eq LandingEntry::FAILED
+    reason = refused.failure.not_nil!
+    reason.should start_with "The Git host refused the commit to test: pre-receive hook declined."
+    standing = Vintage::Landing::Standing.of(Review.find!(workflow.id.not_nil!), yard.repository)
+    standing.state.should eq "failed"
+    standing.sentence.should eq reason
+    feed(yard).should contain "V-1 did not land. #{reason}"
+    LandingBatch.find!(1_i64).state.should eq LandingBatch::FAILED
+
+    entry(behind).state.should eq LandingEntry::TESTING
+    testing_batches.should eq [entry(behind).batch_id]
+    yard.main.should eq before
+    check(yard, entry(behind).merge_sha.not_nil!, Check::PASSED)
+    status(behind).should eq Review::LANDED
+    status(workflow).should eq Review::OPEN
+    LandingEntry.where(review_id: workflow.id.not_nil!).count.should eq 1
+
+    # Once the host takes it, asking again lands it.
+    File.delete(File.join(yard.workshop.path, "hooks", "pre-receive"))
+    request(yard, workflow)
+    check(yard, entry(workflow).merge_sha.not_nil!, Check::PASSED)
+    status(workflow).should eq Review::LANDED
+  end
+
+  it "finds the refused change of a batch by testing each alone, and asks no agent to repair it" do
+    yard = yard(ci: false)
+    on_landing_push(yard, REFUSE_WORKFLOWS)
+    agent, _token = Fixtures.agent(yard.organization, yard.ana)
+    docs = approved(yard, "docs", {"README.md" => "# App\n\nA small, fast service.\n"}, "Say it is fast")
+    yard.workshop.commit("ci", "Run CI", {".github/workflows/ci.yml" => "on: push\n"}, from: "main")
+    Vintage::Agents::Operations.new(agent).submit("acme/platform", "ci", "Run CI")
+    workflow = Review.find_by!(number: 2)
+    approve(yard, workflow)
+    code = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    queue(yard, docs, workflow, code)
+
+    feed(yard).should contain "V-1, V-2 and V-3 failed together. The Git host refused"
+    [docs, code].each do |review|
+      entry(review).state.should_not eq LandingEntry::FAILED
+      check(yard, entry(review).merge_sha.not_nil!, Check::PASSED)
+      status(review).should eq Review::LANDED
+    end
+    entry(workflow).state.should eq LandingEntry::FAILED
+    entry(workflow).failure.not_nil!.should start_with "The Git host refused the commit to test"
+    AgentTask.count.should eq 0
+  end
+
+  it "blames no change for a push that did not get through: it keeps its place and is tried again" do
+    yard = yard(ci: false)
+    on_landing_push(yard, HANG_UP)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    behind = approved(yard, "nine", {"src/app.rb" => app(9, "line nine")}, "Spell out nine")
+    # What Git said is in the log, not only that it could not.
+    Log.capture do |logs|
+      queue(yard, review, behind)
+      logs.check(:warn, /could not be stepped \(Git could not do this: .*hung up/)
+    end
+    Vintage::Landing::Orchestrator.sweep
+
+    [review, behind].each do |waiting|
+      entry(waiting).state.should eq LandingEntry::QUEUED
+      entry(waiting).failure.should be_nil
+      entry(waiting).solo.should be_false
+    end
+    testing_batches.should be_empty
+    feed(yard).should_not contain "did not land"
+
+    Log.capture do |logs|
+      expect_raises(Vintage::Git::Error) { Vintage::LandRepositoryJob.new(yard.repository.id.not_nil!).perform }
+      logs.check(:warn, /could not be stepped \(Git could not do this: .*hung up/)
+    end
+
+    File.delete(File.join(yard.workshop.path, "hooks", "pre-receive"))
+    Vintage::Landing::Orchestrator.sweep
+    entry(review).state.should eq LandingEntry::TESTING
+    check(yard, entry(review).merge_sha.not_nil!, Check::PASSED)
+    status(review).should eq Review::LANDED
   end
 
   it "refuses what cannot land" do
