@@ -16,19 +16,20 @@ module Vintage
       standing = Reviews::Standing.for(organization, all.compact_map(&.target))
       view = Inbox::Views.pick(show_request.show)
       rows = Inbox::Views.select(view, all, standing, user, access, organization)
+      visibility = Repositories::Visibility.for(organization, user)
       Inbox::ShowPage.new(Shell.data(user, csrf_tag, organization, "inbox", listing.open_count), organization, repositories,
-        rows, listing.repositories, filter, standing, batch(rows, standing, user, access),
-        show_request.live.empty? ? flash_messages : {} of String => String, view, all.size)
+        rows, listing.repositories, filter, standing, batch(rows, standing, user, access, visibility),
+        show_request.live.empty? ? flash_messages : {} of String => String, view, all.size, visibility)
     end
 
     # The mechanical reviews the viewer could approve in one go, as `number:revision` pairs.
     private def batch(rows : Array(Reviews::Listing::Row), standing : Hash(Int64, Policy::Status), user : User,
-                      access : Repositories::Access) : Array(String)
+                      access : Repositories::Access, visibility : Repositories::Visibility) : Array(String)
       rows.compact_map do |row|
         next unless target = row.target
         next unless status = standing[target.id.not_nil!]?
         next unless Reviews::Approve.batchable?(target, status) && !status.approved_by?(user.github_id)
-        next if Reviews::Approve.refusal(row.review, row.repository, target, user, access.write?(row.repository))
+        next if Reviews::Approve.refusal(row.review, row.repository, target, user, access.write?(row.repository), visibility)
         "#{row.review.number}:#{target.number}"
       end
     end

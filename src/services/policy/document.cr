@@ -28,6 +28,10 @@ module Vintage
       end
     end
 
+    # One `visibility` entry: files matching `paths` (in `repositories`, or in every repository when none is named)
+    # are shown inside Vintage only to members of `teams` (`Vintage::Repositories::Visibility`).
+    record Hidden, paths : Array(String), teams : Array(String), repositories : Array(String) = [] of String
+
     # A parsed policy: the organization's default, or a repository's `.vintage/policy.yml`.
     #
     #     default:
@@ -62,6 +66,12 @@ module Vintage
     #           approvals: 2
     #     reverts:
     #       approvals: 0
+    #     visibility:
+    #       - paths: ["infra/secrets/**"]
+    #         teams: [security]
+    #
+    # `visibility` (organization only) hides files inside Vintage from everyone but the teams named and the
+    # organization's owners. It does not stop a clone: GitHub decides who can fetch the repository.
     #
     # `reverts` (opt-in) is what a revert Vintage built needs from anyone with write access instead; teams still
     # apply. A repository's file may say it too, and only raises the organization's count.
@@ -76,6 +86,9 @@ module Vintage
       MAX_PATHS     =     20
       MAX_APPROVALS =     10
       MAX_AFTER     =    100
+      MAX_HIDDEN    =     50
+      MAX_TEAMS     =     20
+      REPOSITORY    = /\A[A-Za-z0-9._-]{1,100}\z/
       NAME          = /\A[a-z0-9][a-z0-9_-]{0,39}\z/
       TEAM          = /\A[a-z0-9][a-z0-9._-]{0,99}\z/i
       # Stored in place of a repository policy that was too large to read.
@@ -86,7 +99,11 @@ module Vintage
       # What a revert Vintage built needs from anyone with write access; nil when the policy does not say.
       getter revert_approvals : Int32?
 
-      def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1, @revert_approvals : Int32? = nil)
+      # The paths shown only to some teams. Empty in a repository's policy.
+      getter visibility : Array(Hidden)
+
+      def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1, @revert_approvals : Int32? = nil,
+                     @visibility : Array(Hidden) = [] of Hidden)
       end
 
       def self.empty : Document
@@ -121,10 +138,12 @@ module Vintage
           rules = [] of Rule
           default = 1
           reverts = nil
+          hidden = [] of Hidden
           if list = @root.as_a?
             rules = rules(list)
           elsif map = @root.as_h?
-            keys(map, %w[default rules reverts], "the policy")
+            keys(map, %w[default rules reverts visibility], "the policy")
+            hidden = visibility(map[YAML::Any.new("visibility")]?)
             default = default(map[YAML::Any.new("default")]?)
             reverts = reverts(map[YAML::Any.new("reverts")]?)
             rules = rules(map[YAML::Any.new("rules")]?.try(&.as_a?) || [] of YAML::Any)
@@ -133,7 +152,7 @@ module Vintage
             problem "it must be a list of rules, or a mapping with “rules”"
           end
           raise Invalid.new(@problems) unless @problems.empty?
-          Document.new(rules, default, reverts)
+          Document.new(rules, default, reverts, hidden)
         end
 
         private def default(node : YAML::Any?) : Int32
@@ -158,6 +177,44 @@ module Vintage
             return
           end
           count(map[YAML::Any.new("approvals")]?, "“reverts”", 0)
+        end
+
+        # Only the organization hides paths: a repository's file is written by whoever can push to it.
+        private def visibility(node : YAML::Any?) : Array(Hidden)
+          found = [] of Hidden
+          return found if node.nil? || node.raw.nil?
+          if @repository
+            problem "a repository policy cannot hide paths, so “visibility” is only for the organization's policy"
+            return found
+          end
+          unless list = node.as_a?
+            problem "“visibility” must be a list of entries with “paths” and “teams”"
+            return found
+          end
+          problem "“visibility” has more than #{MAX_HIDDEN} entries" if list.size > MAX_HIDDEN
+          list.first(MAX_HIDDEN).each_with_index do |entry, index|
+            label = "“visibility” entry #{index + 1}"
+            unless map = entry.as_h?
+              problem "#{label} must be a mapping with “paths” and “teams”"
+              next
+            end
+            keys(map, %w[paths teams repositories], label)
+            before = @problems.size
+            paths = strings(map[YAML::Any.new("paths")]?, "paths", label)
+            problem "#{label} needs “paths”: the files it hides" if paths.empty?
+            problem "#{label} lists more than #{MAX_PATHS} paths" if paths.size > MAX_PATHS
+            paths.each { |path| problem "#{label} has a path pattern that cannot be used: “#{path[0, 60]}”" unless Glob.valid?(path) }
+            teams = strings(map[YAML::Any.new("teams")]?, "teams", label).map(&.lchop('@'))
+            problem "#{label} needs “teams”: who still sees those files" if teams.empty?
+            problem "#{label} lists more than #{MAX_TEAMS} teams" if teams.size > MAX_TEAMS
+            teams.each { |team| problem "#{label} names a team that is not a GitHub slug: “#{team[0, 40]}”" unless team.matches?(TEAM) }
+            repositories = strings(map[YAML::Any.new("repositories")]?, "repositories", label)
+            repositories.each do |name|
+              problem "#{label} names a repository that cannot exist: “#{name[0, 40]}”. Give its name without the owner" unless name.matches?(REPOSITORY)
+            end
+            found << Hidden.new(paths, teams, repositories) if @problems.size == before
+          end
+          found
         end
 
         private def rules(list : Array(YAML::Any)) : Array(Rule)

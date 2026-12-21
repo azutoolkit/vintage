@@ -99,9 +99,10 @@ module Vintage
       end
 
       # The diff of the revision approvals and verdicts are given to. `truncated` when files were left out to keep the
-      # answer small: `left_out` names them; ask again with `path`.
+      # answer small: `left_out` names them; ask again with `path`. `hidden` counts the files the organization's
+      # rules keep from this agent: they are not in `files`, and a review with any is not this agent's to judge.
       record Diff, review : String, revision : Int32, head_sha : String, base_sha : String?, risk : String?,
-        files : Array(DiffFile), truncated : Bool, left_out : Array(String) do
+        files : Array(DiffFile), truncated : Bool, left_out : Array(String), hidden : Int32 = 0 do
         include JSON::Serializable
       end
 

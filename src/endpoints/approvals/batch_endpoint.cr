@@ -34,7 +34,8 @@ module Vintage
 
       target = Reviews::Standing.target(Revision.where(review_id: review.id.not_nil!).order(number: :asc).all)
       return false unless target && target.number == seen
-      return false if Reviews::Approve.refusal(review, repository, target, user, access.write?(repository))
+      return false if Reviews::Approve.refusal(review, repository, target, user, access.write?(repository),
+                        Repositories::Visibility.for(organization, user))
       status = Reviews::Standing.of(organization, target)
       return false unless status && Reviews::Approve.batchable?(target, status) && !status.approved_by?(user.github_id)
 

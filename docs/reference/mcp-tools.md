@@ -137,6 +137,7 @@ review's repository may read it.
 | `review`, `revision`, `head_sha`, `base_sha`, `risk` | The revision. `head_sha` is what `vintage_give_verdict` needs |
 | `files` | Each with `path`, `old_path`, `change`, `risk`, `tags`, `additions`, `deletions`, `binary`, `too_large` and `hunks`. A hunk has `old_start`, `new_start`, `section`, `tags` and `lines`: each line has `kind` (`+`, `-` or a space), `old` and `new` (its numbers on each side, `null` on the side it is not on) and `text` |
 | `truncated`, `left_out` | About 4,000 lines come back at most. The files past that are named in `left_out`; `truncated` is also true when the revision itself kept only part of the change |
+| `hidden` | How many files the organization's rules keep from you ([Hidden paths](policy-file.md#hidden-paths)). They are not in `files`; a review with any is not yours to judge |
 
 ### `vintage_open_thread`
 

@@ -27,10 +27,11 @@ module Vintage
     def self.needs(rows, standing, user, access, organization) : Array(Reviews::Listing::Row)
       return [] of Reviews::Listing::Row unless github_id = user.github_id
       teams = Policy::Teams.for(organization)
+      visibility = Repositories::Visibility.for(organization, user)
       rows.select do |row|
         next false unless (target = row.target) && (status = standing[target.id.not_nil!]?)
         next false if status.satisfied? || status.approved_by?(github_id)
-        next false if Reviews::Approve.refusal(row.review, row.repository, target, user, access.write?(row.repository))
+        next false if Reviews::Approve.refusal(row.review, row.repository, target, user, access.write?(row.repository), visibility)
         status.open.any? { |line| line.need.team.nil? || teams.member?(line.need.team.not_nil!, github_id) }
       end
     end

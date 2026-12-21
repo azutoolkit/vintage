@@ -5,7 +5,8 @@ module Vintage
 
     def initialize(@shell : Shell::Data, @organization : Organization, @summaries : Array(Landing::Board::Summary),
                    @stopped : Array(Landing::Board::Stopped),
-                   @ready : Array(Reviews::Listing::Row) = [] of Reviews::Listing::Row)
+                   @ready : Array(Reviews::Listing::Row) = [] of Reviews::Listing::Row,
+                   @visibility : Repositories::Visibility = Repositories::Visibility.everything)
     end
 
     def render_html : String
@@ -13,7 +14,7 @@ module Vintage
       view data: Shell.with(@shell, {
         "events"       => "/#{@organization.slug}/events/landing",
         "repositories" => @summaries.map { |summary| row(summary) },
-        "stopped"      => Landing::Words.stopped(@organization, @stopped, names),
+        "stopped"      => Landing::Words.stopped(@organization, @stopped, names, @visibility),
         "ready"        => @ready.map { |row| ready(row) },
       })
     end

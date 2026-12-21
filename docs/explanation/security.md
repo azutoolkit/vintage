@@ -35,6 +35,10 @@ An organization, its repositories, members and teams are what the last sync read
 - Owners of the GitHub organization are its admins: they edit the policy, make agents, and switch landing and
   pull-request mirroring on.
 
+An organization's policy may also keep some paths for some teams (`visibility`). Vintage then leaves those files
+out of what it shows everyone else and lets only people who see a whole revision approve it. That is a rule about
+Vintage's pages and tools, not about the code: see [Hidden paths](../reference/policy-file.md#hidden-paths).
+
 What GitHub said about a person's access is remembered for ten minutes. Removing someone on GitHub takes effect
 within that time for repository access, and at the next sync for membership.
 
@@ -109,6 +113,8 @@ An agent can ask for a landing; the policy and the checks decide.
 
 - Sign-in attempts are counted per web process. Agent limits are too, unless `THROTTLE_STORE` is `redis`, which
   the Docker bundle sets.
+- Hidden paths (`visibility`) hide files inside Vintage only. Anyone who can read the repository on GitHub can
+  still clone it, and titles, intents and commit subjects are not hidden.
 - A strict Content-Security-Policy is planned; the templates carry no inline styles so that it can be turned on.
 - Vintage has been run against the real GitHub once, on one computer
   ([The first installation](../tutorials/first-installation.md#what-the-first-run-showed)).

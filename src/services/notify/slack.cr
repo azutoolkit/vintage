@@ -63,8 +63,9 @@ module Vintage
         organization = Organization.find?(row.organization_id)
         review = row.review_id.try { |id| Review.find?(id) }
         repository = row.repository_id.try { |id| Repository.find?(id) }
-        line = escape(row.line)
-        return line unless organization
+        return escape(row.line) unless organization
+        # A channel is read by people Vintage cannot tell apart, so it gets what someone in no team may see.
+        line = escape(Repositories::Visibility.nobody(organization).scrub(repository, row.line))
         if review
           "#{line}\n<#{Address.base}/#{organization.slug}/reviews/#{review.number}|Open #{review.label}>"
         elsif repository

@@ -13,7 +13,8 @@ module Vintage
       repositories = access.readable(Repository.where(organization_id: organization.id.not_nil!, state: Repository::ACTIVE)
         .order(full_name: :asc).all)
       Landing::IndexPage.new(shell(user, organization, "landing", access), organization,
-        Landing::Board.summaries(repositories), Landing::Board.stopped(repositories), ready(organization, access))
+        Landing::Board.summaries(repositories), Landing::Board.stopped(repositories), ready(organization, access),
+        Repositories::Visibility.for(organization, user))
     end
 
     # Open reviews that have every approval they need and that nobody has asked to land yet: what waits on a person.

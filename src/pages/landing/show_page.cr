@@ -7,7 +7,8 @@ module Vintage
                    @commits : Array(Landing::Board::Commit), @testing : Landing::Board::Testing?,
                    @queued : Array(Landing::Board::Waiting), @stopped : Array(Landing::Board::Stopped),
                    @feed : Array(LandingEvent), @admin : Bool, @can_write : Bool = false,
-                   @messages : Hash(String, String) = {} of String => String, @bisection : Bisection? = nil)
+                   @messages : Hash(String, String) = {} of String => String, @bisection : Bisection? = nil,
+                   @visibility : Repositories::Visibility = Repositories::Visibility.everything)
     end
 
     def render_html : String
@@ -29,8 +30,8 @@ module Vintage
         "testing"  => testing_data,
         "pipeline" => pipeline_data,
         "queued"   => @queued.map { |waiting| waiting_data(waiting) },
-        "stopped"  => Landing::Words.stopped(@organization, @stopped, {@repository.id.not_nil! => @repository.name}),
-        "feed"     => @feed.map { |event| {"line" => event.line, "at" => event.created_at, "kind" => event.kind} },
+        "stopped"  => Landing::Words.stopped(@organization, @stopped, {@repository.id.not_nil! => @repository.name}, @visibility),
+        "feed"     => @feed.map { |event| {"line" => @visibility.scrub(@repository, event.line), "at" => event.created_at, "kind" => event.kind} },
       })
     end
 

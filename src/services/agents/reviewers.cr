@@ -18,7 +18,7 @@ module Vintage
       # Why `reviewer` may not review `review` now, or nil when it may.
       def self.refusal(review : Review, reviewer : Agent) : String?
         return "#{review.label} is #{review.status}, so there is nothing left to review." unless review.open?
-        conflict(review, reviewer)
+        conflict(review, reviewer) || unseen(review, reviewer)
       end
 
       # Why `reviewer`'s verdict on `review` cannot be the review of someone independent, whatever the review's state.
@@ -38,6 +38,15 @@ module Vintage
         nil
       end
 
+      # Why `reviewer` cannot review `review` as it stands: some files of its latest revision are hidden from the
+      # person who answers for it (`Repositories::Visibility`).
+      def self.unseen(review : Review, reviewer : Agent) : String?
+        repository = Repository.find?(review.repository_id) || return
+        latest = Revision.where(review_id: review.id.not_nil!).order(number: :desc).first? || return
+        return if Repositories::Visibility.for(reviewer).on(review).sees?(repository, latest)
+        "Some files of #{review.label} are hidden from #{reviewer.name} by the organization's rules."
+      end
+
       # Whether a reviewer agent's `approve` may count for `revision`'s policy at all: the review is an agent's and
       # the revision's risk is known and not high, and it does nothing beyond what its review says (`Intent`).
       # `Policy::Status` then counts it only on the line of the organization's rule with `agent_review`, up to its count.
@@ -55,10 +64,20 @@ module Vintage
         verdicts = AgentVerdict.where(revision_id: revisions.map(&.id.not_nil!), verdict: AgentVerdict::APPROVE).order(id: :asc).all
         return result if verdicts.empty?
         agents = Agent.where(id: verdicts.map(&.agent_id).uniq).all.index_by(&.id.not_nil!)
+        by_id = revisions.index_by(&.id.not_nil!)
+        repositories = {} of Int64 => Repository?
+        sight = {} of Int64 => Repositories::Visibility
         verdicts.each do |verdict|
           review = reviews[verdict.review_id]? || next
           agent = agents[verdict.agent_id]? || next
           next if conflict(review, agent)
+          # An approval of files the reviewer's person may not see is not a review of them.
+          seen = sight[verdict.agent_id] ||= Repositories::Visibility.for(agent)
+          unless seen.everything?
+            repository = repositories.fetch(review.repository_id) { repositories[review.repository_id] = Repository.find?(review.repository_id) }
+            revision = by_id[verdict.revision_id]?
+            next unless repository && revision && seen.sees?(repository, revision)
+          end
           (result[verdict.revision_id] ||= [] of String) << agent.name
         end
         result
@@ -67,7 +86,7 @@ module Vintage
       # The agents a person may ask to review `review`, by name.
       def self.eligible(review : Review) : Array(Agent)
         Agent.where(organization_id: review.organization_id, state: Agent::ACTIVE).order(name: :asc).all
-          .select { |agent| conflict(review, agent).nil? }
+          .select { |agent| conflict(review, agent).nil? && unseen(review, agent).nil? }
       end
 
       # The live review tasks of `review`, oldest first.

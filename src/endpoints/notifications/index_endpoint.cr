@@ -12,7 +12,7 @@ module Vintage
       access = access(organization, user)
       rows = user.github_id.try { |id| Notify.for(organization, id) } || [] of Notification
       Notifications::IndexPage.new(shell(user, organization, "for-you", access), organization, rows,
-        !user.github_id.nil?, flash_messages)
+        !user.github_id.nil?, flash_messages, Repositories::Visibility.for(organization, user))
     end
   end
 end

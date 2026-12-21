@@ -7,7 +7,8 @@ module Vintage
                    @rows : Array(Reviews::Listing::Row), @filterable : Array(Repository), @filter : String?,
                    @standing : Hash(Int64, Policy::Status) = {} of Int64 => Policy::Status,
                    @batch : Array(String) = [] of String, @messages : Hash(String, String) = {} of String => String,
-                   @view : String = Inbox::Views::EVERYTHING, @total : Int32 = 0)
+                   @view : String = Inbox::Views::EVERYTHING, @total : Int32 = 0,
+                   @visibility : Repositories::Visibility = Repositories::Visibility.everything)
     end
 
     def render_html : String
@@ -97,7 +98,7 @@ module Vintage
         "proof_tone"  => proof_tone,
         "risk"        => risk.try(&.key) || "",
         "risk_label"  => risk.try(&.label) || "",
-        "note"        => row.rated.try(&.note) || "",
+        "note"        => note(row),
         "href"        => "/#{@organization.slug}/reviews/#{review.number}",
         "label"       => review.label,
         "title"       => review.title,
@@ -114,6 +115,12 @@ module Vintage
         "deletions"   => revision.try(&.deletions) || 0,
         "updated_at"  => review.updated_at,
       }
+    end
+
+    # The risk's reason names files, so it is shown only to someone who sees every file of that revision.
+    private def note(row : Reviews::Listing::Row) : String
+      rated = row.rated || return ""
+      @visibility.on(row.review).sees?(row.repository, rated) ? (rated.note || "") : ""
     end
   end
 end

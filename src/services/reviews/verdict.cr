@@ -16,9 +16,10 @@ module Vintage
       getter? can_reopen : Bool = false
 
       def initialize(organization : Organization, review : Review, repository : Repository, revisions : Array(Revision),
-                     user : User, can_write : Bool)
+                     user : User, can_write : Bool,
+                     visibility : Repositories::Visibility = Repositories::Visibility.everything)
         @target = target = Standing.target(revisions)
-        @refusal = Approve.refusal(review, repository, target, user, can_write)
+        @refusal = Approve.refusal(review, repository, target, user, can_write, visibility)
         @can_close = Close.refusal(review, user, can_write).nil?
         @can_reopen = Close.reopen_refusal(review, user, can_write).nil?
         return unless target
