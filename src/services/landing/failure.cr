@@ -8,9 +8,10 @@ module Vintage
       NO_CHECKS = "no-checks"
       SLOW      = "slow"
       PUSH      = "push"
+      REFUSED   = "refused"
       OTHER     = "other"
 
-      ALL = [CONFLICT, CHECKS, NO_CHECKS, SLOW, PUSH, OTHER]
+      ALL = [CONFLICT, CHECKS, NO_CHECKS, SLOW, PUSH, REFUSED, OTHER]
 
       def self.conflict(branch : String, paths : Array(String)) : String
         "It no longer merges into #{branch}: #{shown(paths)} #{paths.size == 1 ? "conflicts" : "conflict"}."
@@ -35,6 +36,17 @@ module Vintage
         "(in a branch protection rule, let the app bypass)."
       end
 
+      # The commit to test was not taken by the Git host. `said` is the host's own reason.
+      def self.refused(said : String) : String
+        start = "The Git host refused the commit to test"
+        if said.matches?(/without [`'"]?workflows?[`'"]? (?:permission|scope)/i)
+          return "#{start}: it changes a GitHub Actions workflow, and the Vintage app may not write those. The app's owner " \
+                 "gives it the Workflows permission (read and write) on GitHub and the organization accepts it; then try landing again."
+        end
+        "#{start}: #{said.rchop('.')}. Change what the host refuses, or allow the Vintage app to push it to vintage/landing/*, " \
+        "then try landing again."
+      end
+
       # The reason a stopped landing counts as, from its state and the sentence stored on it.
       def self.kind(state : String, failure : String?) : String
         return CONFLICT if state == LandingEntry::CONFLICT
@@ -44,6 +56,7 @@ module Vintage
         when /\AThe checks? .+ failed on [0-9a-f]+\./ then CHECKS
         when /\AThe checks on .+ did not finish /     then SLOW
         when /\A\S+ could not be moved: /             then PUSH
+        when /\AThe Git host refused the commit to /  then REFUSED
         else                                               OTHER
         end
       end

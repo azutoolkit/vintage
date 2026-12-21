@@ -20,6 +20,8 @@ merge button. It is off by default, per repository, and only owners of the organ
 
 2. **Let the app push to the default branch.** Where a branch protection rule or a ruleset applies, add the
    Vintage app to those who may bypass it.
+3. **Let the app write workflow files.** Landing a change to `.github/workflows` needs its Workflows permission. An
+   app created before Vintage asked for it gets it by hand: [New permissions](../operate/upgrade.md#new-permissions).
 
 ## Turn it on
 

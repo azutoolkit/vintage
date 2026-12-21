@@ -49,7 +49,8 @@ module Vintage
         ids.each do |id|
           run(id)
         rescue ex
-          Log.warn { "landing: repository #{id} could not be stepped (#{ex.message})" }
+          said = ex.is_a?(Git::Error) ? ex.logged : ex.message
+          Log.warn { "landing: repository #{id} could not be stepped (#{said})" }
         end
       end
 
@@ -234,7 +235,7 @@ module Vintage
         @mirror.pin("landing-#{batch.id}", tip)
         # A second try can produce the very same commit; what CI said about the first try is not its answer.
         Checks.forget(@repository, tip)
-        @mirror.publish(remote, tip, batch.ref) if @repository.waits_for_checks?
+        return true if @repository.waits_for_checks? && !publish(batch, members.map(&.[0]))
         members.each do |entry, review|
           entry.state = LandingEntry::TESTING
           entry.batch_id = batch.id
@@ -246,6 +247,23 @@ module Vintage
         Feed.add(@repository, "testing", waits)
         @host.speculated(@repository, @mirror, tip) if @repository.waits_for_checks?
         true
+      end
+
+      # Hands the batch's commit to CI. False when the Git host will not have it: the change it refuses leaves the
+      # queue with the reason, and one of several is found by testing each alone, as after a failed check. Any
+      # other error (the network, a host in trouble) blames nobody: the batch is closed, its changes keep their
+      # places, and the error ends the step so that a later one tries again.
+      private def publish(batch : LandingBatch, entries : Array(LandingEntry)) : Bool
+        @mirror.publish(remote, batch.tip_sha, batch.ref)
+        true
+      rescue ex : Git::Refused
+        Log.warn { "landing: #{@repository.full_name} refused batch #{batch.id} (#{ex.logged})" }
+        # Nobody is asked to repair a change alone: what is missing is a permission or a rule, as in `land`.
+        fail(batch, entries, Failure.refused(ex.reason), authors: entries.size > 1)
+        false
+      rescue ex : Git::Error | GitHub::Error | IO::Error
+        close(batch, LandingBatch::STALE, "The commit to test could not be pushed.")
+        raise ex
       end
 
       private def conflict(entry : LandingEntry, review : Review, paths : Array(String)) : Nil

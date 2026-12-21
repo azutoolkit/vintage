@@ -101,7 +101,7 @@ settings, GitHub Apps, **New GitHub App**.
 | Callback URL | `http://localhost:4000/auth/github/callback` |
 | Setup URL | `http://localhost:4000/setup/installed`, with "Redirect on update" ticked |
 | Webhook | "Active" unticked |
-| Repository permissions | Contents: read and write. Metadata: read. Checks: read. Commit statuses: read and write. Pull requests: read and write |
+| Repository permissions | Contents: read and write. Metadata: read. Checks: read. Commit statuses: read and write. Workflows: read and write. Pull requests: read and write |
 | Organization permissions | Members: read |
 | Where can this app be installed | Only on this account |
 

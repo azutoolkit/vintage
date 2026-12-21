@@ -17,6 +17,10 @@ module Vintage
 
     def perform
       Landing::Orchestrator.run(repository_id)
+    rescue ex : Git::Error
+      # The queue logs the message only; Git's own words say why.
+      Log.warn { "landing: repository #{repository_id} could not be stepped (#{ex.logged})" }
+      raise ex
     end
   end
 end

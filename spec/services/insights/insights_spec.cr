@@ -230,14 +230,16 @@ describe Vintage::Landing::Failure do
   it "sorts every sentence the orchestrator writes into its own reason" do
     sha = "0123456789abcdef"
     {
-      {LandingEntry::FAILED, Vintage::Landing::Failure.checks_failed(["ci"], [] of String, sha)}               => "checks",
-      {LandingEntry::FAILED, Vintage::Landing::Failure.checks_failed(["ci", "lint"], ["ci: 3 failures"], sha)} => "checks",
-      {LandingEntry::FAILED, Vintage::Landing::Failure.no_checks(sha, 30)}                                     => "no-checks",
-      {LandingEntry::FAILED, Vintage::Landing::Failure.slow(sha, 30)}                                          => "slow",
-      {LandingEntry::FAILED, Vintage::Landing::Failure.push("main")}                                           => "push",
-      {LandingEntry::CONFLICT, Vintage::Landing::Failure.conflict("main", ["src/app.rb"])}                     => "conflict",
-      {LandingEntry::FAILED, "Something else entirely."}                                                       => "other",
-      {LandingEntry::FAILED, nil}                                                                              => "other",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.checks_failed(["ci"], [] of String, sha)}                                                                                         => "checks",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.checks_failed(["ci", "lint"], ["ci: 3 failures"], sha)}                                                                           => "checks",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.no_checks(sha, 30)}                                                                                                               => "no-checks",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.slow(sha, 30)}                                                                                                                    => "slow",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.push("main")}                                                                                                                     => "push",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.refused("push declined due to repository rule violations")}                                                                       => "refused",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.refused("refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission")} => "refused",
+      {LandingEntry::CONFLICT, Vintage::Landing::Failure.conflict("main", ["src/app.rb"])}                                                                                               => "conflict",
+      {LandingEntry::FAILED, "Something else entirely."}                                                                                                                                 => "other",
+      {LandingEntry::FAILED, nil}                                                                                                                                                        => "other",
     }.each do |(state, failure), kind|
       Vintage::Landing::Failure.kind(state, failure).should eq kind
     end
@@ -246,5 +248,9 @@ describe Vintage::Landing::Failure do
   it "keeps the orchestrator's wording" do
     Vintage::Landing::Failure.checks_failed(["ci"], ["ci: 3 failures"], "0123456789").should eq "The check ci failed on 0123456. ci: 3 failures."
     Vintage::Landing::Failure.conflict("main", ["a", "b"]).should eq "It no longer merges into main: a, b conflict."
+    Vintage::Landing::Failure.refused("refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission")
+      .should contain "gives it the Workflows permission (read and write) on GitHub"
+    Vintage::Landing::Failure.refused("push declined due to repository rule violations")
+      .should start_with "The Git host refused the commit to test: push declined due to repository rule violations. "
   end
 end

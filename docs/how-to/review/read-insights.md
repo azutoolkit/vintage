@@ -35,6 +35,7 @@ out of the queue. Below, why the others stopped, the most frequent first, with t
 | No check reported | CI did not run on the `vintage/landing/*` branch |
 | Checks did not finish in time | The checks were still running when the time ran out |
 | The default branch could not be moved | GitHub refused the push; see [When a landing fails](../landing/when-a-landing-fails.md) |
+| The commit to test was refused | GitHub did not take the `vintage/landing/*` branch; see [When a landing fails](../landing/when-a-landing-fails.md) |
 | Something else | Any other reason |
 
 A batch that failed together and was tested again one by one is counted by what happened to each change alone.

@@ -9,6 +9,8 @@ describe Vintage::GitHub::Manifest do
     manifest["setup_url"].should eq "#{base}/setup/installed"
     manifest["public"].as_bool.should be_false
     manifest["default_permissions"]["contents"].should eq "write"
+    # Without it GitHub refuses a landing branch that changes a file in .github/workflows.
+    manifest["default_permissions"]["workflows"].should eq "write"
     manifest["default_permissions"]["members"].should eq "read"
   end
 

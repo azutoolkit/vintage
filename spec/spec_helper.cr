@@ -1,4 +1,5 @@
 require "spec"
+require "log/spec"
 
 ENV["CRYSTAL_ENV"] = "test"
 # The specs sign in many times from one address; the per-address limit is covered by its own spec.

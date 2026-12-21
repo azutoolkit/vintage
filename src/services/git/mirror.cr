@@ -225,10 +225,14 @@ module Vintage
                      remote.url, "#{sha}:#{ref}"], dir: path, env: remote.env)
       end
 
-      # Points a branch Vintage owns (`vintage/...`) at `sha` on the remote, whatever it pointed at before.
+      # Points a branch Vintage owns (`vintage/...`) at `sha` on the remote, whatever it pointed at before. Raises
+      # `Refused` when the remote will not have the commit, another `Error` when the push did not get through.
       def publish(remote : Remote, sha : String, branch : String) : Nil
         raise Error.new("Not a branch Vintage owns: #{branch}") unless branch.starts_with?("vintage/") && Git.branch?(branch) && sha.matches?(SHA)
         git(["push", "--quiet", "--force", "--end-of-options", remote.url, "#{sha}:refs/heads/#{branch}"], env: remote.env)
+      rescue ex : Error
+        reason = Refused.reason(ex.detail)
+        raise reason ? Refused.new(reason, ex.detail) : ex
       end
 
       # Removes a branch Vintage owns from the remote. A branch that is already gone is fine.

@@ -16,6 +16,7 @@ is and what Vintage does with it.
 | Metadata | read | List the installation's repositories |
 | Checks | read | Read what CI says about a commit under test |
 | Commit statuses | read and write | Read CI statuses, and report the `vintage/review` status |
+| Workflows | read and write | Push a landing commit that changes a file in `.github/workflows`. GitHub refuses it from an app without this |
 | Pull requests | read and write | Mirror a review as a pull request, and read the ones opened on GitHub |
 | Members (organization) | read | Members and teams, who decide what a person may review and approve |
 
