@@ -2,7 +2,8 @@ require "../../spec_helper"
 
 # The watch as a run on azu/runs, against the specs' Redis: in a namespace of its own, over a pool of its own.
 private NAMESPACE = "vintagespec#{Random.rand(1_000_000)}"
-private TRANSPORT = JoobQ::RedisStore.new(pool_size: 10)
+# REDIS_URL where it is set (CI's Redis is a service named redis), else REDIS_HOST and REDIS_PORT.
+private TRANSPORT = ENV["REDIS_URL"]?.presence.try { |url| JoobQ::RedisStore.new(url: url, pool_size: 10) } || JoobQ::RedisStore.new(pool_size: 10)
 private QUIET     = 150.milliseconds
 
 Vintage::Agents::Watch.define("spec-agent-task", QUIET)

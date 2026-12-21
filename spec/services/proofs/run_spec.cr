@@ -2,7 +2,8 @@ require "../../spec_helper"
 
 # The build of a proof as a run on azu/runs, against the specs' Redis (a namespace and a pool of its own).
 private NAMESPACE = "vintageproof#{Random.rand(1_000_000)}"
-private TRANSPORT = JoobQ::RedisStore.new(pool_size: 10)
+# REDIS_URL where it is set (CI's Redis is a service named redis), else REDIS_HOST and REDIS_PORT.
+private TRANSPORT = ENV["REDIS_URL"]?.presence.try { |url| JoobQ::RedisStore.new(url: url, pool_size: 10) } || JoobQ::RedisStore.new(pool_size: 10)
 private EXPECT    = Vintage::Hosts::Local::EXPECT_FILE
 
 # Leaves nothing of the namespace behind on the specs' Redis.
