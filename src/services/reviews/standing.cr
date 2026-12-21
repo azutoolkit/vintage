@@ -58,10 +58,22 @@ module Vintage
         return "This review is #{review.status}; there is nothing to approve." unless review.open?
         return "Nothing can be approved until the latest revision has been read." unless target
         return "Sign in with GitHub to approve: approvals are counted by GitHub account." unless user.github_id
-        return "You opened this review. Someone else approves it." if review.author_user_id == user.id
+        return "You opened this review. Someone else approves it." if review.author_user_id == user.id && !alone?(review, user)
         return "Approving needs write access to #{repository.full_name} on GitHub." unless can_write
         return UNSEEN unless visibility.sees?(repository, target)
         nil
+      end
+
+      # Whether `user` is the only member of the review's organization and its policy says `sole_maintainer`:
+      # then nobody else could approve, and the author may. A policy that cannot be read allows nothing.
+      def self.alone?(review : Review, user : User) : Bool
+        return false unless (github_id = user.github_id) && (organization = Organization.find?(review.organization_id))
+        text = organization.policy
+        return false if text.nil? || !text.includes?("sole_maintainer")
+        return false unless Policy::Document.parse(text).sole_maintainer?
+        Membership.where(organization_id: organization.id.not_nil!).all.map(&.github_user_id) == [github_id]
+      rescue Policy::Invalid
+        false
       end
 
       # Whether `revision` does more than its review says (`Intent`). Approving it then takes saying so:

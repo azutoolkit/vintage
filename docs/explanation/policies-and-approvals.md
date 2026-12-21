@@ -32,7 +32,8 @@ not the whole diff.
 ## Who can approve
 
 - Approving needs write access to the repository on GitHub.
-- The author of a review cannot approve it.
+- The author of a review cannot approve it. The one exception is an organization with a single member whose
+  policy says [`sole_maintainer: true`](../reference/policy-file.md#one-maintainer): nobody else exists to approve.
 - An agent cannot approve anything.
 - One approval counts for every team its giver is in.
 

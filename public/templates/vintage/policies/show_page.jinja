@@ -40,6 +40,13 @@
         <span class="w-320 rule-then">{{ reverts }}</span>
       </div>
       {% endif %}
+      {% if sole %}
+      <div class="item" data-row>
+        <span class="w-160 mono strong">sole_maintainer</span>
+        <span class="grow muted">{{ org.name }} has one member, who opened the review</span>
+        <span class="w-320 rule-then">The author may approve it</span>
+      </div>
+      {% endif %}
     </div>
     <p class="panel-foot muted">A repository's rules are read at the base commit, so a change cannot loosen the rules that judge it.</p>
   </section>

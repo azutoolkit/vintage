@@ -29,7 +29,7 @@ rules:
 
 ## Keys
 
-The document is a mapping with `default`, `rules`, `reverts` and `visibility`, or just a list of rules. An empty document is the empty
+The document is a mapping with `default`, `rules`, `reverts`, `visibility` and `sole_maintainer`, or just a list of rules. An empty document is the empty
 policy: one approval from anyone with write access.
 
 | Key | Type | Meaning |
@@ -37,6 +37,7 @@ policy: one approval from anyone with write access.
 | `default.approvals` | 0 to 10 | Approvals from anyone with write access when no rule asked for anything. Default 1 |
 | `rules` | list, at most 50 | The rules |
 | `reverts.approvals` | 0 to 10 | What a revert Vintage built needs from anyone with write access, instead of what the rules ask. Left out: a revert is judged like any change. Teams still apply |
+| `sole_maintainer` | `true` or `false` | Organization only. With `true`, the only member of the organization may approve a review they opened: see [One maintainer](#one-maintainer). Default `false` |
 | `visibility` | list, at most 50 | Organization only. Files shown inside Vintage only to some teams: see [Hidden paths](#hidden-paths) |
 | `visibility[].paths` | list of patterns, at most 20 | Required. The files the entry hides |
 | `visibility[].teams` | list of team slugs, at most 20 | Required. Who still sees them, besides the organization's owners |
@@ -153,6 +154,20 @@ rules:
     ...
 ```
 
+## One maintainer
+
+```yaml
+sole_maintainer: true
+```
+
+The author of a review cannot approve it. In an organization with one member that leaves nobody: a review that
+person opened, or a pull request they opened on GitHub, waits for an approval no one can give.
+
+With `sole_maintainer: true`, the author may approve their own review **while they are the only member of the
+organization** in Vintage. As soon as a second member exists the setting does nothing, and the author is refused
+as before. Everything else stays: approving needs write access, an agent never approves, and the rules still say
+how many approvals a change needs.
+
 ## Hidden paths
 
 ```yaml
@@ -192,7 +207,7 @@ the landing page. Keep what must stay secret in a repository of its own.
 - A repository rule may ask for a proof the organization does not.
 - A repository rule cannot remove a team, lower a count or drop a proof the organization asks for.
 - A repository rule cannot say `trust` or `agent_review`: the file is refused.
-- A repository's file cannot say `visibility`: the file is refused.
+- A repository's file cannot say `visibility` or `sole_maintainer`: the file is refused.
 - A repository's `reverts` only raises the organization's count. Without the organization's `reverts`, it changes
   nothing.
 - A file that cannot be used is left out, and the review says so.

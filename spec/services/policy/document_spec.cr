@@ -164,4 +164,13 @@ describe "Vintage::Policy::Document beyond_intent" do
     expect_raises(Vintage::Policy::Invalid, /does not know: “team”/) { Vintage::Policy::Document.parse("visibility:\n  - paths: [\"a/**\"]\n    team: security\n") }
     expect_raises(Vintage::Policy::Invalid, /must be a list/) { Vintage::Policy::Document.parse("visibility: all\n") }
   end
+
+  it "reads sole_maintainer from the organization's policy only, as true or false" do
+    Vintage::Policy::Document.parse("sole_maintainer: true\n").sole_maintainer?.should be_true
+    Vintage::Policy::Document.parse("sole_maintainer: false\n").sole_maintainer?.should be_false
+    Vintage::Policy::Document.parse("default:\n  approvals: 1\n").sole_maintainer?.should be_false
+
+    expect_raises(Vintage::Policy::Invalid, /only for the organization's policy/) { Vintage::Policy::Document.parse("sole_maintainer: true\n", repository: true) }
+    expect_raises(Vintage::Policy::Invalid, /must be true or false/) { Vintage::Policy::Document.parse("sole_maintainer: yes please\n") }
+  end
 end
