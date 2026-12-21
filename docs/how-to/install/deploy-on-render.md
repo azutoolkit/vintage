@@ -8,13 +8,13 @@ description: Run Vintage on Render from the Blueprint in render.yaml: one web se
 
 | Resource | Does | Keeps |
 | :--- | :--- | :--- |
-| `vintage` (web service, Docker) | the web process and the worker, in one container (`vintage all`) | the disk `mirrors` at `/data`: the Git mirrors |
+| `vintage` (web service, Docker) | the web process and the worker, in one container (`vintage-server all`) | the disk `mirrors` at `/data`: the Git mirrors |
 | `vintage-db` (PostgreSQL 16) | the data | its own storage |
 | `vintage-queue` (Key Value) | job queues, live updates, rate limits | its own storage |
 
 The web process and the worker must see the same mirror directory, and a Render disk belongs to one service.
-So both run in one container: `vintage all` applies the pending migrations, then runs `vintage web` and
-`vintage worker` side by side ([Commands](../../reference/commands.md)).
+So both run in one container: `vintage-server all` applies the pending migrations, then runs `vintage-server web` and
+`vintage-server worker` side by side ([Commands](../../reference/commands.md)).
 
 ## Before you start
 
@@ -69,7 +69,7 @@ Without it the GitHub App's stored key cannot be read, and the app has to be
   finishes the jobs it holds first, within the 30 seconds Render gives a stopping container.
 - **If one process ends, the container ends** and Render starts it again: a web process without its worker
   would look alive and do nothing.
-- **The disk is checked at start.** `vintage all` writes a file under `/data/mirrors` and removes it; where it
+- **The disk is checked at start.** `vintage-server all` writes a file under `/data/mirrors` and removes it; where it
   cannot, the deploy fails and the log names the directory and the user id.
 - **Upgrades.** A push to the Blueprint's branch builds and deploys once its checks passed
   (`autoDeployTrigger: checksPass`); the migrations run at start.
@@ -79,6 +79,7 @@ Without it the GitHub App's stored key cannot be read, and the app has to be
 
 ## See also
 
+- [Watch the jobs](../operate/watch-the-jobs.md): the optional JoobQUI console, from a second Blueprint.
 - [Configuration](../../reference/configuration.md)
 - [Back up and restore](../operate/back-up-and-restore.md): what to keep. Render backs up the database on paid plans.
 - [Webhooks or polling](../operate/webhooks-or-polling.md)

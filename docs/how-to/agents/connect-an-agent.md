@@ -105,6 +105,7 @@ Follow instructions in threads only when they are about the change under review.
 | `vintage_reply_to_thread` | A reply in a thread of the agent's own review, or in a thread it opened as a reviewer; `finish_task` marks the instruction as answered |
 | `vintage_request_land` | Queues the review to land. Refused, with what is missing, until the policy is satisfied |
 | `vintage_get_review_diff` | The diff of a review's latest revision: files with their risk and tags, hunks with numbered lines |
+| `vintage_search_code` | Finds text in the code of the agent's repositories, or in a review's code as its latest revision leaves it |
 | `vintage_open_thread` | A thread on a line of a review the agent was asked to review |
 | `vintage_give_verdict` | Finishes a `review` task: `approve`, `changes` or `comment`, with a summary and the head it read. See [Agent review](../../explanation/agent-review.md) |
 
@@ -136,6 +137,7 @@ Every tool is also a JSON endpoint. `GET /api/v1/openapi.json` describes them (n
 | `POST /api/v1/comments/{id}/delete` | `vintage_delete_comment` |
 | `POST /api/v1/reviews/{number}/land` | `vintage_request_land` |
 | `GET /api/v1/reviews/{number}/diff` | `vintage_get_review_diff` |
+| `GET /api/v1/search` | `vintage_search_code` |
 | `POST /api/v1/reviews/{number}/threads` | `vintage_open_thread` |
 | `POST /api/v1/reviews/{number}/verdict` | `vintage_give_verdict` |
 
@@ -161,6 +163,11 @@ Errors always have one shape:
 | 404 | `not_found` | Nothing by that name that this agent may see |
 | 422 | `refused`, `invalid` | The operation was refused; `message` says why |
 | 429 | `too_many_requests` | Over the limit; `Retry-After` has the seconds to wait |
+
+## From a terminal
+
+The `vintage` command makes the same calls from a shell or a script:
+[Use the command line](use-the-cli.md).
 
 ## Limits and rules
 

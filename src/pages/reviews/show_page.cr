@@ -10,7 +10,8 @@ module Vintage
 
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
                    @verdict : Reviews::Verdict, @board : Threads::Board, @landing : Landing::Panel,
-                   @messages : Hash(String, String), @agents : Agents::ReviewPanel? = nil)
+                   @messages : Hash(String, String), @agents : Agents::ReviewPanel? = nil,
+                   @reading : Reviews::Reading = Reviews::Reading.new)
     end
 
     def render_html : String
@@ -36,6 +37,7 @@ module Vintage
         "outdated"   => outdated,
         "refresh"    => selected.try(&.pending?) == true,
         "files"      => files,
+        "layout"     => layout_data(base, selected),
         "groups"     => groups(files),
         "risk"       => risk_data(selected, findings),
         "stepper"    => {"total" => stepper.total, "word" => stepper.word.downcase},
@@ -676,33 +678,60 @@ module Vintage
       parts.join(" · ")
     end
 
+    # The Unified | Split switch: the page as it is, in the other layout.
+    private def layout_data(base : String, selected : Revision?)
+      query = [] of String
+      @view.from.try { |from| query << "from=#{from.number}" }
+      query << "rev=#{selected.number}" if selected
+      @view.files.first?.try(&.id).try { |id| query << "file=#{id}" } if @view.focused?
+      here = query.empty? ? "" : "#{query.join("&")}&"
+      {
+        "split"   => @reading.split,
+        "unified" => "#{base}?#{here}view=unified#files",
+        "side"    => "#{base}?#{here}view=split#files",
+      }
+    end
+
+    # Blame is offered for a drawn file of one revision that has earlier lines.
+    private def blame_href(shown : Reviews::Workspace::Shown, base : String, selected : Revision?) : String
+      id = shown.id
+      return "" unless id && selected && shown.drawn && !@view.comparing? && Reviews::Blame.offered?(shown.change)
+      return "#{base}?rev=#{selected.number}#{@view.focused? ? "&file=#{id}" : ""}##{shown.anchor}" if @reading.blame_file == id
+      "#{base}?rev=#{selected.number}#{@view.focused? ? "&file=#{id}" : ""}&blame=#{id}##{shown.anchor}"
+    end
+
     private def file_data(shown : Reviews::Workspace::Shown, base : String, selected : Revision?, stepper : Reviews::DiffHtml::Stepper,
                           findings : Array(Intent::Finding))
       change = shown.change
       slash = change.path.rindex('/')
       finding = findings.find { |found| found.path == change.path }
       peeks = @view.peeks.select { |found| found.anchor == shown.anchor }
+      blame = shown.id && shown.id == @reading.blame_file ? @reading.blame : nil
+      lines = blame.try { |result| result.lines.empty? ? nil : result.lines }
       {
-        "anchor"    => shown.anchor,
-        "path"      => change.path,
-        "dir"       => slash ? change.path[0..slash] : "",
-        "name"      => slash ? change.path[(slash + 1)..] : change.path,
-        "old_path"  => change.old_path || "",
-        "change"    => CHANGES[change.change]? || "",
-        "additions" => change.additions,
-        "deletions" => change.deletions,
-        "binary"    => change.binary,
-        "too_large" => change.too_large,
-        "empty"     => change.hunks.empty?,
-        "drawn"     => shown.drawn,
-        "alone"     => shown.id && selected ? "#{base}?rev=#{selected.number}&file=#{shown.id}" : "",
-        "html"      => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper, Reviews::Syntax.language(change.path)) : "",
-        "risk"      => shown.risk.key,
-        "collapsed" => shown.collapsed,
-        "kind"      => kind(shown),
-        "flag"      => !finding.nil?,
-        "why"       => why(shown, finding, peeks.size),
-        "peeks"     => peeks.map { |found| peek_data(found) },
+        "blame"      => blame_href(shown, base, selected),
+        "blamed"     => !blame.nil?,
+        "blame_note" => blame.try(&.refusal) || "",
+        "anchor"     => shown.anchor,
+        "path"       => change.path,
+        "dir"        => slash ? change.path[0..slash] : "",
+        "name"       => slash ? change.path[(slash + 1)..] : change.path,
+        "old_path"   => change.old_path || "",
+        "change"     => CHANGES[change.change]? || "",
+        "additions"  => change.additions,
+        "deletions"  => change.deletions,
+        "binary"     => change.binary,
+        "too_large"  => change.too_large,
+        "empty"      => change.hunks.empty?,
+        "drawn"      => shown.drawn,
+        "alone"      => shown.id && selected ? "#{base}?rev=#{selected.number}&file=#{shown.id}" : "",
+        "html"       => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper, Reviews::Syntax.language(change.path), @reading.split, lines) : "",
+        "risk"       => shown.risk.key,
+        "collapsed"  => shown.collapsed,
+        "kind"       => kind(shown),
+        "flag"       => !finding.nil?,
+        "why"        => why(shown, finding, peeks.size),
+        "peeks"      => peeks.map { |found| peek_data(found) },
       }
     end
   end

@@ -26,6 +26,8 @@
 
 * [Open a review](how-to/review/open-a-review.md)
 * [Read a review](how-to/review/read-a-review.md)
+* [Read a diff](how-to/review/read-a-diff.md)
+* [Search code](how-to/review/search-code.md)
 * [Approve a change](how-to/review/approve-a-change.md)
 * [Instruct an agent](how-to/review/instruct-an-agent.md)
 * [Ask an agent to review](how-to/review/ask-an-agent-to-review.md)
@@ -36,6 +38,7 @@
 
 * [Connect an agent](how-to/agents/connect-an-agent.md)
 * [Use the HTTP API](how-to/agents/use-the-http-api.md)
+* [Use the command line](how-to/agents/use-the-cli.md)
 * [Prove a change](how-to/agents/prove-a-change.md)
 
 ### Landing
@@ -56,6 +59,7 @@
 ### Operate
 
 * [Webhooks or polling](how-to/operate/webhooks-or-polling.md)
+* [Watch the jobs](how-to/operate/watch-the-jobs.md)
 * [Back up and restore](how-to/operate/back-up-and-restore.md)
 * [Upgrade](how-to/operate/upgrade.md)
 * [Run on several machines](how-to/operate/run-on-several-machines.md)
@@ -64,6 +68,7 @@
 
 * [Configuration](reference/configuration.md)
 * [Commands](reference/commands.md)
+* [The vintage command](reference/cli.md)
 * [MCP tools](reference/mcp-tools.md)
 * [HTTP API](reference/http-api.md)
 * [Policy file](reference/policy-file.md)

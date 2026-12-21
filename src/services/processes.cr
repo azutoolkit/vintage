@@ -1,5 +1,5 @@
 module Vintage
-  # What one `vintage` binary can run as: the web server, the worker, or the database migrations.
+  # What the `vintage-server` binary can run as: the web server, the worker, or the database migrations.
   # `src/main.cr` chooses by its first argument; `src/server.cr` and `src/worker.cr` are the two a developer starts.
   module Processes
     COMMANDS = {
@@ -35,7 +35,7 @@ module Vintage
 
     # For a host that gives one container one disk (the web process and the worker must share the mirrors):
     # applies the migrations, then runs `web` and `worker` as children of this process. Returns the exit status.
-    def self.all(program : String = Process.executable_path || "./vintage") : Int32
+    def self.all(program : String = Process.executable_path || "./vintage-server") : Int32
       return 1 unless writable?(Git::Mirror.root)
       migrated = Process.run(program, ["migrate"], output: :inherit, error: :inherit)
       return 1 unless migrated.success?
@@ -86,7 +86,7 @@ module Vintage
 
     def self.usage : String
       String.build do |text|
-        text << "Usage: vintage [command]\n\n"
+        text << "Usage: vintage-server [command]\n\n"
         COMMANDS.each { |name, does| text << "  " << name.ljust(9) << does << '\n' }
       end
     end

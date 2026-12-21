@@ -10,9 +10,9 @@ services:
     runtime: docker
     plan: starter
     region: oregon
-    # Migrates, then runs `vintage web` and `vintage worker` side by side. A Render disk belongs to one service,
+    # Migrates, then runs `vintage-server web` and `vintage-server worker` side by side. A Render disk belongs to one service,
     # and both processes must see the same mirrors, so they share this container.
-    dockerCommand: ./vintage all
+    dockerCommand: ./vintage-server all
     healthCheckPath: /health
     # A push is deployed once its checks (CI) passed.
     autoDeployTrigger: checksPass

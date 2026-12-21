@@ -32,7 +32,7 @@ docker compose -f deploy/compose.yml ps
 `migrate` exited with 0, `web` and `worker` are running. `GET /health` answers 200.
 
 ```bash
-docker compose -f deploy/compose.yml exec web ./vintage version
+docker compose -f deploy/compose.yml exec web ./vintage-server version
 ```
 
 ## What an upgrade does to work in flight

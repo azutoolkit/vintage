@@ -132,6 +132,13 @@
       var hay = (c.label + " " + c.note).toLowerCase();
       return words.every(function (w) { return hay.indexOf(w) !== -1; });
     });
+    // What was typed can also be searched for in the code.
+    var code = $("[data-search-code]"), typed = input.value.trim();
+    if (code && typed.length >= 2) {
+      shown.push({ label: 'Search code for "' + typed + '"', group: "Search", key: "", note: "", el: { click: function () {
+        location.href = code.getAttribute("href") + "?q=" + encodeURIComponent(typed);
+      } } });
+    }
     if (current >= shown.length) current = Math.max(0, shown.length - 1);
     list.textContent = "";
     var group = null;
@@ -216,6 +223,7 @@
       if (!row || thread.parentElement.classList.contains("thread-slot")) return;
       var slot = doc.createElement("div");
       slot.className = "thread-slot";
+      row = row.closest(".diff-row") || row; // in the split view a thread sits under both halves
       row.parentNode.insertBefore(slot, row.nextSibling);
       slot.appendChild(thread);
     });
@@ -253,7 +261,9 @@
   // A click on a line number opens a comment box under that line.
   function closeComposer() { $$(".thread-slot.composing").forEach(drop); }
   function compose(row) {
-    var template = doc.getElementById("composer"), file = row.closest("details.file");
+    var template = doc.getElementById("composer"), file = row.closest("details.file"), pair = row.closest(".diff-row");
+    // The old half of an unchanged line has no id of its own: the line is the new half's.
+    if (!row.id && pair) row = pair.querySelector(".diff-line[id]") || row;
     var match = /-([LR])(\d+)$/.exec(row.id || "");
     if (!template || !file || !match) return;
     // Between two revisions only the lines of the later one can be commented on.
@@ -267,6 +277,7 @@
     $('[name="side"]', slot).value = match[1] === "L" ? "old" : "new";
     $('[name="line"]', slot).value = match[2];
     $("[data-where]", slot).textContent = path.split("/").pop() + ":" + match[2] + (match[1] === "L" ? " (removed line)" : "");
+    row = pair || row;
     row.parentNode.insertBefore(slot, row.nextSibling);
     $("textarea", slot).focus();
   }

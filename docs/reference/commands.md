@@ -1,15 +1,16 @@
 ---
-description: The vintage binary's commands, the two scripts in deploy/, the Compose services and the addresses an operator uses.
+description: The vintage-server binary's commands, the two scripts in deploy/, the Compose services and the addresses an operator uses.
 ---
 
 # Commands
 
-## `vintage`
+## `vintage-server`
 
-One binary runs every part of a deployed Vintage. The image's entry point is `./vintage`.
+One binary runs every part of a deployed Vintage. (`vintage` without the suffix is the
+[command-line client](cli.md). The server binary was called `vintage` before the client existed.) The image's entry point is `./vintage-server`.
 
 ```text
-Usage: vintage [command]
+Usage: vintage-server [command]
 
   web      serve HTTP (the default)
   worker   run the background jobs and the landing queues
@@ -20,19 +21,19 @@ Usage: vintage [command]
 
 | Command | Does |
 | --- | --- |
-| `vintage web` | Serves the pages, the MCP server, the API for agents and the webhook address. The default when no command is given |
-| `vintage worker` | Runs the background jobs (every Git and GitHub operation), looks at every landing queue every 20 seconds, and asks GitHub for news ([Webhooks or polling](../how-to/operate/webhooks-or-polling.md)). Without it nothing syncs, is read or lands |
-| `vintage migrate` | Applies the pending migrations and exits. Logs "The database is up to date." when there are none |
-| `vintage all` | Checks that the mirror directory (`VINTAGE_MIRRORS`) can be written, and exits with status 1 where it cannot. Applies the pending migrations, then runs `vintage web` and `vintage worker` as its children, for a host that gives one container one disk ([Deploy on Render](../how-to/install/deploy-on-render.md)). When one of them ends it stops the other and exits with status 1, so the host starts the container again; a termination signal is passed on to both and the exit status is 0 |
-| `vintage version` | Prints the version |
-| `vintage help`, `--help`, `-h` | Prints the usage above |
+| `vintage-server web` | Serves the pages, the MCP server, the API for agents and the webhook address. The default when no command is given |
+| `vintage-server worker` | Runs the background jobs (every Git and GitHub operation), looks at every landing queue every 20 seconds, and asks GitHub for news ([Webhooks or polling](../how-to/operate/webhooks-or-polling.md)). Without it nothing syncs, is read or lands |
+| `vintage-server migrate` | Applies the pending migrations and exits. Logs "The database is up to date." when there are none |
+| `vintage-server all` | Checks that the mirror directory (`VINTAGE_MIRRORS`) can be written, and exits with status 1 where it cannot. Applies the pending migrations, then runs `vintage-server web` and `vintage-server worker` as its children, for a host that gives one container one disk ([Deploy on Render](../how-to/install/deploy-on-render.md)). When one of them ends it stops the other and exits with status 1, so the host starts the container again; a termination signal is passed on to both and the exit status is 0 |
+| `vintage-server version` | Prints the version |
+| `vintage-server help`, `--help`, `-h` | Prints the usage above |
 
 An unknown command prints the usage and exits with status 2.
 
 In the bundle:
 
 ```bash
-docker compose -f deploy/compose.yml exec web ./vintage version
+docker compose -f deploy/compose.yml exec web ./vintage-server version
 ```
 
 ## `deploy/init-env.sh`

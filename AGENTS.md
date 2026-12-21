@@ -34,7 +34,7 @@ azu routes --json                      # the routes, exact (compiles the app)
 azu test                               # crystal spec (azu test --filter NAME runs matching examples)
 azu test --json                        # the counts and the failing examples as one JSON document
 crystal tool format --check src spec sim # formatting, as CI checks it
-shards build                           # compile to bin/vintage
+shards build                           # compile bin/vintage-server (the app) and bin/vintage (the CLI)
 ```
 
 ## Generating code
@@ -69,8 +69,10 @@ Read it there instead of answering from memory: these libraries change between r
 | Path | Holds |
 | --- | --- |
 | `src/vintage.cr` | Boot: loads `.env`, configuration, the handler pipeline |
-| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage web`, `vintage worker`, `vintage migrate`, `vintage all` (migrate, then web and worker as children: `Processes.supervise`) (`src/server.cr` and `src/worker.cr` start the first two in development) |
-| `render.yaml` | The Render Blueprint: one web service running `vintage all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
+| `src/main.cr`, `src/services/processes.cr` | The deployed binary: `vintage-server web`, `vintage-server worker`, `vintage-server migrate`, `vintage-server all` (migrate, then web and worker as children: `Processes.supervise`) (`src/server.cr` and `src/worker.cr` start the first two in development) |
+| `src/cli.cr`, `src/cli/` | The `vintage` command-line client: `Cli.run` (commands and options), `Http` (the one place it talks to a server), `Render` (text output), `Workdir` (what the Git directory says) |
+| `render.yaml` | The Render Blueprint: one web service running `vintage-server all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
+| `deploy/render-joobqui.yaml` | A second, optional Render Blueprint: the JoobQUI console on the same Redis, with a database of its own (`docs/how-to/operate/watch-the-jobs.md`) |
 | `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
@@ -185,6 +187,20 @@ Read it there instead of answering from memory: these libraries change between r
   agent once; `Agents::Tasks.claim` hands a batch's tasks over together. A comment is deleted only by
   `Threads::Delete` (its text is erased; `Threads::Delete.may?` says who may), and unfinished work is taken back
   only by `Agents::Tasks.withdraw`. The words for where an agent stands with queued work are `Agents::Tasks.waiting`.
+- A diff is drawn only by `Reviews::DiffHtml`: `split:` sets old beside new, and every line keeps the id the
+  unified view gives it (`<anchor>-L<old>`, `<anchor>-R<new>`), which threads, pending comments and the page script
+  rely on. A person's layout is `users.diff_view`, written only by `Reviews::Reading.view`. Blame is
+  `Reviews::Blame.of`: one file, at the revision's base commit, for the lines its hunks cover
+  (`Git::Mirror#blame`), asked only for a file in `Workspace#files` (what the viewer's visibility shows).
+- Code is searched only by `Search::Code.run` (`Git::Mirror#grep`, the one command whose path is a glob, checked by
+  `Mirror.glob?`). The caller hands it repositories it has already checked (`Access#readable` for a person,
+  `Agents::Registry.repositories` for an agent) and the viewer's `Repositories::Visibility`; a hidden file is left
+  out and never counted. A query is text unless the caller asks for a regular expression.
+- The `vintage` command (`src/cli/`) requires the standard library and `src/version.cr` only: never Azu, a model
+  or a service. A command is one existing route of `/api/v1` and sends what the user gave, nothing derived; a
+  new route gets its command, a row in `docs/reference/cli.md` and a line in `spec/cli/cli_spec.cr`. The token
+  comes from `VINTAGE_TOKEN` alone: never an option, a file or any output. There is no switch that turns
+  certificate checks off.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

@@ -16,6 +16,10 @@ module Vintage
     class TooLarge < Error
     end
 
+    # A search pattern Git could not read.
+    class BadPattern < Error
+    end
+
     # Where a repository is fetched from, and the environment that authenticates the fetch. A token travels
     # in the environment (an HTTP header Git adds), never in the address or the argument list.
     record Remote, url : String, env : Hash(String, String) = {} of String => String

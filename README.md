@@ -16,7 +16,7 @@ live updates).
 | The inbox: open reviews across an organization, riskiest first. | A review: the intent, the author's claims checked against the diff, and the files ordered by risk. |
 | [![A diff with a thread under line 10: a reviewer's comment sent as an instruction to refactor-agent, with the agent's status below it](docs/screenshots/thread.png)](docs/screenshots/thread.png) | [![The landing page of acme/docs: nothing in line, review V-9 under test with one of two checks passed, main passing, one change that did not land, and the activity log](docs/screenshots/landing.png)](docs/screenshots/landing.png) |
 | A thread on a line of the diff, sent as an instruction to the agent that wrote the change. | A repository's landing page: what is in line, what is under test, and what reached `main`. |
-| [![Settings, Agents: three agents with their supervisors, repositories and connection state, beside the seven calls a connected agent can make](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [![The same review page in the light theme](docs/screenshots/review-light.png)](docs/screenshots/review-light.png) |
+| [![Settings, Agents: three agents with their supervisors, repositories and connection state, beside the calls a connected agent can make](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [![The same review page in the light theme](docs/screenshots/review-light.png)](docs/screenshots/review-light.png) |
 | Settings, Agents: who supervises each agent, which repositories it may use, and what it can do. | The same review in the light theme. |
 
 > **Status:** version 0.1.0. The review and landing loop is covered by specs against local repositories and a
@@ -74,6 +74,7 @@ Everything is in [`docs/`](docs/README.md), listed in [`docs/SUMMARY.md`](docs/S
 | Understand the model | [How a change moves](docs/explanation/how-a-change-moves.md) |
 | Review and land a first change | [Review and land a change](docs/tutorials/review-and-land-a-change.md) |
 | Connect Claude Code or another agent | [Connect an agent](docs/how-to/agents/connect-an-agent.md), [MCP tools](docs/reference/mcp-tools.md) |
+| Drive reviews from a terminal or a script | [Use the command line](docs/how-to/agents/use-the-cli.md), [The `vintage` command](docs/reference/cli.md) |
 | Create or replace the GitHub App | [Create the GitHub App](docs/how-to/install/create-the-github-app.md), [The GitHub App](docs/reference/github-app.md) |
 | Turn on landing, and deal with a failure | [Turn on landing](docs/how-to/landing/turn-on-landing.md), [When a landing fails](docs/how-to/landing/when-a-landing-fails.md) |
 | Mirror reviews as pull requests | [Mirror reviews as pull requests](docs/how-to/pull-requests/mirror-reviews-as-pull-requests.md) |

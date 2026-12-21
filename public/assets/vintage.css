@@ -303,6 +303,40 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .diff-line > .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; }
 .diff-line.add { background: var(--ok-bg); } .diff-line.add > .s { color: var(--ok); }
 .diff-line.del { background: var(--bad-bg); } .diff-line.del > .s { color: var(--bad); }
+/* Split view: old on the left, new on the right; a half with no line is quiet. */
+.diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.diff-row > .diff-line + .diff-line { border-left: 1px solid var(--line-2); }
+.diff-line.none { background: var(--raised-2); }
+/* Blame: who last changed an old line. A run from one commit names it once. */
+.diff-line > .b { flex: 0 0 188px; display: flex; gap: 6px; padding: 0 8px; overflow: hidden; white-space: nowrap; font-family: var(--sans); font-size: 11px; color: var(--muted); border-right: 1px solid var(--line-2); background: var(--surface); user-select: none; }
+.diff-line > .b > .who { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.diff-line > .b > a { color: var(--text); text-decoration: underline; }
+.files-bar { display: flex; align-items: center; gap: 12px; scroll-margin-top: 112px; }
+/* Narrow: the halves stack, removed above added, and an empty half takes no room. */
+@media (max-width: 900px) {
+  .diff-row { grid-template-columns: minmax(0, 1fr); }
+  .diff-row > .diff-line + .diff-line { border-left: 0; }
+  .diff-row > .diff-line.none { display: none; }
+  .diff-row > .diff-line:not([id]):not(.none) { display: none; } /* an unchanged line shows once */
+  /* With blame the old half is the one kept: it carries the column. */
+  .diff.blamed .diff-row > .diff-line:not([id]):not(.none) { display: flex; }
+  .diff.blamed .diff-row > .diff-line[id]:not(.add):not(.del) { display: none; }
+  .diff-line > .b { flex-basis: 96px; } .diff-line > .b > .who { display: none; }
+}
+/* Search results: found lines drawn like context lines, the matching ones tinted. */
+.diff.found .diff-line > .n { flex-basis: 56px; padding-right: 12px; }
+.diff.found .diff-line > .n > a { color: inherit; }
+.diff.found .diff-line > .t { padding-left: 4px; }
+.diff.found .diff-line.hit { background: var(--raised); }
+.diff.found .x { background: var(--x-add); border-radius: 2px; }
+.diff-gap { height: 8px; border-top: 1px dashed var(--line-2); margin-top: 8px; }
+.found-file + .found-file { border-top: 1px solid var(--line-2); }
+.found-file > .file-head { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
+.found-file > .diff { padding-bottom: 8px; }
+.field-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.check-inline { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.search-filters { align-items: center; }
+.search-filters > .field-inline.grow { flex: 1 1 220px; }
 .diff .hc { color: var(--muted); font-style: italic; }
 .diff .hc.x { color: var(--text); } /* on the stronger tint the muted grey is too faint */
 .diff .hs { color: var(--syn-str); } .diff .hn { color: var(--syn-num); } .diff .hk { color: var(--syn-key); }
@@ -503,6 +537,11 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
   /* One number per line on a phone: the new line's, or the old one's for a removed line. */
   .diff-line > .n:first-child, .diff-line.del > .n:nth-child(2) { display: none; }
   .diff-line.del > .n:first-child { display: block; }
+  .diff.found .diff-line > .n:first-child { display: block; flex-basis: 44px; }
+  /* A split half has one number, and with blame the numbers come after its column. */
+  .diff.sides .diff-row > .diff-line > .n { display: block; }
+  .diff.blamed > .diff-line > .n:nth-child(2), .diff.blamed > .diff-line.del > .n:nth-child(3) { display: none; }
+  .diff.blamed > .diff-line.del > .n:nth-child(2) { display: block; }
   .file-head, .file-note { padding-left: 12px; padding-right: 12px; }
   .file[open] > .file-head { top: 0; }
   .hunk-head { flex-wrap: wrap; }

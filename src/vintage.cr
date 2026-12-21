@@ -1,6 +1,7 @@
 # Load .env, .env.<CRYSTAL_ENV> and .env.local from the working directory before azu is required: Azu::CONFIG
 # reads PORT, HOST and CRYSTAL_ENV when it is created. A variable already in the process environment always
 # wins, so a container that injects real values is unaffected. See docs/reference/configuration/env.md in azu.
+require "./version"
 require "azu/env"
 Azu::Env.load_all
 require "azu"
@@ -16,7 +17,6 @@ require "./db/schema"
 # Docs: https://azutoolkit.org
 module Vintage
   include Azu
-  VERSION = "0.1.0"
 
   configure do |c|
     c.templates.path = "./public/templates"

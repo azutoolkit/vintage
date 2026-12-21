@@ -1,0 +1,48 @@
+# Optional: the JoobQUI console (https://github.com/azutoolkit/joobqui, MIT) on Render, to watch and operate the
+# job queues of a Vintage deployed from render.yaml. docs/how-to/operate/watch-the-jobs.md
+#
+# Apply it as a second Blueprint: Render dashboard > New > Blueprint > this repository, with the Blueprint path
+# deploy/render-joobqui.yaml. Render asks for one value, REDIS_URL: the internal address of the Key Value
+# instance Vintage uses (its page in the dashboard, "Internal Key Value URL").
+#
+# Like render.yaml, this file names no account and holds no secret (spec/render_blueprint_spec.cr checks).
+services:
+  - type: web
+    name: vintage-jobs
+    runtime: docker
+    # Built from JoobQUI's own repository. It deploys when you ask (Manual Deploy), not on its every push.
+    repo: https://github.com/azutoolkit/joobqui
+    dockerfilePath: ./Dockerfile.selfhosted
+    autoDeployTrigger: "off"
+    plan: starter
+    region: oregon
+    healthCheckPath: /healthz
+    envVars:
+      # Start from the environment alone: no setup page, and so no disk to keep its answers on.
+      - key: JOOBQUI_SETUP
+        value: "off"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vintage-jobs-db
+          property: connectionString
+      # The same Redis as Vintage's worker. Asked for when the Blueprint is applied; never written here.
+      - key: REDIS_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      # Seals two-factor secrets and notification channels. Changing it makes them unreadable.
+      - key: JOOBQUI_SECRETS_KEY
+        generateValue: true
+      # Accounts are made from the service's Shell, or by invitation: nobody signs up from the internet.
+      - key: JOOBQUI_SIGNUP
+        value: closed
+
+databases:
+  # JoobQUI's own accounts, tokens and audit log. Not Vintage's database: both keep a migrations table.
+  - name: vintage-jobs-db
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: joobqui
+    user: joobqui
+    ipAllowList: []

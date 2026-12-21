@@ -91,6 +91,32 @@ module Vintage
 
       DIFF_LINES = 4_000
 
+      # Code search in the agent's repositories: the default branch, or with `review` that review's repository
+      # as its latest read revision leaves it. Files hidden from the agent's supervisor are left out.
+      def search(text : String, repository : String = "", path : String = "", review : Int32? = nil,
+                 regex : Bool = false, match_case : Bool = false, word : Bool = false) : Views::Search
+        query = Vintage::Search::Query.new(text.strip, regex, match_case, word, path.strip)
+        Vintage::Search::Code.refusal(query).try { |reason| raise Refused.new(reason) }
+        targets = if review
+                    found, home = review!(review)
+                    head = Revision.where(review_id: found.id.not_nil!).order(number: :desc).all.find(&.ready?).try(&.head_sha)
+                    raise Refused.new("#{found.label}'s latest revision has not been read yet. Try again shortly.") unless head
+                    [Vintage::Search::Target.new(home, head)]
+                  elsif repository.strip.empty?
+                    Registry.repositories(agent).map { |given| Vintage::Search::Target.new(given) }
+                  else
+                    [Vintage::Search::Target.new(repository!(repository))]
+                  end
+        Vintage::Search::Code.wait("agent:#{agent.id}").try { |seconds| raise Refused.new("That is a lot of searches. Try again in #{seconds} seconds.") }
+        answer = Vintage::Search::Code.run(query, targets, visibility)
+        raise Refused.new(answer.refusal) unless answer.refusal.empty?
+        Views::Search.new(query.text, answer.matches, answer.results.map do |result|
+          Views::SearchRepository.new(result.repository.full_name, result.sha, result.matches, result.cut,
+            result.problem.empty? ? nil : result.problem,
+            result.files.map { |file| Views::SearchFile.new(file.path, file.lines.map { |line| Views::SearchLine.new(line.number, line.text, line.match) }) })
+        end, answer.left_out)
+      end
+
       # The diff of the revision approvals and verdicts are given to, for any agent that may read the review.
       def diff(number : Int32, path : String = "") : Views::Diff
         review, repository = review!(number)

@@ -1,5 +1,5 @@
 ---
-description: The seven tools of Vintage's MCP server, their arguments, their answers and how they fail.
+description: The tools of Vintage's MCP server, their arguments, their answers and how they fail.
 ---
 
 # MCP tools
@@ -146,6 +146,30 @@ Asks Vintage to land a review the agent opened. Argument: `review` (required: `1
 missing, until the review's policy is satisfied. Asking twice changes nothing.
 
 Answer: `ok` and `message`.
+
+### `vintage_search_code`
+
+Finds text in the code of the agent's repositories. Read-only.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `query` | text, required | What to find: 2 to 200 characters on one line. Found as written unless `regex` is true |
+| `repository` | text | `owner/name`: only this repository. Left out, every repository the agent was given |
+| `path` | text | A glob that keeps the search to matching paths: `src/**/*.rb` |
+| `review` | number | Search that review's repository as its latest read revision leaves it, not the default branch |
+| `regex` | true or false | Read `query` as an extended regular expression |
+| `match_case` | true or false | Match case exactly. Off, case is ignored |
+| `word` | true or false | Whole words only |
+
+| Field | Meaning |
+| --- | --- |
+| `matches` | Matching lines in all repositories |
+| `repositories` | One entry per repository searched: `repository`, `commit` (what was searched), `matches`, `cut` (more lines match than are listed), `problem` (why it has no answer, else null) and `files` |
+| `files[].lines` | `line`, `text` and `match`: false for the line before or after a matching one |
+| `not_searched` | Repositories past the 20 a search covers |
+
+A file the organization hides from the agent's supervisor is left out and not counted. Binary files are skipped.
+Limits are in [Limits](limits.md).
 
 ### `vintage_get_review_diff`
 
