@@ -83,18 +83,18 @@ describe "the review page's diff layout and blame" do
     client = Web.signed_in_as(scene.mchen)
     path = "/acme/reviews/#{scene.review.number}"
 
-    Web.get(client, path).body.should_not contain %(class="diff split")
+    Web.get(client, path).body.should_not contain %(class="diff sides")
     split = Web.get(client, "#{path}?view=split").body
-    split.should contain %(class="diff split")
+    split.should contain %(class="diff sides")
     split.should contain %(<a href="#{path}?rev=1&amp;view=split#files" aria-current="page")
     User.find!(scene.mchen.id.not_nil!).diff_view.should eq "split"
     # The next page, and another review, open the same way.
-    Web.get(client, path).body.should contain %(class="diff split")
-    Web.get(client, "/acme/reviews/1").body.should contain %(class="diff split")
+    Web.get(client, path).body.should contain %(class="diff sides")
+    Web.get(client, "/acme/reviews/1").body.should contain %(class="diff sides")
 
-    Web.get(client, "#{path}?view=wide").body.should contain %(class="diff split")
-    Web.get(client, "#{path}?view=unified").body.should_not contain %(class="diff split")
-    Web.get(client, path).body.should_not contain %(class="diff split")
+    Web.get(client, "#{path}?view=wide").body.should contain %(class="diff sides")
+    Web.get(client, "#{path}?view=unified").body.should_not contain %(class="diff sides")
+    Web.get(client, path).body.should_not contain %(class="diff sides")
   end
 
   it "keeps a thread under its line in the split view" do

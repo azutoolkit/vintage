@@ -117,7 +117,7 @@ module Vintage
         gutter.try(&.reset)
         marks = marks(hunk.lines)
         if split
-          io << %(</div><div class="diff split) << (gutter ? " blamed" : "") << %(">)
+          io << %(</div><div class="diff sides) << (gutter ? " blamed" : "") << %(">)
           split(io, hunk.lines, anchor, language, marks, gutter)
         else
           io << %(</div><div class="diff) << (gutter ? " blamed" : "") << %(">)

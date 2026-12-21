@@ -523,7 +523,10 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
   /* One number per line on a phone: the new line's, or the old one's for a removed line. */
   .diff-line > .n:first-child, .diff-line.del > .n:nth-child(2) { display: none; }
   .diff-line.del > .n:first-child { display: block; }
-  .diff-row > .diff-line > .n:first-child { display: block; }
+  /* A split half has one number, and with blame the numbers come after its column. */
+  .diff.sides .diff-row > .diff-line > .n { display: block; }
+  .diff.blamed > .diff-line > .n:nth-child(2), .diff.blamed > .diff-line.del > .n:nth-child(3) { display: none; }
+  .diff.blamed > .diff-line.del > .n:nth-child(2) { display: block; }
   .file-head, .file-note { padding-left: 12px; padding-right: 12px; }
   .file[open] > .file-head { top: 0; }
   .hunk-head { flex-wrap: wrap; }

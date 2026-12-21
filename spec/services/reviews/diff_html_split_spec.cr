@@ -34,7 +34,7 @@ describe Vintage::Reviews::DiffHtml do
   it "sets removed lines beside the added ones, row by row, and leaves the shorter side empty" do
     html = Vintage::Reviews::DiffHtml.hunks([hunk], "f1", split: true)
 
-    html.should contain %(<div class="diff split">)
+    html.should contain %(<div class="diff sides">)
     html.scan(%(<div class="diff-row">)).size.should eq 5
     # An unchanged line fills both halves; its id stays on the new half.
     html.should contain %(<div class="diff-row"><div class="diff-line"><span class="n">1</span><span class="s"></span><span class="t">top</span></div>) +
