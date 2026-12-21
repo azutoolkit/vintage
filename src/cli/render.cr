@@ -41,7 +41,7 @@ module Vintage
         doc["revision"]?.try { |revision| revision(revision, io) unless revision.raw.nil? }
         doc["policy"]?.try do |policy|
           needs = list(policy, "needs").map(&.as_s)
-          io.puts "Policy: #{s(policy, "state")}#{needs.empty? ? "" : "; needs #{needs.join(", ")}"}"
+          io.puts "Policy: #{s(policy, "state")}#{needs.empty? ? "" : "; #{needs.join("; ")}"}"
         end
         doc["landing"]?.try { |landing| io.puts "Landing: #{[s(landing, "state"), s(landing, "detail")].reject(&.empty?).join(" - ")}" }
         present(doc, "proof").try do |proof|
