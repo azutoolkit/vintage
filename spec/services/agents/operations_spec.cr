@@ -172,6 +172,26 @@ describe Vintage::Agents::Operations do
     AgentTask.find!(task.id).result_revision_id.should eq revisions.last.id
   end
 
+  # Seen on the first real run of the model check: the worker had read the noticed push, the agent submitted
+  # the branch, and the reply promised a v3 that then turned out to be v2 again.
+  it "does not promise a revision number while the branch may still be the commit Vintage noticed" do
+    world = world()
+    review = opened(world)
+    tip = world.workshop.commit("work", "Capital", {"src/app.rb" => (1..12).map { |n| n == 6 ? "line Six" : "line #{n}" }.join("\n") + "\n"})
+    Vintage::Reviews::Submit.new.revise(Review.find!(review.id.not_nil!), Vintage::Reviews::Author.new(Review::USER, "github"), tip)
+
+    Vintage::Background.inline = false
+    submitted = begin
+      world.operations.submit(head: "work", review: 1, intent: "Line six reads Six.")
+    ensure
+      Vintage::Background.inline = true
+    end
+
+    submitted.revision.should eq 2
+    submitted.message.should contain "it stays v2 if the branch has not moved since, and becomes v3 if it has"
+    submitted.message.should_not contain "Added v3"
+  end
+
   it "joins a noticed revision that is still being read, and says what the change is now" do
     world = world()
     review = opened(world)

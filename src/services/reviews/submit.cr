@@ -17,7 +17,9 @@ module Vintage
       TITLE_MAX =   200
       TEXT_MAX  = 8_000
 
-      record Result, review : Review, revision : Revision
+      # `may_be` is the revision Vintage had already made from a push of the same branch: until the new one is
+      # read, it is not known whether it is a new commit or that one again.
+      record Result, review : Review, revision : Revision, may_be : Revision? = nil
 
       # `head` is a branch name or a commit id; `base` the branch the change is for (the repository's default
       # branch when blank).
@@ -80,16 +82,19 @@ module Vintage
           return join(review, author, pending, title, intent, why, claims)
         end
 
+        known = latest(review) if head == review.source_ref && review.revision_count > 0
+        known = nil unless known && known.ready? && Submit.noticed?(review, known)
         result = VintageDB.transaction do
           describe(review, title, intent, why, claims)
-          Result.new(review, add(review, author, head))
+          Result.new(review, add(review, author, head), known)
         end.as(Result)
         id = result.revision.id.not_nil!
         Background.derive_revision(id)
         Live.review(result.review, "revision")
         # Read at once (one process, the specs), the revision may already have been merged into the one
         # Vintage had noticed for the same commit.
-        Revision.find?(id) ? result : Result.new(result.review, latest(review))
+        added = Revision.find?(id) || return Result.new(result.review, latest(review))
+        added.ready? ? Result.new(result.review, added) : result
       end
 
       # Whether Vintage made `revision` on its own, from a push it was told about or found: such a revision

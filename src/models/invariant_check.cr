@@ -30,6 +30,8 @@ class InvariantCheck
   property files_sent : Int32 = 0
   # Files the organization hides from someone: they are never sent.
   property files_left_out : Int32 = 0
+  # A digest of what the review said when this was sent (`Vintage::Invariants.said`); nil when nothing was sent.
+  property described : String?
   property input_tokens : Int32 = 0
   property output_tokens : Int32 = 0
   property created_at : Time?

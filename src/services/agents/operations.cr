@@ -41,9 +41,7 @@ module Vintage
           end
           proved = prove(result, Proofs::Change.keep)
           tasks.each { |task| Tasks.finish(task, result.revision) }
-          added = "Added #{result.revision.label} to #{target.label}"
-          added += ", with what you now say about it" if described
-          submitted(result, "#{added}. Vintage is reading the diff#{proved}.", tasks)
+          submitted(result, "#{added(result, target, described)}. Vintage is reading the diff#{proved}.", tasks)
         else
           raise Refused.new("`answers` and `batch` need `review`: a task is answered with a new revision of its review") unless answers.empty? && batch.nil?
           chosen = repository!(repository)
@@ -445,8 +443,17 @@ module Vintage
         declaration.kind == Proof::FIX ? " and will prove the fix with #{declaration.tests.join(", ")}" : " and will prove the refactor"
       end
 
+      # Vintage may have made a revision from the push already. Until the branch is read again it is not known
+      # whether this is that commit or a newer one, so the reply does not promise a number that may not last.
+      private def added(result : Reviews::Submit::Result, target : Review, described : Bool) : String
+        said = described ? ", with what you now say about it" : ""
+        known = result.may_be || return "Added #{result.revision.label} to #{target.label}#{said}"
+        "Submitted #{target.source_ref} for #{target.label}#{said}: it stays #{known.label} if the branch has not " \
+        "moved since, and becomes #{result.revision.label} if it has"
+      end
+
       private def submitted(result : Reviews::Submit::Result, message : String, tasks : Array(AgentTask)) : Views::Submitted
-        Views::Submitted.new(result.review.label, result.review.number, result.revision.number, url(result.review),
+        Views::Submitted.new(result.review.label, result.review.number, (result.may_be || result.revision).number, url(result.review),
           message, tasks.map(&.id.not_nil!))
       end
 

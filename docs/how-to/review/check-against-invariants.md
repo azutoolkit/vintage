@@ -63,6 +63,10 @@ The review page gets a **Model check** panel under what the change is for:
 
 An agent sees the same under `model_check` in `vintage_get_review_feedback`, and `vintage review N` prints it.
 
+The model is told what the review says the change is for. When the author describes the change after the
+revision was read (Vintage noticed the push first, then the agent submitted the branch with a new intent), the
+revision is read once more, so the summary never argues with a description that is no longer there.
+
 ## What it does not do
 
 - **It decides nothing.** Approvals, earned trust and landing are exactly what they are without it. A change's
