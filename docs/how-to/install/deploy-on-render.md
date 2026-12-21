@@ -79,7 +79,8 @@ Without it the GitHub App's stored key cannot be read, and the app has to be
 
 ## See also
 
-- [Watch the jobs](../operate/watch-the-jobs.md): the optional JoobQUI console, from a second Blueprint.
+- [Watch the jobs](../operate/watch-the-jobs.md): the optional JoobQUI console, from a second Blueprint, and
+  how Vintage takes its Redis connection from it with a join token (`JOOBQUI_URL`, `JOOBQUI_JOIN_TOKEN`).
 - [Configuration](../../reference/configuration.md)
 - [Back up and restore](../operate/back-up-and-restore.md): what to keep. Render backs up the database on paid plans.
 - [Webhooks or polling](../operate/webhooks-or-polling.md)

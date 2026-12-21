@@ -37,6 +37,22 @@ Production and staging refuse to start without these. Elsewhere a missing one is
 | `DATABASE_URL` | The PostgreSQL database. Development and the specs read it from `.env.development` and `.env.test` |
 | `REDIS_URL` | Redis: the job queues and, unless set apart below, live updates and rate limits |
 
+## Joining a JoobQUI server
+
+Optional. With both set, `vintage-server worker` and `vintage-server all` ask that server for the Redis connection
+and the job payload keys before they start, and fill what the environment leaves unset: a `REDIS_URL` set here wins.
+[Watch the jobs](../how-to/operate/watch-the-jobs.md#take-redis-from-the-console) has the steps.
+
+| Variable | For |
+| --- | --- |
+| `JOOBQUI_URL` | The JoobQUI server's address: `https://`, without a path (`http://` only to this host) |
+| `JOOBQUI_JOIN_TOKEN` | A join token from its Settings → Workers (`jq_join_...`). A secret: it gives the Redis connection and the payload keys |
+
+Neither is passed on to the processes `vintage-server all` starts. With only one of them, a token of another shape, a
+refused token or a server that does not answer within a minute, the process exits with status 1 and says why.
+When the server later changes what it gives, or refuses the token, three answers in a row, the process exits
+with status 1 so that its host starts it again.
+
 ## First-run setup
 
 | Variable | For |
