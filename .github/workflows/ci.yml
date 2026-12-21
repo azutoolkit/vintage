@@ -38,12 +38,16 @@ jobs:
       # The service's throwaway password, not a secret: the database lives for this job only.
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/vintage_test_db
       REDIS_URL: redis://redis:6379/0
+      # Link with lld (installed below). Crystal's symbol names hold `@`, which binutils 2.46's ld (Ubuntu 26.04)
+      # reads as symbol versions: past 32767 of them the binary dies at start ("undefined symbol: environ,
+      # version ..."). lld does not.
+      CC: cc -fuse-ld=lld
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+          apt-get install -y --no-install-recommends git libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld
       - name: Install shards
         run: shards install
       - name: Check formatting

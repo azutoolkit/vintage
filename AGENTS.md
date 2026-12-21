@@ -222,6 +222,9 @@ shards build
 ```
 
 All three must pass. If a command fails, report its output; do not skip or delete the failing spec.
+On Ubuntu 26.04 (binutils 2.46) link with lld, as CI and the image do: `apt-get install lld` and
+`export CC="cc -fuse-ld=lld"`. Its `ld` turns the `@` in Crystal's symbol names into symbol versions, and a binary with
+more than 32767 of them dies at start with "undefined symbol: environ".
 
 A change to landing (`src/services/landing/`, the queue, checks, the mirror's push) also runs the simulation:
 

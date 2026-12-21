@@ -3,8 +3,11 @@ FROM crystallang/crystal:1.22.1 AS build
 # Certificates in deploy/certs become trusted (a network that re-signs HTTPS); none there changes nothing.
 RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev \
+ && apt-get install -y --no-install-recommends libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld \
  && rm -rf /var/lib/apt/lists/*
+# Link with lld. Crystal's symbol names hold `@`, which binutils 2.46's ld (Ubuntu 26.04) reads as symbol versions:
+# past 32767 of them the binary dies at start ("undefined symbol: environ, version ..."). lld does not.
+ENV CC="cc -fuse-ld=lld"
 WORKDIR /app
 COPY shard.yml shard.lock* ./
 RUN shards install --production
