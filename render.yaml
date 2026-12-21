@@ -1,5 +1,9 @@
 # Vintage on Render: one web service (web and worker in one container, sharing the disk that holds the Git
 # mirrors), PostgreSQL and Key Value. docs/how-to/install/deploy-on-render.md
+#
+# This file names no account and holds no value that is secret: every secret is generated in the Render account
+# of whoever applies it, and stays there. Keep it so (spec/render_blueprint_spec.cr checks): a secret is
+# `generateValue: true` or `sync: false`, never a `value`.
 services:
   - type: web
     name: vintage
@@ -10,8 +14,8 @@ services:
     # and both processes must see the same mirrors, so they share this container.
     dockerCommand: ./vintage all
     healthCheckPath: /health
-    # The worker finishes the jobs it holds before it stops.
-    maxShutdownDelaySeconds: 60
+    # A push is deployed once its checks (CI) passed.
+    autoDeployTrigger: checksPass
     disk:
       name: mirrors
       mountPath: /data
