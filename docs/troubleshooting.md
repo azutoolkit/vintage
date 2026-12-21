@@ -54,6 +54,7 @@ docker compose -f deploy/compose.yml logs -f web worker
 | The repository is not in the **New review** list | You cannot read it on GitHub, or the app was not given it. An owner chooses repositories on GitHub and presses **Sync now** |
 | A page that exists answers 404 | You are not a member of the organization, or cannot read the repository. Vintage answers both the same as "does not exist" |
 | "Approve" is missing | The note under the button's place says why: you opened the review, you lack write access, or the revision is still being read |
+| "You opened this review. Someone else approves it." and there is nobody else | You are the only member. Add `sole_maintainer: true` to the default policy ([One maintainer](reference/policy-file.md#one-maintainer)), or have your agent open the review: a pull request an agent opens with your GitHub account counts as yours |
 | A team is shown as unknown and never satisfied | The policy names a team GitHub does not have. Fix the policy, or create the team and **Sync now** |
 
 ## Landing

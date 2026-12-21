@@ -124,6 +124,29 @@ describe "approving a review" do
     Approval.count.should eq 0
   end
 
+  it "lets the only member approve a review they opened when the policy says sole_maintainer" do
+    author, organization, repository, workshop = setup("sole_maintainer: true\n")
+    review = auth_review(repository, author, workshop)
+
+    own = Web.signed_in_as(author)
+    page = Web.get(own, "/acme/reviews/1")
+    page.body.should contain "Approve v1"
+    page.body.should_not contain "You opened this review."
+    Web.post(own, "/acme/reviews/1/approvals", {"revision" => "1"}).status_code.should eq 303
+    Approval.where(review_id: review.id.not_nil!).count.should eq 1
+  end
+
+  it "still refuses the author under sole_maintainer once the organization has a second member" do
+    author, organization, repository, workshop = setup("sole_maintainer: true\n")
+    person(organization, "jonas")
+    review = auth_review(repository, author, workshop)
+
+    own = Web.signed_in_as(author)
+    Web.get(own, "/acme/reviews/1").body.should contain "You opened this review. Someone else approves it."
+    Web.post(own, "/acme/reviews/1/approvals", {"revision" => "1"}).status_code.should eq 303
+    Approval.where(review_id: review.id.not_nil!).count.should eq 0
+  end
+
   it "does not carry an approval over to a revision the person has not seen" do
     author, organization, repository, workshop = setup(nil)
     mchen = person(organization, "mchen")

@@ -69,6 +69,10 @@ module Vintage
     #     visibility:
     #       - paths: ["infra/secrets/**"]
     #         teams: [security]
+    #     sole_maintainer: true
+    #
+    # `sole_maintainer` (organization only) lets the only member of an organization approve a review they opened
+    # (`Vintage::Reviews::Approve.alone?`). With a second member it changes nothing.
     #
     # `visibility` (organization only) hides files inside Vintage from everyone but the teams named and the
     # organization's owners. It does not stop a clone: GitHub decides who can fetch the repository.
@@ -102,8 +106,11 @@ module Vintage
       # The paths shown only to some teams. Empty in a repository's policy.
       getter visibility : Array(Hidden)
 
+      # Whether the organization's only member may approve a review they opened. False in a repository's policy.
+      getter? sole_maintainer : Bool
+
       def initialize(@rules : Array(Rule) = [] of Rule, @default_approvals : Int32 = 1, @revert_approvals : Int32? = nil,
-                     @visibility : Array(Hidden) = [] of Hidden)
+                     @visibility : Array(Hidden) = [] of Hidden, @sole_maintainer : Bool = false)
       end
 
       def self.empty : Document
@@ -139,11 +146,13 @@ module Vintage
           default = 1
           reverts = nil
           hidden = [] of Hidden
+          sole = false
           if list = @root.as_a?
             rules = rules(list)
           elsif map = @root.as_h?
-            keys(map, %w[default rules reverts visibility], "the policy")
+            keys(map, %w[default rules reverts visibility sole_maintainer], "the policy")
             hidden = visibility(map[YAML::Any.new("visibility")]?)
+            sole = sole_maintainer(map)
             default = default(map[YAML::Any.new("default")]?)
             reverts = reverts(map[YAML::Any.new("reverts")]?)
             rules = rules(map[YAML::Any.new("rules")]?.try(&.as_a?) || [] of YAML::Any)
@@ -152,7 +161,18 @@ module Vintage
             problem "it must be a list of rules, or a mapping with “rules”"
           end
           raise Invalid.new(@problems) unless @problems.empty?
-          Document.new(rules, default, reverts, hidden)
+          Document.new(rules, default, reverts, hidden, sole)
+        end
+
+        # Only the organization says who may approve their own review: a repository's file is written by whoever
+        # can push to it.
+        private def sole_maintainer(map : Hash(YAML::Any, YAML::Any)) : Bool
+          return false unless map.has_key?(YAML::Any.new("sole_maintainer"))
+          if @repository
+            problem "a repository policy cannot let an author approve, so “sole_maintainer” is only for the organization's policy"
+            return false
+          end
+          flag(map, "sole_maintainer", "the policy")
         end
 
         private def default(node : YAML::Any?) : Int32
