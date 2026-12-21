@@ -85,7 +85,10 @@ module Vintage
           Revision.where(id: id).delete_all
           Review.where(id: review.id.not_nil!, revision_count: revision.number).update_all(revision_count: revision.number - 1)
         end
-        Review.find?(review.id.not_nil!).try { |fresh| Live.review(fresh, "revision") }
+        Review.find?(review.id.not_nil!).try do |fresh|
+          Live.review(fresh, "revision")
+          Invariants.redescribed(fresh, kept)
+        end
       end
 
       # The repository's own rules as they were before this change: a change cannot loosen what judges it.

@@ -221,6 +221,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     integer :files_left_out, default: "0"
     integer :input_tokens, default: "0"
     integer :output_tokens, default: "0"
+    text :described, null: true
     timestamps
     index [:review_id]
     index [:revision_id]

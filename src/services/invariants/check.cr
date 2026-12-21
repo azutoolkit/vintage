@@ -1,3 +1,4 @@
+require "digest/sha256"
 require "./providers"
 require "./config"
 require "./prompt"
@@ -36,6 +37,23 @@ module Vintage
       return if InvariantCheck.where(revision_id: revision.id.not_nil!).exists?
       InvariantCheck.new(review.id.not_nil!, revision.id.not_nil!).save!
       Background.model_check(revision.id.not_nil!)
+    end
+
+    # What the model is told the change is for, as a digest.
+    def self.said(review : Review) : String
+      Digest::SHA256.hexdigest({review.title, review.intent, review.why}.join('\u{0}'))
+    end
+
+    # The review says something else than what `revision` was read with (its author described the change after
+    # Vintage had noticed the push): the model reads it again, so its summary is about what the review says now.
+    def self.redescribed(review : Review, revision : Revision) : Nil
+      check = of(revision) || return
+      was = check.described || return
+      return if check.pending? || was == said(review)
+      InvariantCheck.where(id: check.id.not_nil!).update_all(state: InvariantCheck::PENDING, reason: nil, summary: nil,
+        findings: nil, described: nil, updated_at: Time.utc)
+      Background.model_check(revision.id.not_nil!)
+      Live.review(review, "model")
     end
 
     def self.of(revision : Revision) : InvariantCheck?
@@ -132,9 +150,10 @@ module Vintage
           return finish(check, InvariantCheck::TOO_LARGE, "The diff is larger than #{PATCH_LIMIT // 1000} KB, so nothing was sent.")
         end
 
-        prompt = Prompt.build(nobody.scrub(repository, review.title), nobody.scrub(repository, review.intent),
-          nobody.scrub(repository, review.why), invariants, patch, sent.size, check.files_left_out)
-        answer = ask(chosen, prompt)
+        answer = described(check, review) do |told|
+          ask(chosen, Prompt.build(nobody.scrub(repository, told.title), nobody.scrub(repository, told.intent),
+            nobody.scrub(repository, told.why), invariants, patch, sent.size, check.files_left_out))
+        end
         reading = Invariants.reading(answer.text, sent.map(&.path).to_set)
         Config.worked(organization)
         check.model = answer.model.presence || chosen.model
@@ -155,6 +174,17 @@ module Vintage
       rescue ex : Git::Error
         Log.error { "Model check of revision #{revision.id}: #{ex.message}" }
         finish(check, InvariantCheck::FAILED, "Vintage could not read this change from Git.")
+      end
+
+      # Asks with what the review says. When it says something else by the time the answer is back, that answer
+      # is about a description nobody reads any more: it is asked once more, with the new one.
+      private def described(check : InvariantCheck, review : Review, & : Review -> Answer) : Answer
+        check.described = Invariants.said(review)
+        answer = yield review
+        fresh = Review.find?(review.id.not_nil!) || return answer
+        return answer if Invariants.said(fresh) == check.described
+        check.described = Invariants.said(fresh)
+        yield fresh
       end
 
       # A busy provider is asked again, a few times; anything else is final.

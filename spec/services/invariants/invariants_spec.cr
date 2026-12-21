@@ -200,6 +200,41 @@ describe Vintage::Invariants do
     Vintage::Invariants::Config.problem(Vintage::Invariants::Providers::GROK, "some-model-1", "short").not_nil!.should contain "API key"
     Vintage::Invariants::Config.problem(nil, "m", KEY).should eq "Choose one of the listed providers."
   end
+
+  # Seen on the first real run: Vintage noticed the push and had it read before its author said what the
+  # change now is, so the summary argued with a description nobody could read any more.
+  it "reads a revision again when its author describes the change after Vintage noticed the push" do
+    scene = scene()
+    first = submit(scene)
+    review = Review.find!(first.review_id)
+    tip = scene.workshop.commit("retry", "Guard", {"src/pay.rb" => "def charge(order)\n  return if order.charged?\n  gateway.charge(order.total)\n  retry_later(order) if gateway.down?\nend\n"})
+    Vintage::Reviews::Submit.new.revise(review, Vintage::Reviews::Author.new(Review::USER, "github"), tip)
+    noticed = Revision.find_by!(review_id: review.id.not_nil!, number: 2)
+    ModelRecorder.asked.size.should eq 2
+    ModelRecorder.asked.last.prompt.user.should contain "Retries a charge when the gateway is down."
+
+    Vintage::Reviews::Submit.new.revise(Review.find!(review.id.not_nil!), Fixtures.author(scene.olga), intent: "Keeps the guard and retries later.")
+
+    Revision.where(review_id: review.id.not_nil!).count.should eq 2
+    ModelRecorder.asked.size.should eq 3
+    ModelRecorder.asked.last.prompt.user.should contain "Keeps the guard and retries later."
+    check(noticed).state.should eq InvariantCheck::DONE
+
+    # Submitting the same branch again without saying anything new asks nobody.
+    Vintage::Reviews::Submit.new.revise(Review.find!(review.id.not_nil!), Fixtures.author(scene.olga))
+    ModelRecorder.asked.size.should eq 3
+  end
+
+  it "asks once more when the review says something else by the time the answer is back" do
+    scene = scene()
+    ModelRecorder.meanwhile = -> { Review.where(title: "Retry charges").update_all(intent: "Said while the model was reading."); nil }
+
+    revision = submit(scene)
+
+    ModelRecorder.asked.size.should eq 2
+    ModelRecorder.asked.last.prompt.user.should contain "Said while the model was reading."
+    check(revision).described.should eq Vintage::Invariants.said(Review.find!(revision.review_id))
+  end
 end
 
 private def chosen(provider : Vintage::Invariants::Provider, model : String) : Vintage::Invariants::Config::Chosen
