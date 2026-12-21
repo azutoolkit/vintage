@@ -98,5 +98,6 @@ docker compose -f deploy/compose.yml logs -f web worker
 
 ## See also
 
+- [Deploy on Render](deploy-on-render.md): the same image on a hosting platform.
 - [Configuration](../../reference/configuration.md): every variable the bundle and the application read.
 - [Troubleshooting](../../troubleshooting.md)

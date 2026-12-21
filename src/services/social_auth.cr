@@ -16,7 +16,7 @@ module Vintage
     @@lock = Mutex.new
 
     def self.callback_url(provider : String) : String
-      "#{ENV.fetch("APP_URL", "http://localhost:4000").rstrip('/')}/auth/#{provider}/callback"
+      "#{Address.base}/auth/#{provider}/callback"
     end
 
     # Registers the GitHub provider from the app's current credentials. They can arrive after boot (the setup page
