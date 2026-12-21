@@ -23,7 +23,7 @@ Usage: vintage [command]
 | `vintage web` | Serves the pages, the MCP server, the API for agents and the webhook address. The default when no command is given |
 | `vintage worker` | Runs the background jobs (every Git and GitHub operation), looks at every landing queue every 20 seconds, and asks GitHub for news ([Webhooks or polling](../how-to/operate/webhooks-or-polling.md)). Without it nothing syncs, is read or lands |
 | `vintage migrate` | Applies the pending migrations and exits. Logs "The database is up to date." when there are none |
-| `vintage all` | Applies the pending migrations, then runs `vintage web` and `vintage worker` as its children, for a host that gives one container one disk ([Deploy on Render](../how-to/install/deploy-on-render.md)). When one of them ends it stops the other and exits with status 1, so the host starts the container again; a termination signal is passed on to both and the exit status is 0 |
+| `vintage all` | Checks that the mirror directory (`VINTAGE_MIRRORS`) can be written, and exits with status 1 where it cannot. Applies the pending migrations, then runs `vintage web` and `vintage worker` as its children, for a host that gives one container one disk ([Deploy on Render](../how-to/install/deploy-on-render.md)). When one of them ends it stops the other and exits with status 1, so the host starts the container again; a termination signal is passed on to both and the exit status is 0 |
 | `vintage version` | Prints the version |
 | `vintage help`, `--help`, `-h` | Prints the usage above |
 

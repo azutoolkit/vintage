@@ -69,6 +69,8 @@ Without it the GitHub App's stored key cannot be read, and the app has to be
   finishes the jobs it holds first, within the 30 seconds Render gives a stopping container.
 - **If one process ends, the container ends** and Render starts it again: a web process without its worker
   would look alive and do nothing.
+- **The disk is checked at start.** `vintage all` writes a file under `/data/mirrors` and removes it; where it
+  cannot, the deploy fails and the log names the directory and the user id.
 - **Upgrades.** A push to the Blueprint's branch builds and deploys once its checks passed
   (`autoDeployTrigger: checksPass`); the migrations run at start.
 - **The mirrors** need no backup: a lost one is fetched again from GitHub. Raise the disk's size on the
