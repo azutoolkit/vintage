@@ -31,6 +31,18 @@ module Vintage
     # The wait before asking a busy provider again. The specs do not wait.
     class_property pause : Proc(Int32, Nil) = ->(attempt : Int32) { sleep (attempt * 5).seconds }
 
+    # A busy provider is asked again, a few times; anything else is final.
+    def self.ask(chosen : Config::Chosen, prompt : Prompt) : Answer
+      attempt = 1
+      loop do
+        return client.ask(chosen, prompt)
+      rescue ex : Unavailable
+        raise ex if attempt >= ATTEMPTS
+        pause.call(attempt)
+        attempt += 1
+      end
+    end
+
     # A revision was read from Git: hand it to the model where the repository asks for that.
     def self.consider(review : Review, revision : Revision, repository : Repository, organization : Organization) : Nil
       return unless repository.model_check && Config.set?(organization)
@@ -93,7 +105,8 @@ module Vintage
         SEVERITIES.includes?(severity) ? severity : "low", sentence)
     end
 
-    private def self.clean(text : String, max : Int32) : String
+    # A provider's text for a page: bounded, and without control characters.
+    def self.clean(text : String, max : Int32) : String
       text.gsub(/[\x00-\x08\x0B-\x1F\x7F]/, ' ').strip[0, max]
     end
 
@@ -151,7 +164,7 @@ module Vintage
         end
 
         answer = described(check, review) do |told|
-          ask(chosen, Prompt.build(nobody.scrub(repository, told.title), nobody.scrub(repository, told.intent),
+          Invariants.ask(chosen, Prompt.build(nobody.scrub(repository, told.title), nobody.scrub(repository, told.intent),
             nobody.scrub(repository, told.why), invariants, patch, sent.size, check.files_left_out))
         end
         reading = Invariants.reading(answer.text, sent.map(&.path).to_set)
@@ -185,18 +198,6 @@ module Vintage
         return answer if Invariants.said(fresh) == check.described
         check.described = Invariants.said(fresh)
         yield fresh
-      end
-
-      # A busy provider is asked again, a few times; anything else is final.
-      private def ask(chosen : Config::Chosen, prompt : Prompt) : Answer
-        attempt = 1
-        loop do
-          return Invariants.client.ask(chosen, prompt)
-        rescue ex : Unavailable
-          raise ex if attempt >= ATTEMPTS
-          Invariants.pause.call(attempt)
-          attempt += 1
-        end
       end
 
       private def finish(check : InvariantCheck, state : String, reason : String?) : Nil

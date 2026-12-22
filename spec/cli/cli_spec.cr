@@ -106,6 +106,7 @@ describe Vintage::Cli do
     begin
       {
         %w[diff 4 --path src/app.rb]                                                              => {"GET /reviews/4/diff?path=src%2Fapp.rb", nil},
+        %w[conflicts V-4]                                                                         => {"GET /reviews/4/conflicts", nil},
         %w[search delay_for --repo acme/platform --path **/*.rb --review 3 --regex --case --word] => {"GET /search?query=delay_for&repository=acme%2Fplatform&path=%2A%2A%2F%2A.rb&review=3&regex=true&match_case=true&word=true", nil},
         %w[comment 4 Rename --path src/app.rb --line 3 --side old]                                => {"POST /reviews/4/threads", %({"body":"Rename","path":"src/app.rb","line":3,"side":"old"})},
         %w[delete-comment 9]                                                                      => {"POST /comments/9/delete", nil},

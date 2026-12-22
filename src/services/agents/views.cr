@@ -140,6 +140,30 @@ module Vintage
         include JSON::Serializable
       end
 
+      # Who wrote the target branch's side of a conflict. `review`, `intent` and `why` are set for a commit Vintage landed.
+      record ConflictSource, commit : String, author : String, title : String, review : String?, intent : String?, why : String? do
+        include JSON::Serializable
+      end
+
+      # The three texts of one conflict, with the first line of a side in its file where that is known. `exact` is false
+      # when the target branch's lines are gone: `sources` then names the commits that changed the file.
+      record ConflictInfo, before : String, target : String, change : String, target_line : Int32?, change_line : Int32?,
+        sources : Array(ConflictSource), exact : Bool, hint : String? do
+        include JSON::Serializable
+      end
+
+      # `problem` says why a file has no conflicts to read (deleted on one side, not text, too large).
+      record ConflictFile, path : String, problem : String?, conflicts : Array(ConflictInfo) do
+        include JSON::Serializable
+      end
+
+      # What keeps a review from merging into `base`, at the commits `head_sha` and `target_sha`. `left_out` names files
+      # that were left out to keep the answer small; `hidden` counts those the organization's rules keep from this agent.
+      record Conflicts, review : String, base : String, merges : Bool, head_sha : String, target_sha : String,
+        files : Array(ConflictFile), left_out : Array(String), hidden : Int32 do
+        include JSON::Serializable
+      end
+
       record Opened, ok : Bool, thread : Int64, message : String do
         include JSON::Serializable
       end

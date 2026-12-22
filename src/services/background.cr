@@ -38,6 +38,15 @@ module Vintage
       end
     end
 
+    # Asks a model how it would resolve a review's conflicts.
+    def self.suggest_resolution(suggestion_id : Int64) : Nil
+      if inline?
+        Conflicts::Suggest.run(suggestion_id)
+      else
+        SuggestResolutionJob.enqueue(suggestion_id: suggestion_id)
+      end
+    end
+
     # Brings a review's GitHub pull request in step with the review.
     def self.mirror_pull(review_id : Int64) : Nil
       if inline?

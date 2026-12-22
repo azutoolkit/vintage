@@ -273,6 +273,7 @@ module Vintage
         Queue.finish(entry, LandingEntry::CONFLICT, reason)
         Feed.add(@repository, "conflict", "#{review.label} did not land. #{reason}", review)
         repair(review, AgentTask::CONFLICT, "#{review.label} no longer merges into #{@repository.default_branch}: #{shown}. " \
+                                            "Read both sides and where they came from with vintage_get_conflicts. " \
                                             "Bring #{review.source_ref || "its branch"} up to date with #{@repository.default_branch}, resolve the conflicts, push, " \
                                             "and submit the new commit as a revision of #{review.label} with this task in `answers`.")
         Live.review(review, "landing")

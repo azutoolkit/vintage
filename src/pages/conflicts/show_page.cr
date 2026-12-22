@@ -11,7 +11,9 @@ module Vintage
     # viewer cannot resolve the conflicts here; `draft` holds what they have decided so far.
     def initialize(@shell : Shell::Data, @organization : Organization, @review : Review, @repository : Repository,
                    @reading : Conflicts::Reading, @visibility : Repositories::Visibility, @refusal : String?,
-                   @draft : Conflicts::Resolution, @approves : Bool, @messages : Hash(String, String))
+                   @draft : Conflicts::Resolution, @approves : Bool, @messages : Hash(String, String),
+                   @suggestion : ConflictSuggestion?, @offered : Bool)
+      @proposals = Conflicts::Suggest.proposals(@suggestion)
     end
 
     def render_html : String
@@ -40,6 +42,7 @@ module Vintage
         "refusal"  => @refusal || "",
         "form"     => form_data,
         "messages" => @messages,
+        "live"     => "/#{@organization.slug}/reviews/#{@review.number}/events",
         "commands" => @reading.files.empty? && @reading.hidden == 0 ? "" : commands,
       })
     end
@@ -67,13 +70,41 @@ module Vintage
       both = Conflicts::Answer.new(Conflicts::Answer::MAIN_FIRST)
       lines = (answer && answer.edit? ? answer : both).lines(region)
       {
-        "shown"   => true,
-        "key"     => key,
-        "decided" => !answer.nil?,
-        "rule"    => rule ? rule.reason : "",
-        "options" => options(region).map { |choice, words| {"value" => choice, "words" => words, "checked" => choice == chosen} },
-        "lines"   => lines,
-        "rows"    => (lines.count('\n') + 2).clamp(4, 24),
+        "shown"    => true,
+        "key"      => key,
+        "decided"  => !answer.nil?,
+        "rule"     => rule ? rule.reason : "",
+        "proposal" => proposal(path, region, key),
+        "options"  => options(region).map { |choice, words| {"value" => choice, "words" => words, "checked" => choice == chosen} },
+        "lines"    => lines,
+        "rows"     => (lines.count('\n') + 2).clamp(4, 24),
+      }
+    end
+
+    # What the model proposes here. Taking it is one more choice, which is never the one that is filled in.
+    private def proposal(path : String, region : Conflicts::Region, key : String)
+      found = @proposals[key]? || return {"shown" => false, "id" => key}
+      answer = Conflicts::Answer.from(region, Conflicts::Answer::EDIT, found.lines) || return {"shown" => false, "id" => key}
+      same = options(region).find { |choice, _| choice == answer.choice && !answer.edit? }
+      {
+        "shown"  => true,
+        "id"     => key,
+        "choice" => Conflicts::Suggest::CHOICE,
+        "reason" => found.reason,
+        "same"   => same ? same[1] : "",
+        "lines"  => side("The model's lines", "It leaves the lines out.", answer.lines(region), nil, Set(Int32).new, Reviews::Syntax.language(path)),
+      }
+    end
+
+    # Where asking the model stands.
+    private def suggestion_data
+      row = @suggestion
+      {
+        "offered" => @offered && (row.nil? || row.state == ConflictSuggestion::FAILED),
+        "pending" => row.try(&.pending?) || false,
+        "failed"  => row && row.state == ConflictSuggestion::FAILED ? row.reason || "" : "",
+        "found"   => @proposals.size,
+        "model"   => row.try(&.model) || "",
       }
     end
 
@@ -100,6 +131,7 @@ module Vintage
         "target"   => @reading.target,
         "left"     => @draft.undecided,
         "done"     => @draft.done?,
+        "suggest"  => suggestion_data,
         "summary"  => Conflicts::Draft.summary(@draft.answers.values, @review.base_ref),
         "typed"    => @draft.typed? && @approves,
         "previews" => @draft.decided.map { |file| preview(file, changes) },

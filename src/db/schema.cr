@@ -187,6 +187,24 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:user_id], references: :users, references_columns: [:id], on_delete: :cascade
   end
 
+  table :conflict_suggestions do
+    primary :id, Int64
+    bigint :review_id
+    text :head_sha
+    text :target_sha
+    text :state, default: "'pending'::character varying"
+    text :reason, null: true
+    text :answers, sql_type: :text, default: "'{}'::text"
+    text :provider, null: true
+    text :model, null: true
+    integer :input_tokens, default: "0"
+    integer :output_tokens, default: "0"
+    timestamps
+    index [:review_id]
+    index [:review_id, :head_sha, :target_sha], unique: true, name: "uq_conflict_suggestions_commits"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+  end
+
   table :cql_schema_migrations do
     primary :id, Int32
     text :name

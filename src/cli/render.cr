@@ -6,13 +6,14 @@ module Vintage
     module Render
       def self.show(command : String, doc : JSON::Any, io : IO, err : IO) : Nil
         case command
-        when "repos"  then repositories(doc, io)
-        when "submit" then submitted(doc, io)
-        when "review" then review(doc, io)
-        when "diff"   then diff(doc, io, err)
-        when "work"   then work(doc, io)
-        when "search" then search(doc, io, err)
-        else               done(doc, io)
+        when "repos"     then repositories(doc, io)
+        when "submit"    then submitted(doc, io)
+        when "review"    then review(doc, io)
+        when "diff"      then diff(doc, io, err)
+        when "conflicts" then conflicts(doc, io, err)
+        when "work"      then work(doc, io)
+        when "search"    then search(doc, io, err)
+        else                  done(doc, io)
         end
       end
 
@@ -108,6 +109,36 @@ module Vintage
         err.puts "Left io to keep the answer small: #{left.join(", ")}. Ask for one with --path." unless left.empty?
         hidden = doc["hidden"]?.try(&.as_i?) || 0
         err.puts "#{hidden} files are hidden from this agent." if hidden > 0
+      end
+
+      private def self.conflicts(doc, io, err) : Nil
+        base = s(doc, "base")
+        return io.puts "#{s(doc, "review")} merges into #{base}." if doc["merges"]?.try(&.as_bool?)
+        io.puts "#{s(doc, "review")} does not merge into #{base} (head #{s(doc, "head_sha")}, #{base} #{s(doc, "target_sha")})"
+        list(doc, "files").each do |file|
+          io.puts "\n== #{s(file, "path")}"
+          problem = s(file, "problem")
+          io.puts "   #{problem}" unless problem.empty?
+          list(file, "conflicts").each { |conflict| conflict(conflict, base, io) }
+        end
+        left = list(doc, "left_out").map(&.as_s)
+        err.puts "Left out to keep the answer small: #{left.join(", ")}." unless left.empty?
+        hidden = doc["hidden"]?.try(&.as_i?) || 0
+        err.puts "#{hidden} files are hidden from this agent." if hidden > 0
+      end
+
+      private def self.conflict(conflict, base : String, io) : Nil
+        {"before" => "before", "target" => "on #{base}", "change" => "this change"}.each do |field, name|
+          line = conflict["#{field}_line"]?.try(&.as_i?)
+          io.puts "-- #{name}#{line ? " (line #{line})" : ""}"
+          text = s(conflict, field)
+          text.empty? ? io.puts("   (no lines)") : text.each_line { |row| io.puts "   #{row}" }
+        end
+        list(conflict, "sources").each do |source|
+          io.puts "   from #{s(source, "commit")[0, 7]} #{s(source, "review")} #{s(source, "title")} (#{s(source, "author")})".squeeze(' ')
+        end
+        hint = s(conflict, "hint")
+        io.puts "   #{hint}" unless hint.empty?
       end
 
       private def self.work(doc, io) : Nil

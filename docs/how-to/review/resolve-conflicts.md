@@ -51,6 +51,20 @@ Vintage fills in an answer, with its reason, when the lines alone suggest one:
 
 It still counts as undecided until you press **Preview**.
 
+### Ask a model
+
+Where an owner switched the [model check](check-against-invariants.md) on for the repository, the page has a button
+**Suggest a resolution**. Vintage first keeps the choices you made, then asks your organization's model. Its lines appear
+above the choices of each conflict, with one sentence saying why. Choose **Use the model's lines** to take them; the
+preview then puts them in the editor, where you can change them.
+
+- Nothing is chosen for you, and a conflict the model cannot settle gets no proposal. Check the lines as you would a
+  colleague's: a model can be wrong, and the code it reads can try to mislead it.
+- Lines from a model count as lines you wrote, unless they are what one side has, or both.
+- The question is asked once for the same two commits, and again on request when it failed.
+- What is sent: the conflicting lines of both sides, up to 8 lines around each, and what this review and those behind the
+  other side say. A file hidden from anyone is never sent.
+
 ### Who approves afterwards
 
 If you only chose between existing lines, you may still approve the review. If you wrote lines yourself, someone else

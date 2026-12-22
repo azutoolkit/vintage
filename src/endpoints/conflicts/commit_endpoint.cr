@@ -20,7 +20,7 @@ module Vintage
       reading = Conflicts::Reading.new(review, repository, visibility)
       if refusal = Conflicts::Commit.refusal(review, repository, reading, can_write)
         return back(base, refusal)
-      elsif Conflicts::Draft.save(review, user, reading, given)
+      elsif Conflicts::Draft.save(review, user, reading, given(review, reading))
         return back(base, "You changed an answer since the preview. Look at it again, then commit.")
       end
       Conflicts::Commit.new(organization, repository, review, user, visibility)

@@ -12,6 +12,7 @@ private TOOLS = {
   "vintage_reply_to_thread"     => %w[thread body finish_task],
   "vintage_request_land"        => %w[review],
   "vintage_get_review_diff"     => %w[review path],
+  "vintage_get_conflicts"       => %w[review],
   "vintage_open_thread"         => %w[review body path line side],
   "vintage_give_verdict"        => %w[review verdict summary head task],
   "vintage_delete_comment"      => %w[comment],

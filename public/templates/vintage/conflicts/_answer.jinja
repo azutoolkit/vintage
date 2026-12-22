@@ -1,6 +1,13 @@
 <fieldset class="answer">
   <legend class="strong">What should stand here?{% if not answer.decided %} <span class="chip waiting">Undecided</span>{% endif %}</legend>
   {% if answer.rule != "" %}<p class="muted">{% if answer.decided %}A rule suggested one because{% else %}Filled in by a rule:{% endif %} {{ answer.rule }}.{% if not answer.decided %} Check it before you preview.{% endif %}</p>{% endif %}
+  <div data-live="proposal-{{ answer.key }}">{% set proposal = answer.proposal %}{% if proposal.shown %}
+    <div class="proposal">
+      {% set version = proposal.lines %}{% include "vintage/conflicts/_version.jinja" %}
+      {% if proposal.reason != "" %}<p>{{ proposal.reason }}</p>{% endif %}
+      <label class="check"><input type="radio" name="choice-{{ answer.key }}" value="{{ proposal.choice }}"><span>Use the model's lines{% if proposal.same != "" %} (the same as “{{ proposal.same }}”){% endif %}</span></label>
+    </div>
+  {% endif %}</div>
   {% for o in answer.options %}
   <label class="check"><input type="radio" name="choice-{{ answer.key }}" value="{{ o.value }}"{% if o.checked %} checked{% endif %}><span>{{ o.words }}</span></label>
   {% endfor %}

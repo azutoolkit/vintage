@@ -14,7 +14,7 @@
 {% if clean %}<p class="note ok" role="status">{{ review.revision }} merges into <span class="mono">{{ review.target }}</span>. There is nothing to resolve.</p>{% endif %}
 {% if hidden != "" %}<p class="note" role="status">{{ hidden }} Resolving this review takes someone who sees every file that conflicts.</p>{% endif %}
 
-{% if form.shown %}<form class="col gap-20" action="{{ base }}/conflicts" method="post" id="answers">{{ csrf_tag | safe }}
+{% if form.shown %}<div data-events="{{ live }}"><form class="col gap-20" action="{{ base }}/conflicts" method="post" id="answers">{{ csrf_tag | safe }}
 <input type="hidden" name="head" value="{{ form.head }}"><input type="hidden" name="target" value="{{ form.target }}">{% endif %}
 {% for f in files %}
 <section class="panel" id="{{ f.anchor }}" aria-labelledby="{{ f.anchor }}-title">
@@ -68,8 +68,16 @@
   {% else %}<p class="panel-text" role="status">{{ form.left }} of {{ total }} {% if total == 1 %}conflict{% else %}conflicts{% endif %} {% if form.left == 1 %}is{% else %}are{% endif %} undecided. A file is shown here once all of its conflicts are decided.</p>{% endif %}
   {% if form.typed %}<p class="panel-text"><strong>You wrote lines yourself, so once you commit someone else has to approve this review.</strong></p>{% endif %}
   <div class="panel-foot row gap-8"><button class="btn{% if not form.done %} primary{% endif %}" type="submit">Preview</button>{% if form.done %}<button class="btn primary" type="submit" formaction="{{ base }}/conflicts/commit">Commit the resolution</button>{% endif %}</div>
+  {# After Preview: Enter presses the first button of a form, and must never send code to a provider. #}
+  <div data-live="suggestion">{% set suggest = form.suggest %}
+    {% if suggest.pending %}<p class="panel-text" role="status">A model is reading these conflicts. What it proposes appears with the choices of each one; reload the page if it does not.</p>
+    {% elif suggest.failed != "" %}<p class="panel-text" role="status">The model proposed nothing. {{ suggest.failed }}</p>
+    {% elif suggest.found > 0 %}<p class="panel-text" role="status">{{ suggest.model }} proposed lines for {{ suggest.found }} of {{ total }} {% if total == 1 %}conflict{% else %}conflicts{% endif %}. Read them as advice: a model can be wrong, and nothing was chosen for you.</p>{% endif %}
+    {% if suggest.offered %}<p class="panel-text">A model can propose lines. Pressing <strong>Suggest a resolution</strong> sends the conflicting lines of both sides, a few around them and what the reviews say to your organization's provider. Files hidden from anyone are never sent.</p>
+    <div class="panel-foot"><button class="btn" type="submit" formaction="{{ base }}/conflicts/suggest">Suggest a resolution</button></div>{% endif %}
+  </div>
 </section>
-</form>
+</form></div>
 {% elif refusal != "" and files | length > 0 %}<p class="note" role="status">{{ refusal }}</p>{% endif %}
 
 {% if commands != "" %}
