@@ -61,6 +61,7 @@ module Vintage
         return "You opened this review. Someone else approves it." if review.author_user_id == user.id && !alone?(review, user)
         return "Approving needs write access to #{repository.full_name} on GitHub." unless can_write
         return UNSEEN unless visibility.sees?(repository, target)
+        return TYPED if Conflicts::Draft.typed_by?(review, user) && !alone?(review, user)
         nil
       end
 
@@ -83,6 +84,7 @@ module Vintage
       end
 
       UNSEEN       = "Some files of this revision are hidden from you by the organization's rules. Someone who sees all of it approves it."
+      TYPED        = "You wrote lines of this change when you resolved its conflicts. Someone else approves it."
       ACKNOWLEDGED = "1"
       UNREAD       = "This revision does more than its review says. Tick that you have read that, then approve."
 

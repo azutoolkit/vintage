@@ -102,6 +102,20 @@ describe Vintage::Agents::Trust do
     Approval.where(review_id: third.id.not_nil!).count.should eq 0
   end
 
+  it "does not stretch to lines a person wrote into the change" do
+    yard = yard(after: 1)
+    land(yard, fix(yard, "hello"))
+    change = fix(yard, "hi")
+    status(yard, change).satisfied?.should be_true
+    row = ConflictResolution.new(change.id.not_nil!, yard.ben.id.not_nil!, "ben")
+    row.commit_sha = "a" * 40
+    row.save!
+    status(yard, change).satisfied?.should be_true
+    row.typed = true
+    row.save!
+    status(yard, change).satisfied?.should be_false
+  end
+
   it "does not count a landing that was not proved" do
     yard = yard(after: 1)
     land(yard, fix(yard, "hello", proof: false))

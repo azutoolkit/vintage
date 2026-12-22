@@ -95,7 +95,8 @@ rules:
    `trust.approvals` instead when all of these hold: the change was opened by an agent; its latest revision is
    proved; it is not of high risk (no security-sensitive or public API change); and the agent has landed
    `trust.after` proved changes since it last lost trust. Teams are never relaxed, and a repository rule that
-   raises the count takes the trust away.
+   raises the count takes the trust away. So do lines a person wrote
+   into the change while resolving its conflicts.
 
 ```yaml
 rules:

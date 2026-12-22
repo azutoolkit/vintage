@@ -90,7 +90,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one), `Quiet` (work an agent went silent on) and `Watch` (the `agent-task` run that asks it) |
 | `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert`, `Bisect` (finds the commit a failing default branch started with and opens its revert) |
-| `src/services/conflicts/` | Whether open reviews still merge into their target branch: `Detect` (run when a revision is read and when a branch moves), `Conflicts.of` (the conflict of a revision, for a page); `Reading` (the conflicts page: `Merged` takes a file apart into `Region`s, `Evidence` says who wrote the target branch's side) |
+| `src/services/conflicts/` | Whether open reviews still merge into their target branch: `Detect` (run when a revision is read and when a branch moves), `Conflicts.of` (the conflict of a revision, for a page); `Reading` (the conflicts page: `Merged` takes a file apart into `Region`s, `Evidence` says who wrote the target branch's side); `Draft`, `Answer` and `Rules` (what a person decided, and what is filled in for them), `Resolution` (the files that makes), `Commit` (pushes it to the review's branch) |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1`, built on Azu's `Azu::Handler::AgentGate` (`AgentGate.build`); `Agents::Principal` is an `Azu::Auth::Agent` and `Agents::Token` an `Azu::Auth::AgentToken` with the `vtg_` prefix |
@@ -157,7 +157,9 @@ Read it there instead of answering from memory: these libraries change between r
   `docs/how-to/agents/connect-an-agent.md`.
 - The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
-  repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`). When the host
+  repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`), but for
+  one case: `Conflicts::Commit` adds a merge to a review's own branch (`Mirror#advance`: only if the branch is still where
+  the person saw it, never a force push). When the host
   will not have a landing commit (`Git::Refused`), the change leaves the queue with the reason; any other `Git::Error`
   of a push blames no change and is tried again. What Git said (`Error#detail`, `#logged`) has its credentials taken
   out in `Git::Command.detail`, the only place that reads it. The model
@@ -167,7 +169,14 @@ Read it there instead of answering from memory: these libraries change between r
 - Whether a review still merges is found only by `Conflicts::Detect` and kept in `review_conflicts`, one row per review
   (`Conflicts.of` ignores a row about an older revision). It informs: a landing merges for itself, and an agent gets a
   `conflict` task only when a landing stopped, so its tries are not spent on every move of the branch.
-- The contents of a conflict are worked out from Git when they are asked for (`Conflicts::Reading`) and never stored. They
+- What a person decides about conflicts is kept in `conflict_resolutions`, only by `Conflicts::Draft` and `Conflicts::Commit`:
+  a draft while `commit_sha` is empty, which nobody else sees, then the record of that commit. A form's keys name regions
+  of `Reading` and its texts only ever replace a region; the rest of the file comes from Git. `Commit` writes the record
+  before it pushes, since the webhook may come first. Whoever wrote lines (`typed`, decided by `Answer.from` on the texts)
+  cannot approve that review (`Reviews::Approve.refusal`), and trust does not cover it (`Agents::Trust`). A rule
+  (`Conflicts::Rules`) fills in the form and never decides.
+- The contents of a conflict are worked out from Git when they are asked for (`Conflicts::Reading`); only lines a person
+  wrote are stored. They
   are taken from `Mirror#merge_texts` with a marker longer than any run in the file, never from a file with ordinary
   conflict markers, and drawn by `Reviews::DiffHtml.version`.
 - A failing default branch is searched only by `Landing::Bisect` (`consider` from `Health.noticed`, `step` from the

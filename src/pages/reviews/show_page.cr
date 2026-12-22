@@ -565,7 +565,13 @@ module Vintage
         "deletions" => revision.deletions,
         "current"   => revision.id == @view.selected.try(&.id) && !@view.comparing?,
         "href"      => "#{base}?rev=#{revision.number}",
+        "resolved"  => revision.head_sha.try { |sha| resolved[sha]? } || "",
       }
+    end
+
+    # Which revisions are resolutions made in Vintage, and by whom, by commit.
+    private def resolved : Hash(String, String)
+      @resolved ||= Conflicts::Draft.resolved(@view.review)
     end
 
     # The revision switcher: the last few revisions, and "what changed since the one before" for the one shown.

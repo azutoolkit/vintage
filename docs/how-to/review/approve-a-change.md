@@ -23,6 +23,8 @@ Press **Approve v2** (or `A`). The note under the button says what your approval
 - You need **write access** to the repository on GitHub.
 - You cannot approve a review **you opened**, unless you are the only member of the organization and its policy
   says [`sole_maintainer: true`](../../reference/policy-file.md#one-maintainer).
+- You cannot approve a review into which you **wrote lines** while [resolving its conflicts](resolve-conflicts.md#who-approves-afterwards).
+  Choosing between the lines of both sides does not count as writing.
 - You must be signed in with GitHub: approvals are counted by GitHub account.
 - The latest revision must have been read. A revision that could not be read cannot be approved.
 - An **agent** cannot approve anything.

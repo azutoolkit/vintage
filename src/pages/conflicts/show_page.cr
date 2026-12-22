@@ -7,9 +7,11 @@ module Vintage
     LINES  = 200
     INTENT = 280
 
-    # `visibility` is the viewer's own: what other reviews say is shown as that lets them see it.
+    # `visibility` is the viewer's own: what other reviews say is shown as that lets them see it. `refusal` says why the
+    # viewer cannot resolve the conflicts here; `draft` holds what they have decided so far.
     def initialize(@shell : Shell::Data, @organization : Organization, @review : Review, @repository : Repository,
-                   @reading : Conflicts::Reading, @visibility : Repositories::Visibility)
+                   @reading : Conflicts::Reading, @visibility : Repositories::Visibility, @refusal : String?,
+                   @draft : Conflicts::Resolution, @approves : Bool, @messages : Hash(String, String))
     end
 
     def render_html : String
@@ -19,7 +21,7 @@ module Vintage
           "path"    => file.merged.path,
           "anchor"  => "file-#{position}",
           "refusal" => file.merged.refusal,
-          "regions" => file.merged.regions.zip(file.evidence).map { |region, found| region_data(file.merged.path, region, found, number += 1) },
+          "regions" => file.merged.regions.zip(file.evidence).zip(file.keys).map { |(region, found), key| region_data(file.merged.path, region, found, key, number += 1) },
         }
       end
       view data: Shell.with(@shell, {
@@ -35,11 +37,14 @@ module Vintage
         "hidden"   => @reading.hidden > 0 ? Repositories::Visibility.sentence(@reading.hidden) : "",
         "files"    => files,
         "total"    => number,
+        "refusal"  => @refusal || "",
+        "form"     => form_data,
+        "messages" => @messages,
         "commands" => @reading.files.empty? && @reading.hidden == 0 ? "" : commands,
       })
     end
 
-    private def region_data(path : String, region : Conflicts::Region, found : Conflicts::Evidence::Found, number : Int32)
+    private def region_data(path : String, region : Conflicts::Region, found : Conflicts::Evidence::Found, key : String, number : Int32)
       language = Reviews::Syntax.language(path)
       {
         "number"  => number,
@@ -49,6 +54,65 @@ module Vintage
         "exact"   => found.exact,
         "more"    => found.more,
         "sources" => found.sources.map { |source| source_data(source) },
+        "answer"  => @refusal ? {"shown" => false} : answer_data(path, region, key),
+      }
+    end
+
+    # The choices for one conflict. A rule fills in the form of one that is not decided yet and says so; the lines to
+    # edit start as both sides, so that nothing is lost by not noticing it.
+    private def answer_data(path : String, region : Conflicts::Region, key : String)
+      answer = @draft.answers[key]?
+      rule = Conflicts::Rules.for(path, region, @review.base_ref)
+      chosen = answer ? answer.choice : rule.try(&.choice)
+      both = Conflicts::Answer.new(Conflicts::Answer::MAIN_FIRST)
+      lines = (answer && answer.edit? ? answer : both).lines(region)
+      {
+        "shown"   => true,
+        "key"     => key,
+        "decided" => !answer.nil?,
+        "rule"    => rule ? rule.reason : "",
+        "options" => options(region).map { |choice, words| {"value" => choice, "words" => words, "checked" => choice == chosen} },
+        "lines"   => lines,
+        "rows"    => (lines.count('\n') + 2).clamp(4, 24),
+      }
+    end
+
+    private def options(region : Conflicts::Region) : Array({String, String})
+      main, change = region.main.empty?, region.change.empty?
+      found = [
+        {Conflicts::Answer::MAIN, main ? "Leave the lines out, as #{@review.base_ref} does" : "Keep #{@review.base_ref}'s"},
+        {Conflicts::Answer::CHANGE, change ? "Leave the lines out, as this change does" : "Keep this change's"},
+      ]
+      unless main || change
+        found << {Conflicts::Answer::MAIN_FIRST, "Keep both, #{@review.base_ref}'s first"}
+        found << {Conflicts::Answer::CHANGE_FIRST, "Keep both, this change's first"}
+      end
+      found << {Conflicts::Answer::EDIT, "Edit the lines"}
+    end
+
+    # The preview, and what is left to do before the resolution can be committed.
+    private def form_data
+      return {"shown" => false} if @refusal || @reading.files.empty?
+      changes = @draft.changes
+      {
+        "shown"    => true,
+        "head"     => @reading.head,
+        "target"   => @reading.target,
+        "left"     => @draft.undecided,
+        "done"     => @draft.done?,
+        "summary"  => Conflicts::Draft.summary(@draft.answers.values, @review.base_ref),
+        "typed"    => @draft.typed? && @approves,
+        "previews" => @draft.decided.map { |file| preview(file, changes) },
+      }
+    end
+
+    private def preview(file : Conflicts::Reading::File, changes : Array(Diff::FileChange))
+      path = file.merged.path
+      change = changes.find { |found| found.path == path }
+      {
+        "path" => path,
+        "note" => change.nil? || change.hunks.empty? ? (change.try(&.too_large) ? "The difference is too large to show." : "The same as on #{@review.base_ref}.") : "",
+        "code" => change ? Reviews::DiffHtml.hunks(change.hunks, "preview", language: Reviews::Syntax.language(path)) : "",
       }
     end
 

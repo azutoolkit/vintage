@@ -338,6 +338,10 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .version-none { padding: 8px 12px; }
 .version-why { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; overflow-wrap: anywhere; }
 .panel-head .path { overflow-wrap: anywhere; }
+.answer { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 8px; }
+.answer legend { padding: 0 4px; }
+.answer-lines .textarea { white-space: pre; overflow: auto; font-size: 12.5px; line-height: 1.6; }
+.answer:not(:has(input[value="edit"]:checked)) .answer-lines { display: none; }
 @media (max-width: 900px) { .versions { grid-template-columns: minmax(0, 1fr); } }
 .diff-gap { height: 8px; border-top: 1px dashed var(--line-2); margin-top: 8px; }
 .found-file + .found-file { border-top: 1px solid var(--line-2); }

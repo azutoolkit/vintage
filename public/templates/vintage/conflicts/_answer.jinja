@@ -1,0 +1,10 @@
+<fieldset class="answer">
+  <legend class="strong">What should stand here?{% if not answer.decided %} <span class="chip waiting">Undecided</span>{% endif %}</legend>
+  {% if answer.rule != "" %}<p class="muted">{% if answer.decided %}A rule suggested one because{% else %}Filled in by a rule:{% endif %} {{ answer.rule }}.{% if not answer.decided %} Check it before you preview.{% endif %}</p>{% endif %}
+  {% for o in answer.options %}
+  <label class="check"><input type="radio" name="choice-{{ answer.key }}" value="{{ o.value }}"{% if o.checked %} checked{% endif %}><span>{{ o.words }}</span></label>
+  {% endfor %}
+  <div class="answer-lines"><label class="sr-only" for="lines-{{ answer.key }}">The lines to put here</label>
+<textarea class="textarea mono" id="lines-{{ answer.key }}" name="lines-{{ answer.key }}" rows="{{ answer.rows }}" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off">
+{{ answer.lines }}</textarea></div>
+</fieldset>

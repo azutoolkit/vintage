@@ -6,8 +6,9 @@ module Vintage
       # Regions shown on one page; a file that would go past it is only named.
       MOST = 100
 
-      # `evidence` has one entry per region.
-      record File, merged : Merged, evidence : Array(Evidence::Found)
+      # `evidence` and `keys` have one entry per region: a key stays the same as long as the region's three texts do.
+      # `there` is what the file is called on the target branch.
+      record File, merged : Merged, evidence : Array(Evidence::Found), there : String, keys : Array(String)
 
       getter files : Array(File) = [] of File
       # Files that conflict and the viewer may not see.
@@ -15,6 +16,10 @@ module Vintage
       # Why there is nothing to show, when that is not because the change merges.
       getter problem : String = ""
       getter revision : Revision?
+      # The commits that were merged, and the tree of what Git could merge; empty when it did not get that far.
+      getter head : String = ""
+      getter target : String = ""
+      getter tree : String = ""
 
       # `visibility` is the viewer's own; what they see of their own review is widened here.
       def initialize(@review : Review, @repository : Repository, visibility : Repositories::Visibility)
@@ -28,13 +33,27 @@ module Vintage
         files.empty? && hidden == 0 && problem.empty?
       end
 
+      # Every region by its key, with the path of its file.
+      def regions : Hash(String, {String, Region})
+        files.each_with_object({} of String => {String, Region}) do |file, found|
+          file.keys.each_with_index { |key, index| found[key] = {file.merged.path, file.merged.regions[index]} }
+        end
+      end
+
+      # Whether every file that conflicts is here with its lines.
+      def whole? : Bool
+        problem.empty? && hidden == 0 && !files.empty? && files.all?(&.merged.refusal.empty?)
+      end
+
       private def read(revision : Revision?) : Nil
         return @problem = "This review is #{@review.status}." unless @review.open?
         head = revision.try(&.head_sha) || return @problem = "Vintage has not read this change yet."
         mirror = Git::Mirror.for(@repository)
         target = mirror.branch(@review.base_ref) || return @problem = "The branch #{@review.base_ref} is gone."
         changed = RevisionFile.where(revision_id: revision.not_nil!.id.not_nil!).all
-        shown, kept = mirror.conflicted(target, head).partition { |file| seen?(file.path, changed) }
+        found = mirror.conflicted(target, head)
+        @head, @target, @tree = head, target, found.tree
+        shown, kept = found.files.partition { |file| seen?(file.path, changed) }
         @hidden = kept.size
         evidence = Evidence.new(@repository, mirror, target, head) unless shown.empty?
         left = MOST
@@ -42,12 +61,21 @@ module Vintage
           merged = Merged.read(mirror, file)
           left -= merged.regions.size
           merged = Merged.new(file.path, refusal: "It has more conflicts than this page shows.") if left < 0
-          @files << File.new(merged, evidence.not_nil!.for(there(file.path, changed), merged.regions))
+          there = there(file.path, changed)
+          @files << File.new(merged, evidence.not_nil!.for(there, merged.regions), there, keys(merged))
         end
       rescue ex : Git::Error
         Log.warn { "conflicts: #{@review.label} of #{@repository.full_name} could not be read (#{ex.logged})" }
         @files.clear
         @problem = "Git could not read these conflicts. Try again in a moment."
+      end
+
+      private def keys(merged : Merged) : Array(String)
+        seen = Hash(String, Int32).new(0)
+        merged.regions.map do |region|
+          digest = Digest::SHA256.hexdigest({merged.path, region.before, region.main, region.change}.to_json)[0, 20]
+          "#{digest}-#{seen[digest] += 1}"
+        end
       end
 
       # What the file is called on the target branch: its old name when the change renamed it.
