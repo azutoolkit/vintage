@@ -342,6 +342,7 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .answer legend { padding: 0 4px; }
 .answer-lines .textarea { white-space: pre; overflow: auto; font-size: 12.5px; line-height: 1.6; }
 .answer:not(:has(input[value="edit"]:checked)) .answer-lines { display: none; }
+.proposal { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 @media (max-width: 900px) { .versions { grid-template-columns: minmax(0, 1fr); } }
 .diff-gap { height: 8px; border-top: 1px dashed var(--line-2); margin-top: 8px; }
 .found-file + .found-file { border-top: 1px solid var(--line-2); }

@@ -90,7 +90,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one), `Quiet` (work an agent went silent on) and `Watch` (the `agent-task` run that asks it) |
 | `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert`, `Bisect` (finds the commit a failing default branch started with and opens its revert) |
-| `src/services/conflicts/` | Whether open reviews still merge into their target branch: `Detect` (run when a revision is read and when a branch moves), `Conflicts.of` (the conflict of a revision, for a page); `Reading` (the conflicts page: `Merged` takes a file apart into `Region`s, `Evidence` says who wrote the target branch's side); `Draft`, `Answer` and `Rules` (what a person decided, and what is filled in for them), `Resolution` (the files that makes), `Commit` (pushes it to the review's branch) |
+| `src/services/conflicts/` | Whether open reviews still merge into their target branch: `Detect` (run when a revision is read and when a branch moves), `Conflicts.of` (the conflict of a revision, for a page); `Reading` (the conflicts page: `Merged` takes a file apart into `Region`s, `Evidence` says who wrote the target branch's side); `Draft`, `Answer` and `Rules` (what a person decided, and what is filled in for them), `Resolution` (the files that makes), `Commit` (pushes it to the review's branch); `Suggest` (what a model proposes) |
 | `src/services/pull_requests/` | Reviews and GitHub pull requests in step: `Publish` (review to pull request, the `vintage/review` status), `Adopt` (pull request to review), `Body` (the block Vintage owns); `Reviews::Close` ends a review without landing it |
 | `src/services/github/` | The GitHub seam: `Api` (abstract; `HttpApi` is the real one), `Manifest` (the app Vintage asks for, `reachable?`), `Credentials`, `Poll` (what a webhook would have told, asked for by the worker; safe to repeat) |
 | `src/middleware/agent_gate.cr` | `AgentGate`: the bearer-token check in front of `/mcp` and `/api/v1`, built on Azu's `Azu::Handler::AgentGate` (`AgentGate.build`); `Agents::Principal` is an `Azu::Auth::Agent` and `Agents::Token` an `Azu::Auth::AgentToken` with the `vtg_` prefix |
@@ -225,7 +225,7 @@ Read it there instead of answering from memory: these libraries change between r
   `Mirror.glob?`). The caller hands it repositories it has already checked (`Access#readable` for a person,
   `Agents::Registry.repositories` for an agent) and the viewer's `Repositories::Visibility`; a hidden file is left
   out and never counted. A query is text unless the caller asks for a regular expression.
-- A model is asked only by `Invariants::Check`, through `Invariants::Client` (the specs install
+- A model is asked only by `Invariants::Check` and `Conflicts::Suggest`, both with `Invariants.ask`, through `Invariants::Client` (the specs install
   `ModelRecorder`; nothing else opens a connection to a provider), for a repository whose `model_check` an owner
   switched on, with the organization's own key (`Invariants::Config`, sealed; never logged, shown or put in an
   error). It gets `INVARIANTS.md` at the base commit and the patch of the files `Visibility.nobody` sees, whole
@@ -233,6 +233,10 @@ Read it there instead of answering from memory: these libraries change between r
   was not sent) and decides nothing: no approval, trust, policy or landing reads an `InvariantCheck`. A provider
   is a row of `Invariants::Providers` with a fixed host; an address is never typed. Claude's request follows
   `Invariants::Anthropic` (no sampling settings, `stop_reason` read before the content).
+- `Conflicts::Suggest` runs only when a person with write access asked, once for a pair of commits (`conflict_suggestions`).
+  It sends what `Visibility.nobody` sees of the conflicts, never the rest of a file. A proposal is dropped, never cut, when it
+  cannot be used as it is; the page never preselects one, and taking it is an edit like any other (`Answer.from`), so the
+  rule on typed lines covers it. Agents get the conflicts (`Operations#conflicts`), never a proposal, and never commit one.
 - The `vintage` command (`src/cli/`) requires the standard library and `src/version.cr` only: never Azu, a model
   or a service. A command is one existing route of `/api/v1` and sends what the user gave, nothing derived; a
   new route gets its command, a row in `docs/reference/cli.md` and a line in `spec/cli/cli_spec.cr`. The token

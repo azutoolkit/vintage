@@ -182,6 +182,15 @@ module Vintage
       validate path, size: 0..1000
     end
 
+    # What keeps a review from merging (`/api/v1/reviews/:number/conflicts`).
+    struct ConflictsRequest
+      include Azu::Request
+
+      @[Azu::Doc("The review's number: 12, or V-12.")]
+      @[JSON::Field(converter: Vintage::Api::ReviewNumber)]
+      getter number : String = ""
+    end
+
     # A thread on a review the agent was asked to review (`/api/v1/reviews/:number/threads`).
     struct ThreadRequest
       include Azu::Request

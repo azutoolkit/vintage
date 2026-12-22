@@ -12,7 +12,7 @@ module Vintage
           "messages"        => [{"role" => "system", "content" => prompt.system}, {"role" => "user", "content" => prompt.user}],
           "response_format" => {
             "type"        => "json_schema",
-            "json_schema" => {"name" => "invariant_check", "strict" => true, "schema" => Prompt::SCHEMA},
+            "json_schema" => {"name" => prompt.name, "strict" => true, "schema" => prompt.schema},
           },
         }.to_json
       end

@@ -31,6 +31,7 @@ certificate is always checked.
 | `vintage submit` | Opens a review for a pushed branch, or adds a revision to one | `POST /changesets` |
 | `vintage review NUMBER` | A review's state, policy, landing, model check and threads | `GET /reviews/{number}` |
 | `vintage diff NUMBER` | The diff of the review's latest read revision | `GET /reviews/{number}/diff` |
+| `vintage conflicts NUMBER` | What keeps the review from merging: both sides of each conflict | `GET /reviews/{number}/conflicts` |
 | `vintage land NUMBER` | Asks for the review to be landed | `POST /reviews/{number}/land` |
 | `vintage work` | Waits for the agent's next task | `POST /work` |
 | `vintage progress TASK MESSAGE` | Says what the agent is doing on a task | `POST /tasks/{id}/progress` |

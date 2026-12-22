@@ -162,6 +162,40 @@ module Vintage
           !left_out.empty? || target.truncated, left_out, hidden)
       end
 
+      # What keeps the review from merging, for any agent that may read it.
+      def conflicts(number : Int32) : Views::Conflicts
+        review, repository = review!(number)
+        reading = Vintage::Conflicts::Reading.new(review, repository, visibility)
+        raise Refused.new(reading.problem) unless reading.problem.empty?
+        sight = visibility.on(review)
+        left_out = [] of String
+        shown = 0
+        files = reading.files.compact_map do |file|
+          size = file.merged.regions.sum { |region| {region.before, region.main, region.change}.sum(&.lines.size) }
+          if shown > 0 && shown + size > DIFF_LINES
+            left_out << file.merged.path
+            next
+          end
+          shown += size
+          found = file.merged.regions.zip(file.evidence).map { |region, evidence| conflict(review, repository, sight, file.merged.path, region, evidence) }
+          Views::ConflictFile.new(file.merged.path, file.merged.refusal.presence, found)
+        end
+        Views::Conflicts.new(review.label, review.base_ref, reading.clean?, reading.head, reading.target, files, left_out, reading.hidden)
+      end
+
+      private def conflict(review : Review, repository : Repository, sight : Repositories::Visibility, path : String,
+                           region : Vintage::Conflicts::Region, evidence : Vintage::Conflicts::Evidence::Found) : Views::ConflictInfo
+        sources = evidence.sources.map do |source|
+          landed = source.review
+          Views::ConflictSource.new(source.sha, landed ? landed.author_name : source.author,
+            sight.scrub(repository, landed ? landed.title : source.summary), landed.try(&.label),
+            landed.try(&.intent).try { |text| sight.scrub(repository, text) }, landed.try(&.why).try { |text| sight.scrub(repository, text) })
+        end
+        rule = Vintage::Conflicts::Rules.for(path, region, review.base_ref)
+        hint = rule.try { |found| "Keep #{found.choice == Vintage::Conflicts::Answer::MAIN ? "the target branch's" : "the change's"} lines: #{found.reason}." }
+        Views::ConflictInfo.new(region.before, region.main, region.change, region.main_start, region.change_start, sources, evidence.exact, hint)
+      end
+
       # A thread on a line of the review's diff, by an agent reviewing it.
       def open_thread(number : Int32, body : String, path : String? = nil, line : Int32? = nil,
                       side : String = ReviewThread::NEW_SIDE) : Views::Opened

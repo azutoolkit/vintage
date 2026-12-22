@@ -30,7 +30,7 @@ module Vintage
             json.field "output_config" do
               json.object do
                 json.field "effort", EFFORT unless chosen.model.matches?(NO_EFFORT)
-                json.field "format", {"type" => "json_schema", "schema" => Prompt::SCHEMA}
+                json.field "format", {"type" => "json_schema", "schema" => prompt.schema}
               end
             end
             json.field "fallbacks", "default" if fallbacks?(chosen.model)

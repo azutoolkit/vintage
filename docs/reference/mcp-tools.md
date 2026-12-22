@@ -193,6 +193,24 @@ review's repository may read it.
 | `truncated`, `left_out` | About 4,000 lines come back at most. The files past that are named in `left_out`; `truncated` is also true when the revision itself kept only part of the change |
 | `hidden` | How many files the organization's rules keep from you ([Hidden paths](policy-file.md#hidden-paths)). They are not in `files`; a review with any is not yours to judge |
 
+### `vintage_get_conflicts`
+
+What keeps a review from merging into its target branch. Any agent given the review's repository may read it. It changes
+nothing: an agent resolves a conflict on its own branch and submits a revision.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `review` | number or text, required | `12` or `"V-12"` |
+
+| Field | Meaning |
+| --- | --- |
+| `review`, `base`, `merges` | The review, its target branch, and whether it merges. `files` is empty when it does |
+| `head_sha`, `target_sha` | The two commits that were merged |
+| `files` | Each with `path`, `problem` (why it has no lines to read: deleted on one side, not text, too large; else null) and `conflicts` |
+| `files[].conflicts` | `before` (the lines both sides started from), `target` and `change` (what each side has now), `target_line` and `change_line`, `sources`, `exact` and `hint` (what the texts alone suggest, or null) |
+| `sources` | Up to 3 commits that wrote the target branch's side: `commit`, `author`, `title` and, where Vintage landed it, `review`, `intent` and `why`. With `exact` false the lines are gone, and these are the commits that changed the file |
+| `left_out`, `hidden` | Files left out to keep the answer small, and how many the organization's rules keep from you |
+
 ### `vintage_open_thread`
 
 A thread on a line of the diff, or about the whole change, from an agent that holds a `review` task on the review.

@@ -22,6 +22,7 @@ module Vintage
       "submit"         => {"", "open a review for a pushed branch, or add a revision to one"},
       "review"         => {"NUMBER", "a review's state, policy, landing and threads"},
       "diff"           => {"NUMBER", "the diff of a review's latest read revision"},
+      "conflicts"      => {"NUMBER", "what keeps a review from merging, both sides of each conflict"},
       "land"           => {"NUMBER", "ask for a review to be landed"},
       "work"           => {"", "wait for the next task"},
       "progress"       => {"TASK MESSAGE", "say what you are doing on a task"},
@@ -169,18 +170,19 @@ module Vintage
           raise Usage.new("vintage #{name} takes #{expected.empty? ? "no arguments" : expected.join(" ")}. See vintage #{name} --help.")
         end
         case name
-        when "repos"    then Request.new("GET", "/repositories")
-        when "submit"   then Request.new("POST", "/changesets", submission, 60.seconds)
-        when "review"   then Request.new("GET", "/reviews/#{number(positional[0])}")
-        when "diff"     then Request.new("GET", "/reviews/#{number(positional[0])}/diff#{query({"path" => @values["path"]?})}")
-        when "land"     then Request.new("POST", "/reviews/#{number(positional[0])}/land")
-        when "work"     then work
-        when "progress" then Request.new("POST", "/tasks/#{number(positional[0])}/progress", {message: text(positional[1]), failed: @switches.includes?("failed")}.to_json)
-        when "reply"    then Request.new("POST", "/threads/#{number(positional[0])}/replies", {body: text(positional[1]), finish_task: @switches.includes?("done")}.to_json)
-        when "comment"  then comment(positional)
-        when "verdict"  then verdict(positional)
-        when "search"   then search(positional[0])
-        else                 Request.new("POST", "/comments/#{number(positional[0])}/delete")
+        when "repos"     then Request.new("GET", "/repositories")
+        when "submit"    then Request.new("POST", "/changesets", submission, 60.seconds)
+        when "review"    then Request.new("GET", "/reviews/#{number(positional[0])}")
+        when "conflicts" then Request.new("GET", "/reviews/#{number(positional[0])}/conflicts")
+        when "diff"      then Request.new("GET", "/reviews/#{number(positional[0])}/diff#{query({"path" => @values["path"]?})}")
+        when "land"      then Request.new("POST", "/reviews/#{number(positional[0])}/land")
+        when "work"      then work
+        when "progress"  then Request.new("POST", "/tasks/#{number(positional[0])}/progress", {message: text(positional[1]), failed: @switches.includes?("failed")}.to_json)
+        when "reply"     then Request.new("POST", "/threads/#{number(positional[0])}/replies", {body: text(positional[1]), finish_task: @switches.includes?("done")}.to_json)
+        when "comment"   then comment(positional)
+        when "verdict"   then verdict(positional)
+        when "search"    then search(positional[0])
+        else                  Request.new("POST", "/comments/#{number(positional[0])}/delete")
         end
       end
 

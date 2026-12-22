@@ -16,7 +16,7 @@ module Vintage
       if refusal = Conflicts::Commit.refusal(review, repository, reading, access.write?(repository))
         Session.session.flash["error"] = refusal
       else
-        Conflicts::Draft.save(review, user, reading, given)
+        Conflicts::Draft.save(review, user, reading, given(review, reading))
         unless reading.head == answer_request.head && reading.target == answer_request.target
           Session.session.flash["error"] = "The review or #{review.base_ref} moved while you were deciding. Your answers are kept where the lines are still the same."
         end

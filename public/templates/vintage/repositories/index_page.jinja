@@ -52,7 +52,7 @@
           <form class="col gap-12 reveal-body reveal-more" action="{{ r.model_action }}" method="post">
             {{ csrf_tag | safe }}
             <label class="check"><input type="checkbox" name="check" value="on"{% if r.model %} checked{% endif %}{% if not model.set %} disabled{% endif %}><span>Read changes against <span class="mono">{{ model.file }}</span> with a model</span></label>
-            <span class="muted">{% if model.set %}Each new revision's diff and <span class="mono">{{ model.file }}</span> are sent to {{ model.provider }} under your organization's key. Files your policy hides from anyone are never sent. What the model says informs reviewers and decides nothing.{% else %}Save a model key under Model check below first.{% endif %}</span>
+            <span class="muted">{% if model.set %}Each new revision's diff and <span class="mono">{{ model.file }}</span> are sent to {{ model.provider }} under your organization's key. Files your policy hides from anyone are never sent. When someone asks how to resolve a review's conflicts, the conflicting lines of both branches are sent as well. What the model says informs reviewers and decides nothing.{% else %}Save a model key under Model check below first.{% endif %}</span>
             <div><button class="btn" type="submit"{% if not model.set %} disabled{% endif %}>Save</button></div>
           </form>
         </details>

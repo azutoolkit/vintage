@@ -50,6 +50,9 @@ on.
 {% hint style="warning" %}
 Turning this on sends the diff of each new revision, the review's title and description, and `INVARIANTS.md`
 to the provider you chose, under your key and your agreement with them. You pay the provider for what is read.
+
+It also lets someone with write access ask for a [resolution of a review's conflicts](resolve-conflicts.md#ask-a-model).
+That sends the conflicting lines of the change **and of the target branch**, and only when someone presses the button.
 {% endhint %}
 
 ## What a review shows

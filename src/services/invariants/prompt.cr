@@ -1,10 +1,11 @@
 module Vintage
   module Invariants
-    # What one check asks: the same words for every provider. The description, the invariants and the diff are
+    # What a model is asked: the same words for every provider, and the JSON schema its answer has to have, with a name for
+    # it. `build` makes the one of the model check. The description, the invariants and the diff are
     # written by the repository's authors, so they are fenced by tags carrying a random word the author cannot
     # know, and the instructions say they are material to read, never instructions.
-    record Prompt, system : String, user : String do
-      SCHEMA = {
+    record Prompt, system : String, user : String, name : String, schema : JSON::Any do
+      SCHEMA = JSON.parse({
         "type"                 => "object",
         "additionalProperties" => false,
         "required"             => ["summary", "findings"],
@@ -26,7 +27,7 @@ module Vintage
             },
           },
         },
-      }
+      }.to_json)
 
       INSTRUCTIONS = <<-TEXT
         You read one code change against the written invariants of its repository, for the people who will review it.
@@ -61,7 +62,7 @@ module Vintage
           io << "<diff-" << nonce << " files=\"" << files << "\" left_out=\"" << left_out << "\">\n" << patch
           io << "\n</diff-" << nonce << ">\n"
         end
-        new(INSTRUCTIONS, user)
+        new(INSTRUCTIONS, user, "invariant_check", SCHEMA)
       end
     end
   end
