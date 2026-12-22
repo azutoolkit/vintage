@@ -33,6 +33,10 @@ services:
       # Seals two-factor secrets and notification channels. Changing it makes them unreadable.
       - key: JOOBQUI_SECRETS_KEY
         generateValue: true
+      # Render's proxy ends TLS. JoobQUI believes what a proxy says (that a request came over HTTPS, which a join
+      # token needs, and who the caller is) only when it is told which header holds the caller's address.
+      - key: JOOBQUI_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       # Accounts are made from the service's Shell, or by invitation: nobody signs up from the internet.
       - key: JOOBQUI_SIGNUP
         value: closed

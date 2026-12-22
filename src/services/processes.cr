@@ -27,8 +27,16 @@ module Vintage
       runs = Azu::Runs.worker
       runs.start
       at_exit { runs.stop }
+      registry = register_worker
+      at_exit { registry.stop rescue nil } # without Redis the entry lapses by itself
       # JoobQ.forge installs signal handlers, starts the queues, and drains jobs before exiting.
       JoobQ.forge
+    end
+
+    # Lists this process on the Workers page of a JoobQUI console on the same Redis (a heartbeat every 10 seconds),
+    # and follows the concurrency an operator sets for a queue there. `JoobQ.forge` of 0.9.0 does not start it.
+    def self.register_worker : JoobQ::WorkerRegistry
+      JoobQ::WorkerRegistry.new.tap(&.start)
     end
 
     # The migration classes must be loaded by the caller (`require "./db/migrations/*"`). The schema file is a

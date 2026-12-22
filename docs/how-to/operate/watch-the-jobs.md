@@ -40,6 +40,9 @@ Only Vintage's queues. The Blueprint sets `JOOBQUI_SAMPLES=off`, which leaves ou
 `fail`, `test`) and workflows (`smoke-test`, `frontend-e2e`) JoobQUI ships for trying it. It takes a JoobQUI
 build that knows the setting; an older one ignores it and lists its samples too.
 
+The **Workers** page lists Vintage's worker, with its queues, once it has run for a few seconds. It needs no join
+token for that, only the same Redis.
+
 ## Create the first account
 
 Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`). On the service's **Shell** page:
@@ -63,6 +66,11 @@ the people who operate this Vintage, turn on two-factor authentication, and keep
 
 Optional. Vintage can ask the console where Redis is, with a join token, in place of being given `REDIS_URL`.
 The console's admins can then end that access by revoking the token.
+
+The console accepts a join token only over HTTPS, and behind Render's proxy it knows a request came that way only
+when `JOOBQUI_CLIENT_IP_HEADER` is set. The Blueprint sets it to `CF-Connecting-IP`. A console deployed from an
+earlier one answers 403, and Vintage's log says `refused to serve the join bundle over this connection (it needs
+HTTPS)`: set **Settings**, **Access**, **Client address header** to `CF-Connecting-IP` first. It applies at once.
 
 1. In the console, **Settings**, **Workers**: make a join token. It is shown once.
 2. On Vintage's service, Environment page, add `JOOBQUI_URL` (the console's address,
