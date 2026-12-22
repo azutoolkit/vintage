@@ -219,11 +219,21 @@ module Vintage
         git(["hash-object", "-w", "--stdin"], input: text).strip
       end
 
-      # Merges three stored texts. Where they conflict, the three versions stand between marker lines of `marker`
-      # characters labelled `ours`, `base` and `theirs`.
+      # Merges three texts. Where they conflict, the three versions stand between marker lines of `marker` characters
+      # labelled `ours`, `base` and `theirs`. Git reads them from files: 2.53 aborts on `merge-file --object-id`.
       def merge_texts(ours : String, base : String, theirs : String, marker : Int32) : String
-        git(["merge-file", "-p", "--diff3", "--object-id", "--marker-size=#{marker}",
-             "-L", "ours", "-L", "base", "-L", "theirs", ours, base, theirs], allow: (0..127).to_a)
+        files = [] of File
+        # Absolute: git runs inside the mirror, so a relative mirror path would be read from there twice.
+        directory = File.expand_path(path)
+        {ours, base, theirs}.each do |text|
+          files << (file = File.tempfile("merge", ".text", dir: directory))
+          file.print(text)
+          file.close
+        end
+        git(["merge-file", "-p", "--diff3", "--marker-size=#{marker}",
+             "-L", "ours", "-L", "base", "-L", "theirs"] + files.map(&.path), allow: (0..127).to_a)
+      ensure
+        files.try &.each { |file| File.delete?(file.path) }
       end
 
       # Where two stored texts differ: for each change the first line and the number of lines, old then new.

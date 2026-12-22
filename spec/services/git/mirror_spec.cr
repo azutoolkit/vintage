@@ -107,4 +107,14 @@ describe Vintage::Git::Mirror do
     head = mirror.branch("feature").not_nil!
     expect_raises(Vintage::Git::TooLarge) { mirror.diff_patch(base, head, limit: 10_000) }
   end
+
+  it "merges three texts, keeps the versions that conflict apart and leaves no file behind" do
+    _, _, _, mirror = setup
+    mirror.ensure!
+    before = Dir.children(mirror.path).sort
+    mirror.merge_texts("one\nzwei\n3\n", "1\n2\n3\n", "1\ntwo\n3\n", 9).should eq(
+      "<<<<<<<<< ours\none\nzwei\n||||||||| base\n1\n2\n=========\n1\ntwo\n>>>>>>>>> theirs\n3\n")
+    mirror.merge_texts("1\r\n2\r\n3", "1\r\n2\r\n3", "", 9).should eq ""
+    Dir.children(mirror.path).sort.should eq before
+  end
 end
