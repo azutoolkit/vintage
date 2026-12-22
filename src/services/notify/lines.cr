@@ -23,6 +23,10 @@ module Vintage
         "#{review.label} did not land. #{reason}"
       end
 
+      def self.conflicts(review : Review, paths : Array(String)) : String
+        "#{review.label} cannot land as it is: #{title(review)}. #{Landing::Failure.conflict(review.base_ref, paths)}"
+      end
+
       def self.unproved(review : Review, revision : Revision, reason : String) : String
         "#{revision.label} of #{review.label} was not proved: #{title(review)}. #{reason}".strip
       end

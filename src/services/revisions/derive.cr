@@ -58,6 +58,7 @@ module Vintage
         Agents::Reviewers.consider(review, revision, requirements)
         Proofs.start(review, revision)
         Invariants.consider(review, revision, repository, organization)
+        Conflicts::Detect.new(repository).check(review)
         Landing::Queue.revised(review)
       end
 

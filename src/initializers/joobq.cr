@@ -27,6 +27,8 @@ JoobQ::QueueFactory.register_job_type(Vintage::DeriveRevisionJob)
 JoobQ.config.queue_configs["revisions"] = {job_class_name: "Vintage::DeriveRevisionJob", workers: 4, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::LandRepositoryJob)
 JoobQ.config.queue_configs["landing"] = {job_class_name: "Vintage::LandRepositoryJob", workers: 2, throttle: nil}
+JoobQ::QueueFactory.register_job_type(Vintage::CheckConflictsJob)
+JoobQ.config.queue_configs["conflicts"] = {job_class_name: "Vintage::CheckConflictsJob", workers: 1, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::MirrorPullRequestJob)
 JoobQ.config.queue_configs["pulls"] = {job_class_name: "Vintage::MirrorPullRequestJob", workers: 2, throttle: nil}
 JoobQ::QueueFactory.register_job_type(Vintage::SyncPullRequestsJob)

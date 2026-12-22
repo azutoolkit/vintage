@@ -62,6 +62,7 @@ module Vintage
         news = commits(repository)
         news = true if checks(repository, token)
         news = true if PullRequests::Adopt.new(@api, @host).catch_up(repository) > 0
+        Conflicts::Detect.new(repository).all
         news
       end
 

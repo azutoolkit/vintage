@@ -16,6 +16,7 @@ in the header; an organization can also send every event to one Slack channel.
 | The last approval the policy asked for was given | The person the review belongs to |
 | A review landed | The person it belongs to, and whoever asked to land it |
 | A review did not land (its checks failed, or it conflicts) | The same, with the reason |
+| A revision no longer merges into its target branch: told once per revision, however often the branch moves | The person the review belongs to, with the files |
 | An agent gave up on a task, or went quiet on one twice (it held it for `AGENT_TASK_QUIET_MINUTES`, 30 by default, without a word: the first time the task goes back in its queue) | The agent's supervisor |
 | A revision's proof failed ([Prove a change](../agents/prove-a-change.md)) | The person the review belongs to, with the reason |
 | An agent lost the trust it had earned ([Earned autonomy](../../explanation/earned-autonomy.md)): one of its landed changes was reverted, the default branch went red on a change it landed alone, or someone withdrew it | The agent's supervisor |

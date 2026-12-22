@@ -29,6 +29,15 @@ module Vintage
       end
     end
 
+    # A branch of the repository moved: sees which open reviews still merge.
+    def self.check_conflicts(repository_id : Int64) : Nil
+      if inline?
+        Conflicts::Detect.run(repository_id)
+      else
+        CheckConflictsJob.enqueue(repository_id: repository_id)
+      end
+    end
+
     # Brings a review's GitHub pull request in step with the review.
     def self.mirror_pull(review_id : Int64) : Nil
       if inline?

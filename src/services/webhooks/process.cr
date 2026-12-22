@@ -64,6 +64,7 @@ module Vintage
 
         # The default branch moved: whatever is being tested for landing was built on the old tip.
         Background.land(repository.id.not_nil!) if branch == repository.default_branch && repository.landing_enabled
+        Background.check_conflicts(repository.id.not_nil!) if Conflicts::Detect.wanted?(repository, branch)
 
         pusher = payload.dig?("sender", "login").try(&.as_s?) || payload.dig?("pusher", "name").try(&.as_s?) || "github"
         author = Reviews::Author.new(Review::USER, pusher)

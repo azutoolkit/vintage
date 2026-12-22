@@ -46,6 +46,7 @@ module Vintage
         "posture"    => posture_data(base, selected, findings),
         "intent"     => intent_data(base, selected, findings),
         "approval"   => approval_data(base, selected),
+        "conflicts"  => conflicts_data,
         "landing"    => landing_data(base),
         "agents"     => agents_data(base),
         "proof"      => proof_data(selected),
@@ -150,6 +151,21 @@ module Vintage
     end
 
     # The landing panel: where the review stands on its way to the default branch.
+    # Whether the change still merges into the branch it is for, and the files that do not.
+    private def conflicts_data
+      review = @view.review
+      found = @verdict.conflict || return {"shown" => false}
+      files = found.files
+      seen = files.select { |path| @view.visibility.visible?(@view.repository, path) }
+      {
+        "shown"  => true,
+        "target" => review.base_ref,
+        "source" => review.source_ref || "",
+        "files"  => seen,
+        "hidden" => seen.size == files.size ? "" : Repositories::Visibility.sentence(files.size - seen.size),
+      }
+    end
+
     private def landing_data(base : String)
       standing = @landing.standing
       {

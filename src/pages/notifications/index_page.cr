@@ -14,6 +14,7 @@ module Vintage
       Notify::UNPROVED        => {"Not proved", "hi"},
       Notify::TRUST_LOST      => {"Trust lost", "hi"},
       Notify::AGENT_REVIEWED  => {"Agent reviewed", ""},
+      Notify::CONFLICTS       => {"Conflict", "hi"},
     }
 
     def initialize(@shell : Shell::Data, @organization : Organization, @rows : Array(Notification), @github : Bool,

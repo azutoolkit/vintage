@@ -32,6 +32,8 @@ module Vintage
         review.status = Review::OPEN
         review.closed_by = nil
         Live.review(review, "review")
+        # Its branches may have moved while nobody looked.
+        Background.check_conflicts(review.repository_id)
       end
 
       # The change reached its branch on GitHub without Vintage: someone merged the pull request there.

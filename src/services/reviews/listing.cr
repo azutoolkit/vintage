@@ -8,7 +8,8 @@ module Vintage
       REFRESH = 25
 
       # `rated` is the latest revision whose diff has been read: the one the risk comes from.
-      record Row, review : Review, repository : Repository, revision : Revision?, rated : Revision? do
+      # `conflicts` when the revision to approve does not merge into its target branch (`Conflicts`).
+      record Row, review : Review, repository : Repository, revision : Revision?, rated : Revision?, conflicts : Bool = false do
         # nil while no revision of the review has been read.
         def risk : Semantic::Risk?
           rated.try { |revision| revision.risk ? Semantic::Risk.from(revision.risk) : nil }
@@ -43,7 +44,11 @@ module Vintage
         rated.each_value.select { |revision| revision.classified < Semantic::VERSION }.first(REFRESH).each do |revision|
           Revisions::Classify.refresh(revision)
         end
-        rows = pairs.map { |review, repository| Row.new(review, repository, latest[review.id.not_nil!]?, rated[review.id.not_nil!]?) }
+        conflicting = Conflicts.among(rated.values)
+        rows = pairs.map do |review, repository|
+          read = rated[review.id.not_nil!]?
+          Row.new(review, repository, latest[review.id.not_nil!]?, read, !read.nil? && conflicting.includes?(read.id.not_nil!))
+        end
         # Stable: within one risk the order stays "latest activity first".
         rows.sort_by! { |row| -(row.risk.try(&.value) || -1) }
       end

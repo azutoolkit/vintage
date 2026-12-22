@@ -480,6 +480,15 @@
       {% if proof.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ proof.repair }}</p>{% endif %}
     </section>
     {% endif %}
+    {% if conflicts.shown %}
+    <section class="panel" id="conflicts" aria-labelledby="conflicts-title">
+      <div class="panel-head"><h2 class="h2" id="conflicts-title">Conflicts</h2><span class="chip hi">Does not merge</span></div>
+      <p class="panel-text" role="status">This change no longer merges into <span class="mono">{{ conflicts.target }}</span>. It cannot land until {% if conflicts.files | length > 0 %}the conflicts in these files are resolved:{% else %}its conflicts are resolved.{% endif %}</p>
+      {% if conflicts.files | length > 0 %}<ul class="needs">{% for path in conflicts.files %}<li class="need"><span class="mark bad" aria-hidden="true"></span><span class="grow mono clip" title="{{ path }}">{{ path }}</span></li>{% endfor %}</ul>{% endif %}
+      {% if conflicts.hidden != "" %}<p class="panel-text muted">{{ conflicts.hidden }}</p>{% endif %}
+      <p class="panel-text muted">{% if conflicts.source != "" %}Merge <span class="mono">{{ conflicts.target }}</span> into <span class="mono">{{ conflicts.source }}</span>, resolve the conflicts and push.{% else %}Merge <span class="mono">{{ conflicts.target }}</span> into the change, resolve the conflicts and add the new commit as a revision.{% endif %} The new revision needs its approvals again.</p>
+    </section>
+    {% endif %}
     {% if landing.shown %}
     <section class="panel" id="landing" aria-labelledby="landing-title">
       <div class="panel-head"><h2 class="h2" id="landing-title">Landing</h2>
