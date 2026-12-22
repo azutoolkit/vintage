@@ -487,6 +487,7 @@
       {% if conflicts.files | length > 0 %}<ul class="needs">{% for path in conflicts.files %}<li class="need"><span class="mark bad" aria-hidden="true"></span><span class="grow mono clip" title="{{ path }}">{{ path }}</span></li>{% endfor %}</ul>{% endif %}
       {% if conflicts.hidden != "" %}<p class="panel-text muted">{{ conflicts.hidden }}</p>{% endif %}
       <p class="panel-text muted">{% if conflicts.source != "" %}Merge <span class="mono">{{ conflicts.target }}</span> into <span class="mono">{{ conflicts.source }}</span>, resolve the conflicts and push.{% else %}Merge <span class="mono">{{ conflicts.target }}</span> into the change, resolve the conflicts and add the new commit as a revision.{% endif %} The new revision needs its approvals again.</p>
+      <div class="panel-foot"><a class="btn small" href="{{ base }}/conflicts" data-command="See the conflicts">See both sides</a></div>
     </section>
     {% endif %}
     {% if landing.shown %}

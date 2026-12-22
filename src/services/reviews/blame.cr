@@ -42,14 +42,18 @@ module Vintage
 
       # The review that landed each of `shas`, as its label and address.
       private def self.landed(organization : Organization, repository : Repository, shas : Array(String)) : Hash(String, {String, String})
-        found = {} of String => {String, String}
+        reviews(repository, shas).transform_values { |review| {review.label, "/#{organization.slug}/reviews/#{review.number}"} }
+      end
+
+      # The review that landed each of `shas` on the repository's default branch.
+      def self.reviews(repository : Repository, shas : Array(String)) : Hash(String, Review)
+        found = {} of String => Review
         return found if shas.empty?
         entries = LandingEntry.where(repository_id: repository.id.not_nil!, landed_sha: shas).all
         reviews = entries.empty? ? {} of Int64 => Review : Review.where(id: entries.map(&.review_id).uniq!).all.index_by(&.id.not_nil!)
         entries.each do |entry|
           sha = entry.landed_sha || next
-          review = reviews[entry.review_id]? || next
-          found[sha] = {review.label, "/#{organization.slug}/reviews/#{review.number}"}
+          found[sha] = reviews[entry.review_id]? || next
         end
         found
       end

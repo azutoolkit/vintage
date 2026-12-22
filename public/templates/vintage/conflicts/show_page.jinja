@@ -1,0 +1,60 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Conflicts · {{ review.label }} {{ review.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="col gap-8">
+    <nav class="crumbs" aria-label="Breadcrumb"><a class="link" href="{{ inbox }}">Inbox</a><span aria-hidden="true">/</span><a class="link mono" href="{{ base }}">{{ review.label }}</a><span aria-hidden="true">/</span><span class="strong">Conflicts</span></nav>
+    <h1 class="h1">{{ review.title }}</h1>
+    {% if files | length > 0 %}<p class="lead">{% if total > 0 %}{{ total }} {% if total == 1 %}conflict{% else %}conflicts{% endif %} between <span class="mono">{{ review.target }}</span> and {{ review.revision }} of this change.{% else %}<span class="mono">{{ review.target }}</span> and {{ review.revision }} of this change do not merge.{% endif %} Git merged everything else.</p>{% endif %}
+  </div>
+  <a class="btn" href="{{ base }}">Back to the review</a>
+</div>
+{% if problem != "" %}<p class="note" role="status">{{ problem }}</p>{% endif %}
+{% if clean %}<p class="note ok" role="status">{{ review.revision }} merges into <span class="mono">{{ review.target }}</span>. There is nothing to resolve.</p>{% endif %}
+{% if hidden != "" %}<p class="note" role="status">{{ hidden }} Resolving this review takes someone who sees every file that conflicts.</p>{% endif %}
+
+{% for f in files %}
+<section class="panel" id="{{ f.anchor }}" aria-labelledby="{{ f.anchor }}-title">
+  <div class="panel-head ruled"><h2 class="mono strong path" id="{{ f.anchor }}-title">{{ f.path }}</h2>{% if f.regions | length > 0 %}<span class="muted">{{ f.regions | length }} {% if f.regions | length == 1 %}conflict{% else %}conflicts{% endif %}</span>{% endif %}</div>
+  {% if f.refusal != "" %}<p class="panel-text">{{ f.refusal }} Resolve it on your machine.</p>{% endif %}
+  {% for r in f.regions %}
+  <article class="conflict" id="conflict-{{ r.number }}" data-row tabindex="-1" aria-labelledby="conflict-{{ r.number }}-title">
+    <h3 class="h2" id="conflict-{{ r.number }}-title">Conflict {{ r.number }} of {{ total }}</h3>
+    {% set version = r.before %}{% include "vintage/conflicts/_version.jinja" %}
+    <div class="versions">
+      <div class="col">
+        {% set version = r.main %}{% include "vintage/conflicts/_version.jinja" %}
+        <div class="version-why">
+          {% if r.sources | length == 0 %}<p class="muted">Vintage could not tell which commit did this.</p>
+          {% elif not r.exact %}<p class="muted">The lines are gone, so these are the commits that changed the file since this change started:</p>{% endif %}
+          {% for s in r.sources %}
+          <div class="col gap-4">
+            <p>{% if s.review != "" %}<a class="link" href="{{ s.href }}"><span class="mono">{{ s.review }}</span> {{ s.title }}</a>{% else %}<span class="mono">{{ s.sha }}</span> {{ s.title }}{% endif %}</p>
+            <p class="muted">{% if s.review != "" %}landed{% else %}committed{% endif %} {{ s.ago }}{% if s.ago != "now" %} ago{% endif %}, by {{ s.author }}</p>
+            {% if s.intent != "" %}<p>{{ s.intent }}</p>{% endif %}
+          </div>
+          {% endfor %}
+          {% if r.more > 0 %}<p class="muted">and {{ r.more }} more {% if r.more == 1 %}commit{% else %}commits{% endif %}</p>{% endif %}
+        </div>
+      </div>
+      <div class="col">
+        {% set version = r.change %}{% include "vintage/conflicts/_version.jinja" %}
+        <div class="version-why">
+          <p><a class="link" href="{{ base }}"><span class="mono">{{ review.label }}</span> {{ review.title }}</a></p>
+          {% if review.intent != "" %}<p>{{ review.intent }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% if commands != "" %}
+<section class="panel" aria-labelledby="resolve-title">
+  <div class="panel-head"><h2 class="h2" id="resolve-title">Resolve on your machine</h2></div>
+  <p class="panel-text">{% if review.source != "" %}Run these in a clone. The push becomes a new revision, which needs its approvals again.{% else %}Run these in a clone, push the commit, and add it to the review as a revision. It needs its approvals again.{% endif %}</p>
+  <pre class="pre panel-pre">{{ commands }}</pre>
+</section>
+{% endif %}
+{% endblock %}

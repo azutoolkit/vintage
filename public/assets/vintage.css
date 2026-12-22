@@ -329,6 +329,16 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .diff.found .diff-line > .t { padding-left: 4px; }
 .diff.found .diff-line.hit { background: var(--raised); }
 .diff.found .x { background: var(--x-add); border-radius: 2px; }
+/* A conflict: the original lines, then the two sides beside each other with who and why under each. */
+.conflict { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; scroll-margin-top: 60px; }
+.conflict + .conflict { border-top: 1px solid var(--line); }
+.versions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.version { border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
+.version-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0; padding: 6px 12px; font-size: 12px; font-weight: 500; background: var(--well); border-bottom: 1px solid var(--line); }
+.version-none { padding: 8px 12px; }
+.version-why { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; overflow-wrap: anywhere; }
+.panel-head .path { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .versions { grid-template-columns: minmax(0, 1fr); } }
 .diff-gap { height: 8px; border-top: 1px dashed var(--line-2); margin-top: 8px; }
 .found-file + .found-file { border-top: 1px solid var(--line-2); }
 .found-file > .file-head { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
