@@ -101,6 +101,22 @@ module Vintage
         end
       end
 
+      # One version of the lines of a conflict (`Conflicts::Region`): `added` marks the ones the original did not have.
+      # `start` is the number of the first line, nil when it is not known.
+      def self.version(lines : Array(String), start : Int32?, added : Set(Int32), language : Syntax::Language? = nil) : String
+        String.build do |io|
+          io << %(<div class="diff found">)
+          lines.each_with_index do |text, index|
+            io << %(<div class="diff-line) << (added.includes?(index) ? " add" : "") << %("><span class="n">)
+            io << start + index if start
+            io << %(</span><span class="s">) << (added.includes?(index) ? "+" : "") << %(</span><span class="t">)
+            code(io, text.to_slice, language, nil)
+            io << "</span></div>"
+          end
+          io << "</div>"
+        end
+      end
+
       private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?,
                             split : Bool, gutter : Gutter?) : Nil
         step = stepper.try(&.take(hunk))

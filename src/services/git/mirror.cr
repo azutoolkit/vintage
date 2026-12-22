@@ -157,8 +157,18 @@ module Vintage
         end
       end
 
-      # A commit on the default branch, newest first in `log`.
-      record Commit, sha : String, author : String, at : Time, subject : String
+      # A commit, as `log` and `touching` list them.
+      record Commit, sha : String, author : String, at : Time, subject : String do
+        FORMAT = "%H%x1f%an%x1f%ct%x1f%s"
+
+        def self.parse(output : String) : Array(Commit)
+          output.lines.compact_map do |line|
+            fields = line.split('\u001f')
+            next unless fields.size == 4 && (seconds = fields[2].to_i64?)
+            new(fields[0], fields[1], Time.unix(seconds), fields[3])
+          end
+        end
+      end
 
       # Merges `theirs` into `ours` in memory (`git merge-tree`), with their merge base as the common ancestor.
       # `base`, when given, is used as the ancestor instead: `merge(head, parent_of(c), base: c)` undoes `c`.
@@ -169,6 +179,64 @@ module Vintage
         fields = git(args, allow: [0, 1]).split('\0').reject(&.empty?)
         tree = fields.shift? || raise Error.new("Git could not merge these commits")
         fields.empty? ? Merge.new(tree, [] of String) : Merge.new(nil, fields.uniq)
+      end
+
+      # One side of a file two commits disagree about: its mode and its contents' id.
+      record Stage, mode : String, oid : String do
+        # A regular file, not a link or a submodule.
+        def file? : Bool
+          mode.in?("100644", "100755")
+        end
+      end
+
+      # A path that does not merge, with the file of the common ancestor, of `ours` and of `theirs`; nil where that
+      # side has no file of this name.
+      record Conflicted, path : String, base : Stage?, ours : Stage?, theirs : Stage?
+
+      # What `merge(ours, theirs)` could not decide, file by file. Empty when they merge.
+      def conflicted(ours : String, theirs : String) : Array(Conflicted)
+        fields = git(["merge-tree", "--write-tree", "-z", "--no-messages", "--end-of-options", ours, theirs], allow: [0, 1]).split('\0')
+        found = {} of String => Hash(String, Stage)
+        fields.each do |field|
+          entry = field.match(/\A([0-7]{6}) ([0-9a-f]{40,64}) ([123])\t(.+)\z/m) || next
+          (found[entry[4]] ||= {} of String => Stage)[entry[3]] = Stage.new(entry[1], entry[2])
+        end
+        found.map { |path, stages| Conflicted.new(path, stages["1"]?, stages["2"]?, stages["3"]?) }
+      end
+
+      # The contents of a blob. Raises `TooLarge` past `limit`.
+      def blob(oid : String, limit : Int32) : String
+        git(["cat-file", "blob", oid], limit: limit)
+      end
+
+      # Stores a text and returns its id. Nothing points at it: Git drops it in time unless a tree takes it up.
+      def store(text : String) : String
+        git(["hash-object", "-w", "--stdin"], input: text).strip
+      end
+
+      # Merges three stored texts. Where they conflict, the three versions stand between marker lines of `marker`
+      # characters labelled `ours`, `base` and `theirs`.
+      def merge_texts(ours : String, base : String, theirs : String, marker : Int32) : String
+        git(["merge-file", "-p", "--diff3", "--object-id", "--marker-size=#{marker}",
+             "-L", "ours", "-L", "base", "-L", "theirs", ours, base, theirs], allow: (0..127).to_a)
+      end
+
+      # Where two stored texts differ: for each change the first line and the number of lines, old then new.
+      def differences(old : String, new : String) : Array({Int32, Int32, Int32, Int32})
+        git(["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--text", old, new]).each_line.compact_map { |line|
+          at = line.match(/\A@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/) || next
+          {at[1].to_i, at[2]?.try(&.to_i) || 1, at[3].to_i, at[4]?.try(&.to_i) || 1}
+        }.to_a
+      end
+
+      # The ids of every commit reachable from `to` and not from `from`.
+      def reached(from : String, to : String) : Set(String)
+        git(["rev-list", "--end-of-options", "#{from}..#{to}"]).each_line.map(&.strip).to_set
+      end
+
+      # Those of them that changed `path`, newest first, at most `count`.
+      def touching(from : String, to : String, path : String, count : Int32) : Array(Commit)
+        Commit.parse(git(["log", "--no-merges", "-n", count.to_s, "--format=#{Commit::FORMAT}", "--end-of-options", "#{from}..#{to}", "--", path]))
       end
 
       def tree(sha : String) : String
@@ -288,12 +356,7 @@ module Vintage
       # The last `count` commits reachable from `sha` along first parents, newest first.
       def log(sha : String, count : Int32 = 12) : Array(Commit)
         return [] of Commit unless sha.matches?(SHA)
-        output = git(["log", "--first-parent", "-n", count.to_s, "--format=%H%x1f%an%x1f%ct%x1f%s", "--end-of-options", sha])
-        output.lines.compact_map do |line|
-          fields = line.split('\u001f')
-          next unless fields.size == 4 && (seconds = fields[2].to_i64?)
-          Commit.new(fields[0], fields[1], Time.unix(seconds), fields[3])
-        end
+        Commit.parse(git(["log", "--first-parent", "-n", count.to_s, "--format=#{Commit::FORMAT}", "--end-of-options", sha]))
       end
 
       # The commits after `from` up to and including `to`, oldest first (first parents only).

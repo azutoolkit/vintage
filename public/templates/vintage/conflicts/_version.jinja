@@ -1,0 +1,5 @@
+<section class="version">
+  <h4 class="version-head"><span class="strong">{{ version.name }}</span>{% if version.where != "" %}<span class="muted">{{ version.where }}</span>{% endif %}</h4>
+  {% if version.empty %}<p class="version-none muted">{{ version.missing }}</p>{% else %}{{ version.code | safe }}{% endif %}
+  {% if version.note != "" %}<p class="version-none muted">{{ version.note }}</p>{% endif %}
+</section>
