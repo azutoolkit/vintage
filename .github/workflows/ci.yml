@@ -1,10 +1,11 @@
 name: CI
 
-# Not on every branch: a change is tested on the commit that would land, then once more on main. Start it by hand
-# (workflow_dispatch) to test another branch.
+# Not on every branch: main is tested after a change lands. Start it by hand (workflow_dispatch) to test a branch
+# before that.
 on:
   push:
-    # vintage/landing/**: the commits Vintage pushes to be tested, for landing, proofs and bisect.
+    # vintage/landing/**: the commits Vintage pushes to be tested: proofs, and landing and bisect where the repository's
+    # settings in Vintage wait for CI.
     branches: [main, "vintage/landing/**"]
   workflow_dispatch:
 
