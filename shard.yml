@@ -21,10 +21,11 @@ dependencies:
   # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on. azu 1.7.0 is the first with
   # azu/mcp, which serves the agent tools at /mcp; 1.10.0 the first with Azu::Auth::Agent, AgentToken and
   # Handler::AgentGate, which the agent gate and tokens are built on; 1.13.1 the first with azu/runs and its
-  # dev feed, which the agent-task watch and the proof build run on.
+  # dev feed, which the agent-task watch and the proof build run on; 1.15.0 the first whose simulator does not take a
+  # Git command that ends during its lock probe for a deadlock or a timeout, which failed sim/landing_sim.cr at random.
   azu:
     github: azutoolkit/azu
-    version: ">= 1.13.1, < 2.0"
+    version: ">= 1.15.0, < 2.0"
 
   cql:
     github: azutoolkit/cql
