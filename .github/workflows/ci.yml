@@ -110,6 +110,7 @@ jobs:
       # docs/contributing/simulate-landing.md. The planted bug must be found, and landing as it is must keep the rules.
       - name: Simulate landing
         run: |
+          mkdir -p bin
           crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim
           status=0; LANDING_SIM_PLANTED=1 bin/landing_sim --seeds 20 --seed 1 > /dev/null || status=$?
           if [ "$status" -ne 1 ]; then echo "the planted bug was not found (exit $status)"; exit 1; fi
