@@ -37,6 +37,10 @@ To test the same revision again without changing it (a flaky check), press **Try
 
 ## A conflict
 
+You do not have to wait for a landing to find out. Vintage merges every open review with its target branch when a
+revision is read and whenever that branch moves. A review that no longer merges has a **Conflicts** panel naming
+the files, says "Conflicts with main" in the inbox, and its author is told once per revision.
+
 Bring the branch up to date with the default branch (merge or rebase), resolve the conflicts and push. The new
 revision needs its approvals again.
 

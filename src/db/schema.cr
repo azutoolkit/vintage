@@ -389,6 +389,21 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
   end
 
+  table :review_conflicts do
+    primary :id, Int64
+    bigint :review_id
+    bigint :revision_id
+    text :target_sha
+    text :state, default: "'clean'::character varying"
+    text :paths, default: "'[]'::character varying"
+    timestamps
+    index [:review_id]
+    index [:revision_id]
+    index [:review_id], unique: true, name: "uq_review_conflicts_review"
+    foreign_key [:review_id], references: :reviews, references_columns: [:id], on_delete: :cascade
+    foreign_key [:revision_id], references: :revisions, references_columns: [:id], on_delete: :cascade
+  end
+
   table :reviews do
     primary :id, Int64
     bigint :organization_id

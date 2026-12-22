@@ -18,7 +18,8 @@ The **Inbox** lists the open reviews of the repositories you can read, riskiest 
 | Not read yet | The revision is still being read from Git |
 | Approved | Reviews that have what their policy asks |
 
-Each row says what the review still needs ("Needs @sec-team", "Needs 1 approval"). The repository filter
+Each row says what the review still needs ("Needs @sec-team", "Needs 1 approval"), and "Conflicts with main" when
+it no longer merges. The repository filter
 narrows the list. `J` and `K` move between rows, `Enter` opens one.
 
 ## Read in this order

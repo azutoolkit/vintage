@@ -128,6 +128,7 @@ module Vintage
         close(batch, LandingBatch::LANDED)
         @mirror.fetch(remote)
         entries.each { |entry| landed(entry, batch) }
+        Background.check_conflicts(id)
         true
       end
 

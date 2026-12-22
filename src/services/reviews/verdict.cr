@@ -6,6 +6,8 @@ module Vintage
       # The revision approvals are given to; nil while the latest one is being read.
       getter target : Revision?
       getter status : Policy::Status?
+      # The conflict the target has with the branch it is for, when there is one.
+      getter conflict : ReviewConflict?
       getter? mine : Bool = false
       # Why the viewer cannot approve, when they cannot.
       getter refusal : String?
@@ -19,6 +21,7 @@ module Vintage
                      user : User, can_write : Bool,
                      visibility : Repositories::Visibility = Repositories::Visibility.everything)
         @target = target = Standing.target(revisions)
+        @conflict = Conflicts.of(review, target)
         @refusal = Approve.refusal(review, repository, target, user, can_write, visibility)
         @can_close = Close.refusal(review, user, can_write).nil?
         @can_reopen = Close.reopen_refusal(review, user, can_write).nil?

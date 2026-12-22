@@ -65,6 +65,9 @@ workflow does not run on those branches yet.
 A change that fails alone, or no longer merges, stays open with the reason on its page and on the landing page.
 It is out of the queue; nothing else waits for it.
 
+A conflict is usually known before that: an open review is merged with its target branch, in memory, each time
+either of them moves, and its page and the inbox say when it no longer merges.
+
 If an agent wrote it, the agent gets the repair as a task: `conflict` (merge or rebase onto the default branch)
 or `checks` (fix what CI found). Its answer is a new revision, which needs its approvals again. An agent gets
 three repairs per review.

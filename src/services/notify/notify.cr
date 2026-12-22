@@ -16,6 +16,7 @@ module Vintage
     UNPROVED        = "unproved"
     TRUST_LOST      = "trust_lost"
     AGENT_REVIEWED  = "agent_reviewed"
+    CONFLICTS       = "conflicts"
 
     # Shown on the "For you" page.
     SHOWN = 100
@@ -55,6 +56,15 @@ module Vintage
       quietly(DID_NOT_LAND) do
         event = Event.new(review.organization_id, DID_NOT_LAND, "#{DID_NOT_LAND}:#{entry.id}", Lines.did_not_land(review, reason))
         tell(event, Recipients.landing(review, entry), review: review)
+      end
+    end
+
+    # A revision under review does not merge into its target branch: the person the review belongs to, once per
+    # revision however often the branch moves.
+    def self.conflicts(review : Review, revision : Revision, paths : Array(String)) : Nil
+      quietly(CONFLICTS) do
+        event = Event.new(review.organization_id, CONFLICTS, "#{CONFLICTS}:#{revision.id}", Lines.conflicts(review, paths))
+        tell(event, [Recipients.owner(review)].compact, review: review)
       end
     end
 

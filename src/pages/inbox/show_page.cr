@@ -96,6 +96,7 @@ module Vintage
         "approved"    => approved,
         "proof"       => proof,
         "proof_tone"  => proof_tone,
+        "conflicts"   => row.conflicts && row.target ? "Conflicts with #{review.base_ref}" : "",
         "risk"        => risk.try(&.key) || "",
         "risk_label"  => risk.try(&.label) || "",
         "note"        => note(row),
