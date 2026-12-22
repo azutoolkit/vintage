@@ -15,6 +15,23 @@ describe Vintage::Processes do
     Vintage::Processes.writable?("/proc/vintage-mirrors").should be_false
   end
 
+  it "lists the worker, with the queues it serves, where a JoobQUI console looks for it" do
+    id = "#{System.hostname}:#{Process.pid}"
+    listed = -> { JoobQ::WorkerRegistry.all.find { |worker| worker.id == id } }
+    registry = Vintage::Processes.register_worker
+    begin
+      deadline = Time.instant + 5.seconds
+      until listed.call || Time.instant > deadline
+        sleep 20.milliseconds
+      end
+      listed.call.should_not be_nil
+      listed.call.try(&.queues).should eq JoobQ.queues.keys
+    ensure
+      registry.stop
+    end
+    listed.call.should be_nil
+  end
+
   it "lists the command that runs everything in one container" do
     Vintage::Processes.usage.should contain "all"
   end
