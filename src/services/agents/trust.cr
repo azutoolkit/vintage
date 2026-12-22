@@ -70,7 +70,9 @@ module Vintage
         return false if Semantic::Risk.from(revision.risk).high? || revision.risk.nil?
         # A change that does more than its review says has not earned the shortcut.
         return false if Intent.beyond?(revision)
-        records[agent]?.try(&.trusted?(trust.after)) || false
+        return false unless records[agent]?.try(&.trusted?(trust.after))
+        # Nor has what a person wrote into it.
+        !Conflicts::Draft.typed?(review)
       end
 
       # A landed review that reverts a commit: strikes the agent whose change that commit landed.

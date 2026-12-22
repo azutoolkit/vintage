@@ -486,8 +486,8 @@
       <p class="panel-text" role="status">This change no longer merges into <span class="mono">{{ conflicts.target }}</span>. It cannot land until {% if conflicts.files | length > 0 %}the conflicts in these files are resolved:{% else %}its conflicts are resolved.{% endif %}</p>
       {% if conflicts.files | length > 0 %}<ul class="needs">{% for path in conflicts.files %}<li class="need"><span class="mark bad" aria-hidden="true"></span><span class="grow mono clip" title="{{ path }}">{{ path }}</span></li>{% endfor %}</ul>{% endif %}
       {% if conflicts.hidden != "" %}<p class="panel-text muted">{{ conflicts.hidden }}</p>{% endif %}
-      <p class="panel-text muted">{% if conflicts.source != "" %}Merge <span class="mono">{{ conflicts.target }}</span> into <span class="mono">{{ conflicts.source }}</span>, resolve the conflicts and push.{% else %}Merge <span class="mono">{{ conflicts.target }}</span> into the change, resolve the conflicts and add the new commit as a revision.{% endif %} The new revision needs its approvals again.</p>
-      <div class="panel-foot"><a class="btn small" href="{{ base }}/conflicts" data-command="See the conflicts">See both sides</a></div>
+      <p class="panel-text muted">{% if conflicts.source != "" %}Resolve them here, or merge <span class="mono">{{ conflicts.target }}</span> into <span class="mono">{{ conflicts.source }}</span> on your machine and push.{% else %}Merge <span class="mono">{{ conflicts.target }}</span> into the change, resolve the conflicts and add the new commit as a revision.{% endif %} The new revision needs its approvals again.</p>
+      <div class="panel-foot"><a class="btn small" href="{{ base }}/conflicts" data-command="Resolve the conflicts">Resolve conflicts</a></div>
     </section>
     {% endif %}
     {% if landing.shown %}
@@ -510,6 +510,7 @@
       {% if landing.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
       <div class="panel-foot row gap-8">
         {% if landing.held != "" %}<button class="btn" type="button" disabled>{{ landing.action }}</button>{% endif %}
+        {% if landing.state == "conflict" %}<a class="btn" href="{{ base }}/conflicts">Resolve conflicts</a>{% endif %}
         {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
         {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
         {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small danger" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
@@ -524,7 +525,7 @@
         <a class="item rev" href="{{ r.href }}"{% if r.current %} aria-current="true"{% endif %}>
           <span class="mono strong">{{ r.label }}</span>
           <span class="col grow gap-4"><span>{{ r.author }} · {{ r.at | time_ago }}</span>
-            <span class="muted">{% if r.state == "ready" %}<span class="mono">{{ r.head }}</span> · {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}{% elif r.state == "pending" %}Reading from Git{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span></span>
+            <span class="muted">{% if r.state == "ready" %}<span class="mono">{{ r.head }}</span> · {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}{% elif r.state == "pending" %}Reading from Git{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span>{% if r.resolved != "" %}<span class="muted">{{ r.resolved }}</span>{% endif %}</span>
         </a>
         {% endfor %}
       </div>

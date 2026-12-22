@@ -193,15 +193,20 @@ module Vintage
       # side has no file of this name.
       record Conflicted, path : String, base : Stage?, ours : Stage?, theirs : Stage?
 
-      # What `merge(ours, theirs)` could not decide, file by file. Empty when they merge.
-      def conflicted(ours : String, theirs : String) : Array(Conflicted)
+      # What `merge(ours, theirs)` could not decide, file by file: no files when they merge. `tree` holds everything it
+      # did decide; the files listed are in it with conflict markers.
+      record Unmerged, tree : String, files : Array(Conflicted)
+
+      def conflicted(ours : String, theirs : String) : Unmerged
         fields = git(["merge-tree", "--write-tree", "-z", "--no-messages", "--end-of-options", ours, theirs], allow: [0, 1]).split('\0')
+        tree = fields.first
+        raise Error.new("Git could not merge these commits") unless Git.sha?(tree)
         found = {} of String => Hash(String, Stage)
         fields.each do |field|
           entry = field.match(/\A([0-7]{6}) ([0-9a-f]{40,64}) ([123])\t(.+)\z/m) || next
           (found[entry[4]] ||= {} of String => Stage)[entry[3]] = Stage.new(entry[1], entry[2])
         end
-        found.map { |path, stages| Conflicted.new(path, stages["1"]?, stages["2"]?, stages["3"]?) }
+        Unmerged.new(tree, found.map { |path, stages| Conflicted.new(path, stages["1"]?, stages["2"]?, stages["3"]?) })
       end
 
       # The contents of a blob. Raises `TooLarge` past `limit`.
@@ -253,12 +258,33 @@ module Vintage
         unless files.size == paths.size && files.map(&.split('\t', 2).last).sort == paths.sort
           raise Error.new("Not every file is at #{head[0, 7]}")
         end
+        index(base, files)
+      end
+
+      # `tree` with these texts in place of the files at their paths, which keep their modes. Every path must be a
+      # regular file of `tree`.
+      def rewrite(tree : String, texts : Hash(String, String)) : String
+        raise Error.new("Not a tree") unless Git.sha?(tree)
+        return tree if texts.empty?
+        modes = git(["ls-tree", "-r", "-z", "--end-of-options", tree], limit: LISTING).split('\0').compact_map { |entry|
+          found = entry.match(/\A(100644|100755) blob [0-9a-f]{40,64}\t(.+)\z/m)
+          {found[2], found[1]} if found && texts.has_key?(found[2])
+        }.to_h
+        raise Error.new("Not every file is in the merged tree") unless modes.size == texts.size
+        index(tree, texts.map { |path, text| "#{modes[path]} blob #{store(text)}\t#{path}" })
+      end
+
+      # The most `ls-tree` prints for a whole repository.
+      LISTING = 64 * 1024 * 1024
+
+      # Writes the tree of `base` with these entries (`<mode> blob <id>\t<path>`) in a throwaway index.
+      private def index(base : String, entries : Array(String)) : String
         # Absolute: git runs inside the mirror, so a relative mirror path would be read from there twice.
         index = File.expand_path(File.tempname("overlay", ".index", dir: path))
         env = {"GIT_INDEX_FILE" => index}
         begin
           git(["read-tree", base], env: env)
-          git(["update-index", "-z", "--index-info"], env: env, input: files.join('\0') + "\0")
+          git(["update-index", "-z", "--index-info"], env: env, input: entries.join('\0') + "\0")
           git(["write-tree"], env: env).strip
         ensure
           File.delete?(index)
@@ -291,6 +317,21 @@ module Vintage
         ref = "refs/heads/#{branch}"
         Command.ok?(["push", "--quiet", "--force-with-lease=#{ref}:#{expect || ""}", "--end-of-options",
                      remote.url, "#{sha}:#{ref}"], dir: path, env: remote.env)
+      end
+
+      # Moves an author's branch from `expect` to `sha`, which must follow from it. False when the branch is no longer
+      # at `expect`. Raises `Refused` when the remote will not have the commit, another `Error` when the push did not
+      # get through.
+      def advance(remote : Remote, sha : String, branch : String, expect : String) : Bool
+        raise Error.new("Not an author's branch: #{branch}") if branch.starts_with?("vintage/") || !Git.branch?(branch)
+        raise Error.new("Not a commit") unless Git.sha?(sha) && Git.sha?(expect)
+        ref = "refs/heads/#{branch}"
+        git(["push", "--quiet", "--force-with-lease=#{ref}:#{expect}", "--end-of-options", remote.url, "#{sha}:#{ref}"], env: remote.env)
+        true
+      rescue ex : Error
+        return false if ex.detail.matches?(/^\s*! \[rejected\]/m)
+        reason = Refused.reason(ex.detail)
+        raise reason ? Refused.new(reason, ex.detail) : ex
       end
 
       # Points a branch Vintage owns (`vintage/...`) at `sha` on the remote, whatever it pointed at before. Raises

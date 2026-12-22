@@ -9,10 +9,13 @@
   </div>
   <a class="btn" href="{{ base }}">Back to the review</a>
 </div>
+{% if not form.shown %}{% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}{% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}{% endif %}
 {% if problem != "" %}<p class="note" role="status">{{ problem }}</p>{% endif %}
 {% if clean %}<p class="note ok" role="status">{{ review.revision }} merges into <span class="mono">{{ review.target }}</span>. There is nothing to resolve.</p>{% endif %}
 {% if hidden != "" %}<p class="note" role="status">{{ hidden }} Resolving this review takes someone who sees every file that conflicts.</p>{% endif %}
 
+{% if form.shown %}<form class="col gap-20" action="{{ base }}/conflicts" method="post" id="answers">{{ csrf_tag | safe }}
+<input type="hidden" name="head" value="{{ form.head }}"><input type="hidden" name="target" value="{{ form.target }}">{% endif %}
 {% for f in files %}
 <section class="panel" id="{{ f.anchor }}" aria-labelledby="{{ f.anchor }}-title">
   <div class="panel-head ruled"><h2 class="mono strong path" id="{{ f.anchor }}-title">{{ f.path }}</h2>{% if f.regions | length > 0 %}<span class="muted">{{ f.regions | length }} {% if f.regions | length == 1 %}conflict{% else %}conflicts{% endif %}</span>{% endif %}</div>
@@ -45,14 +48,33 @@
         </div>
       </div>
     </div>
+    {% if r.answer.shown %}{% set answer = r.answer %}{% include "vintage/conflicts/_answer.jinja" %}{% endif %}
   </article>
   {% endfor %}
 </section>
 {% endfor %}
 
+{% if form.shown %}
+<section class="panel" id="outcome" aria-labelledby="outcome-title">
+  <div class="panel-head ruled"><h2 class="h2" id="outcome-title">What it makes</h2>{% if form.summary != "" %}<span class="muted">{{ form.summary }}</span>{% endif %}</div>
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}{% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+  {% for p in form.previews %}
+  <div class="found-file">
+    <div class="file-head"><h3 class="mono strong path">{{ p.path }}</h3>{% if p.note != "" %}<span class="muted">{{ p.note }}</span>{% endif %}</div>
+    {{ p.code | safe }}
+  </div>
+  {% endfor %}
+  {% if form.done %}<p class="panel-text">This is what the files above change on <span class="mono">{{ review.target }}</span>. Git merged the other files by itself. The commit goes to <span class="mono">{{ review.source }}</span> as a new revision, which needs its approvals again.</p>
+  {% else %}<p class="panel-text" role="status">{{ form.left }} of {{ total }} {% if total == 1 %}conflict{% else %}conflicts{% endif %} {% if form.left == 1 %}is{% else %}are{% endif %} undecided. A file is shown here once all of its conflicts are decided.</p>{% endif %}
+  {% if form.typed %}<p class="panel-text"><strong>You wrote lines yourself, so once you commit someone else has to approve this review.</strong></p>{% endif %}
+  <div class="panel-foot row gap-8"><button class="btn{% if not form.done %} primary{% endif %}" type="submit">Preview</button>{% if form.done %}<button class="btn primary" type="submit" formaction="{{ base }}/conflicts/commit">Commit the resolution</button>{% endif %}</div>
+</section>
+</form>
+{% elif refusal != "" and files | length > 0 %}<p class="note" role="status">{{ refusal }}</p>{% endif %}
+
 {% if commands != "" %}
 <section class="panel" aria-labelledby="resolve-title">
-  <div class="panel-head"><h2 class="h2" id="resolve-title">Resolve on your machine</h2></div>
+  <div class="panel-head"><h2 class="h2" id="resolve-title">{% if form.shown %}Or resolve on your machine{% else %}Resolve on your machine{% endif %}</h2></div>
   <p class="panel-text">{% if review.source != "" %}Run these in a clone. The push becomes a new revision, which needs its approvals again.{% else %}Run these in a clone, push the commit, and add it to the review as a revision. It needs its approvals again.{% endif %}</p>
   <pre class="pre panel-pre">{{ commands }}</pre>
 </section>

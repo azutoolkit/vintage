@@ -9,7 +9,7 @@ side moves and shows a **Conflicts** panel on the review. It cannot land until t
 
 ## See what conflicts
 
-Select **See both sides** in the panel. Git merges everything it can; the page shows only what is left, one
+Select **Resolve conflicts** in the panel. Git merges everything it can; the page shows only what is left, one
 conflict at a time:
 
 | Part | What it shows |
@@ -26,9 +26,51 @@ Read both reasons before you choose. Two changes to the same line often both hav
 
 ## Resolve them
 
+You need write access to the repository, as for a push.
+
+1. Under each conflict, choose what should stand there: one side's lines, both (in either order), or **Edit the
+   lines**. The editor starts with both sides' lines.
+2. Press **Preview**. Vintage keeps your answers and shows how each file will differ from the target branch. Nobody
+   else sees them until you commit.
+3. Press **Commit the resolution**. It appears once every conflict is decided.
+
+Vintage merges the target branch into the review's own branch with your answers and pushes that commit. It never
+force pushes. The commit becomes a new revision, which needs its approvals again. If someone had asked to land the
+review, it joins the queue once it is approved. The revision says who resolved it and how, such as "Conflicts
+resolved by ana: 2 from main, 1 edited".
+
+If either branch moves while you decide, nothing is committed. Your answers stay where the lines are still the same.
+
+### When an answer is filled in
+
+Vintage fills in an answer, with its reason, when the lines alone suggest one:
+
+- both sides differ only in whitespace, or one side changed nothing but whitespace. This is off for files where
+  indentation has a meaning, such as Python, YAML and Makefiles;
+- one side already has all the lines the other added, and more.
+
+It still counts as undecided until you press **Preview**.
+
+### Who approves afterwards
+
+If you only chose between existing lines, you may still approve the review. If you wrote lines yourself, someone else
+has to approve it, in this and every later revision, unless you are the only member and the policy says
+[`sole_maintainer: true`](../../reference/policy-file.md#one-maintainer). Lines a person wrote into an agent's review
+also end the lower approval count that [trust](../../explanation/earned-autonomy.md) gives it.
+
+### In an agent's review
+
+You can resolve these too. The agent's task to do the same is withdrawn. The agent has to pull the branch before it
+pushes again.
+
+## Resolve them on your machine
+
 The page ends with the Git commands for your clone. Merge the target branch, resolve the files, commit and push.
-The push becomes a new revision, which needs its approvals again. If someone had asked to land the review, it
-joins the queue once it is approved.
+This is the only way when:
+
+- one of the files that conflict cannot be shown as lines, or is hidden from you;
+- the review follows a commit and not a branch, or a branch Vintage made (`vintage/...`);
+- GitHub refuses Vintage's commit, for example because the branch is protected. The page then says why.
 
 ## Files the page does not show as lines
 
