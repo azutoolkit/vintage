@@ -1,5 +1,5 @@
-# Build stage: the same packages the CI job installs, then one release build.
-FROM crystallang/crystal:1.22.1 AS build
+# The compiler: the same packages the CI job installs. CI builds this stage and `system` with certificates of its own.
+FROM crystallang/crystal:1.22.1 AS toolchain
 # Certificates in deploy/certs become trusted (a network that re-signs HTTPS); none there changes nothing.
 RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 RUN apt-get update \
@@ -8,6 +8,9 @@ RUN apt-get update \
 # Link with lld. Crystal's symbol names hold `@`, which binutils 2.46's ld (Ubuntu 26.04) reads as symbol versions:
 # past 32767 of them the binary dies at start ("undefined symbol: environ, version ..."). lld does not.
 ENV CC="cc -fuse-ld=lld"
+
+# One release build.
+FROM toolchain AS build
 WORKDIR /app
 COPY shard.yml shard.lock* ./
 RUN shards install --production
@@ -15,8 +18,8 @@ COPY . .
 RUN mkdir -p bin && crystal build --release --no-debug src/main.cr -o bin/vintage-server \
  && crystal build --release --no-debug src/cli.cr -o bin/vintage
 
-# Runtime stage: the shared libraries the binary links against, and Git (every mirror operation runs it).
-FROM ubuntu:26.04
+# The system the server runs on: the shared libraries the binary links against, and Git (every mirror operation runs it).
+FROM ubuntu:26.04 AS system
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git tzdata libssl3t64 libyaml-0-2 libevent-2.1-7t64 libpcre2-8-0 libgc1 libxml2-16 libgmp10 zlib1g \
  && rm -rf /var/lib/apt/lists/* \
@@ -24,6 +27,10 @@ RUN apt-get update \
  && mkdir -p /data/mirrors \
  && chown -R app /data
 RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
+
+FROM system
+# GitHub links the package on ghcr.io to the repository by this label.
+LABEL org.opencontainers.image.source="https://github.com/azutoolkit/vintage"
 WORKDIR /app
 COPY --from=build /app/bin/vintage-server ./vintage-server
 # The command-line client, for `docker compose exec web vintage ...`.

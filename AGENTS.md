@@ -74,7 +74,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/cli.cr`, `src/cli/` | The `vintage` command-line client: `Cli.run` (commands and options), `Http` (the one place it talks to a server), `Render` (text output), `Workdir` (what the Git directory says) |
 | `render.yaml` | The Render Blueprint: one web service running `vintage-server all` (web and worker in one container, sharing the disk with the mirrors), PostgreSQL, Key Value (`docs/how-to/install/deploy-on-render.md`) |
 | `deploy/render-joobqui.yaml` | A second, optional Render Blueprint: the JoobQUI console on the same Redis, with a database of its own (`docs/how-to/operate/watch-the-jobs.md`) |
-| `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in both stages |
+| `Dockerfile`, `deploy/` | The image and the Compose bundle (`compose.yml`, `init-env.sh`, `.env.example`); CI boots it and, on `main`, publishes it as `ghcr.io/azutoolkit/vintage:sha-<commit>`, which `Dockerfile.render` deploys on Render without compiling. `deploy/trust-certs.sh` adds the certificates in `deploy/certs/` (git-ignored) to what the image trusts, in the stages `toolchain` and `system` |
 | `src/endpoints/<plural>/<action>_endpoint.cr` | One route each: `Vintage::Posts::CreateEndpoint` |
 | `src/requests/` | Input contracts: `Azu::Request` structs with `validate` |
 | `src/pages/` and `public/templates/` | Response pages and their Jinja templates |
