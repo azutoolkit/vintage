@@ -5,7 +5,6 @@ module Vintage
     class Merged
       # A longer file, on either side, is not taken apart.
       LIMIT = 1_048_576
-      EMPTY = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 
       getter path : String
       getter parts : Array(String | Region)
@@ -28,7 +27,7 @@ module Vintage
         return refused(file, "It is not a text file.") unless texts.all? { |text| text.valid_encoding? && !text.includes?('\0') }
 
         size = marker(texts)
-        parts = parse(mirror.merge_texts(ours.oid, base.try(&.oid) || EMPTY, theirs.oid, size), size, texts[0], texts[2])
+        parts = parse(mirror.merge_texts(texts[0], texts[1], texts[2], size), size, texts[0], texts[2])
         merged = new(file.path, parts)
         return refused(file, "Git cannot merge it line by line.") if merged.regions.empty?
         merged.number(mirror, {ours.oid, texts[0]}, {theirs.oid, texts[2]})
