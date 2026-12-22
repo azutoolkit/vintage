@@ -18,4 +18,5 @@ tmp
 *.db
 *.dwarf
 Dockerfile
+Dockerfile.render
 .dockerignore

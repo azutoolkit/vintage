@@ -81,18 +81,15 @@ jobs:
     name: Image and Compose bundle
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # the last step publishes the image
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Write the settings
         run: deploy/init-env.sh http://localhost:4000 > /dev/null
-      # Two throwaway authorities in one file, as someone behind a proxy that re-signs HTTPS would add theirs.
-      - name: Add certificates of a network of our own
-        run: |
-          for name in one two; do
-            openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -days 1 -subj "/CN=CI authority $name" \
-              -addext "basicConstraints=critical,CA:TRUE" 2>/dev/null
-          done > deploy/certs/ci.crt
-          test "$(grep -c 'BEGIN CERTIFICATE' deploy/certs/ci.crt)" = 2
       - name: Build and start
         run: docker compose -f deploy/compose.yml up -d --build
       - name: The web process answers
@@ -105,13 +102,46 @@ jobs:
           test "$(docker compose -f deploy/compose.yml ps --status running --services | grep -c -x -e web -e worker)" = 2
           docker compose -f deploy/compose.yml exec -T worker sh -c 'git --version && test -w /data/mirrors'
           docker compose -f deploy/compose.yml exec -T web sh -c 'test -w /data/mirrors'
-      - name: The image trusts the added certificates (OpenSSL's directory and the bundle Git reads)
-        run: |
-          docker compose -f deploy/compose.yml exec -T web sh -ec '
-            for cert in /usr/local/share/ca-certificates/vintage/ci-001.crt /usr/local/share/ca-certificates/vintage/ci-002.crt; do
-              openssl verify "$cert"
-              openssl verify -no-CApath -CAfile /etc/ssl/certs/ca-certificates.crt "$cert"
-            done'
       - name: Logs
         if: failure()
         run: docker compose -f deploy/compose.yml logs --no-color --tail 200
+      # The image tested above, under the name Dockerfile.render asks for. Render waits for every job of this commit
+      # before it deploys, so an image published here whose specs fail is never run.
+      - name: Publish the image (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'azutoolkit/vintage'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/azutoolkit/vintage:sha-${{ github.sha }}
+        run: |
+          # No certificate but Ubuntu's own may leave this job.
+          docker run --rm --entrypoint sh vintage:local -c 'test ! -e /usr/local/share/ca-certificates/vintage'
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag vintage:local "$IMAGE"
+          docker push "$IMAGE"
+
+  # On its own, so that these throwaway authorities never come near the image `bundle` publishes. Both stages of the
+  # Dockerfile that trust deploy/certs are built, without compiling Vintage.
+  certificates:
+    name: Certificates of your own network
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Two throwaway authorities in one file, as someone behind a proxy that re-signs HTTPS would add theirs.
+      - name: Add certificates of a network of our own
+        run: |
+          for name in one two; do
+            openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -days 1 -subj "/CN=CI authority $name" \
+              -addext "basicConstraints=critical,CA:TRUE" 2>/dev/null
+          done > deploy/certs/ci.crt
+          test "$(grep -c 'BEGIN CERTIFICATE' deploy/certs/ci.crt)" = 2
+      - name: Both stages trust them (OpenSSL's directory and the bundle Git reads)
+        run: |
+          for stage in toolchain system; do
+            docker build --target "$stage" -t "vintage-certs:$stage" .
+            docker run --rm --entrypoint sh "vintage-certs:$stage" -ec '
+              for cert in /usr/local/share/ca-certificates/vintage/ci-001.crt /usr/local/share/ca-certificates/vintage/ci-002.crt; do
+                openssl verify "$cert"
+                openssl verify -no-CApath -CAfile /etc/ssl/certs/ca-certificates.crt "$cert"
+              done'
+          done

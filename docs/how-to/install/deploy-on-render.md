@@ -51,6 +51,21 @@ Copy `VINTAGE_SECRETS_KEY` from the Environment page to somewhere safe, apart fr
 Without it the GitHub App's stored key cannot be read, and the app has to be
 [replaced](create-the-github-app.md#replace-the-app).
 
+## Deploy without compiling
+
+Optional, for a service that follows `main` of `azutoolkit/vintage`. Render compiles Vintage on each deploy, which
+takes about ten minutes. CI has already built and tested an image of the same commit and published it as
+`ghcr.io/azutoolkit/vintage:sha-<commit>`; `Dockerfile.render` makes Render download that one.
+
+1. On the service's **Settings** page, set **Dockerfile Path** to `./Dockerfile.render` and save.
+2. Keep deploying after CI passes (`autoDeployTrigger: checksPass`, as the Blueprint sets it): the image exists by then.
+
+- **A commit without an image** (from before CI published them, or one CI did not finish) cannot be deployed this
+  way: the build fails with "not found" and the running version stays. Set the path back to `./Dockerfile` to compile it.
+- **A fork** has no such images. It compiles, or changes the image's name in `Dockerfile.render` and in `ci.yml`.
+- **A Blueprint that syncs by itself** may set the path back to the one in its file. Turn its auto-sync off, or add
+  `dockerfilePath: ./Dockerfile.render` to your copy of `render.yaml`.
+
 ## What the Blueprint keeps private
 
 `render.yaml` is in a public repository and is the same for everyone: it names no account and holds no secret.

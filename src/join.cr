@@ -12,7 +12,8 @@ module Vintage
   # configuration, and `apply` fills every name the environment leaves unset (the environment always wins).
   # Then it follows the server: every `REFRESH` it asks again with `If-None-Match`, and once `CONFIRMATIONS`
   # answers in a row say the same (a changed bundle, or a refused token) the process ends, so its host starts
-  # it again with what the server says now. A revoked token therefore keeps Vintage from starting.
+  # it again with what the server says now. A revoked token therefore keeps Vintage from starting. A server that
+  # is away, or will not serve this connection, does not, when the environment names a Redis (`start_or_own`).
   #
   # Both variables are removed from the environment as soon as they are read, so no child process inherits the
   # token. It is never logged, nor is anything from the bundle.
@@ -123,16 +124,22 @@ module Vintage
     end
 
     # What `src/main.cr` does first: nothing unless a join is asked for; otherwise the first fetch, applied to
-    # *env*. A refusal or a server that stays away ends the process with one line (never the token).
+    # *env*. Without that server's answer Vintage starts on its own Redis if it has one; else, or when the token is
+    # refused or malformed, the process ends with one line (never the token).
     def self.boot(env : Env = ENV) : Join?
       return unless requested?(env)
       join = from_env(env)
-      taken = join.start(env)
+      taken = join.start_or_own(env) || return join
       Log.info { "Joined #{join.origin}: took #{taken.empty? ? "nothing (the environment sets everything)" : taken.join(", ")} from it." }
       join
     rescue ex : Invalid | Revoked | Unavailable
       STDERR.puts "vintage-server: cannot join the JoobQUI server: #{ex.message}"
       exit 1
+    end
+
+    # Whether *env* itself says where Redis is.
+    def self.own_redis?(env : Env) : Bool
+      set?(env, "REDIS_URL") || set?(env, "REDIS_HOST")
     end
 
     # The scheme, host and port of *url*: https, or http only to this host (a token must not cross a network in clear).
@@ -250,6 +257,20 @@ module Vintage
       @bundle = bundle
       Join.current = self
       apply(bundle, env)
+    end
+
+    # `start`, except that a server which is away or refuses the connection does not keep a Vintage with a Redis of
+    # its own from starting: returns nil then, and the refreshes go on asking, as if the server had given nothing.
+    # A refused token (`Revoked`) is raised all the same.
+    def start_or_own(env : Env = ENV, wait : Time::Span = WAIT,
+                     pause : Proc(Time::Span, Nil) = ->(span : Time::Span) { sleep span; nil }) : Array(String)?
+      start(env, wait, pause)
+    rescue ex : Invalid | Unavailable
+      raise ex unless Join.own_redis?(env)
+      Log.error { "Could not join the JoobQUI server: #{ex.message}. Starting with the Redis this environment sets; asking again every minute." }
+      @bundle = Bundle.new({} of String => String, nil)
+      Join.current = self
+      nil
     end
 
     # Fills every name of *bundle* that *env* does not set. A value holding a control character is skipped: no

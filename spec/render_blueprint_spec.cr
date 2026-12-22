@@ -57,4 +57,13 @@ describe "the Render Blueprints" do
     found = variables(blueprint("deploy/render-joobqui.yaml"))
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_CLIENT_IP_HEADER" }["value"].as_s.should_not be_empty
   end
+
+  it "asks for the image under the name CI publishes it, and leaves the Blueprint building from source" do
+    root = File.join(__DIR__, "..")
+    from = File.read_lines(File.join(root, "Dockerfile.render")).find!(&.starts_with?("FROM "))
+    from.should eq "FROM ghcr.io/azutoolkit/vintage:sha-${RENDER_GIT_COMMIT}"
+    File.read(File.join(root, ".github/workflows/ci.yml")).should contain "IMAGE: ghcr.io/azutoolkit/vintage:sha-${{ github.sha }}"
+    web = blueprint("render.yaml")["services"].as_a.find! { |service| service["type"].as_s == "web" }
+    web["dockerfilePath"]?.should be_nil
+  end
 end

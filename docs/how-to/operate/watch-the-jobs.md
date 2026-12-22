@@ -89,6 +89,10 @@ Vintage asks again every minute. When the console gives another connection, or r
 expired), the container ends within about a minute and a half and Render starts it again; with a refused token
 it does not start until the variable holds a working one, or both variables are removed.
 
+A console that is down, or refuses the connection, does not keep Vintage from starting while `REDIS_URL` is set on
+its service: the log says `Could not join the JoobQUI server`, and Vintage runs on that Redis. Without a `REDIS_URL`
+of its own it cannot start until the console answers.
+
 ## Things to know
 
 - **It deploys when you ask.** The service does not follow JoobQUI's every push: use **Manual Deploy** on its
