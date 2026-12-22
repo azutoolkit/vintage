@@ -110,6 +110,47 @@ describe Vintage::Join do
     expect_raises(JS::Join::Unavailable, /answered 503/) { JS.join(server).start({} of String => String, wait: 0.seconds, pause: JS.no_pause) }
   end
 
+  it "starts on its own Redis when the server refuses the connection or is away" do
+    {403, 404, 503}.each do |status|
+      server = JS::Server.new
+      server.status = status
+      env = {"REDIS_URL" => "redis://mine"}
+      JS.join(server).start_or_own(env, wait: 0.seconds, pause: JS.no_pause).should be_nil
+      env.should eq({"REDIS_URL" => "redis://mine"})
+    end
+  end
+
+  it "does not start without a Redis of its own when the server refuses or is away" do
+    server = JS::Server.new
+    {403 => JS::Join::Invalid, 503 => JS::Join::Unavailable}.each do |status, error|
+      server.status = status
+      expect_raises(error) { JS.join(server).start_or_own({"REDIS_URL" => " "}, wait: 0.seconds, pause: JS.no_pause) }
+    end
+  end
+
+  it "does not start with a revoked token, even with a Redis of its own" do
+    server = JS::Server.new
+    server.status = 401
+    expect_raises(JS::Join::Revoked) { JS.join(server).start_or_own({"REDIS_URL" => "redis://mine"}, pause: JS.no_pause) }
+  end
+
+  it "still follows a server it could not join: a revoked token ends it, and so does a bundle that gives more" do
+    {401 => "join token was refused", 200 => "settings for workers changed"}.each do |status, why|
+      server = JS::Server.new
+      server.status = 403
+      join = JS.join(server, operator: Set{"REDIS_URL"})
+      join.start_or_own({"REDIS_URL" => "redis://mine"}, pause: JS.no_pause)
+      ended = [] of String
+      on_end = ->(reason : String) { ended << reason; nil }
+      3.times { join.refresh(on_end).should be_false }
+
+      server.status = status
+      2.times { join.refresh(on_end).should be_false }
+      join.refresh(on_end).should be_true
+      ended.first.should contain why
+    end
+  end
+
   it "ends the process only after three answers in a row say the bundle changed" do
     server = JS::Server.new
     join = JS.join(server)
