@@ -70,8 +70,8 @@ shards build
 ```
 
 All three must pass. The specs need PostgreSQL and Redis; migrate the test database once with
-`azu db:migrate --env test`. `.github/workflows/ci.yml` runs the same three, then builds the image and boots
-the Docker bundle.
+`azu db:migrate --env test`. `.github/workflows/ci.yml` runs the same three; beside them it
+[simulates landing](simulate-landing.md), and builds the image and boots the Docker bundle.
 
 ## Schema changes
 
