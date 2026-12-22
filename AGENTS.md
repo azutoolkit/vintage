@@ -124,6 +124,8 @@ Read it there instead of answering from memory: these libraries change between r
 - Git runs only through `Vintage::Git::Command` (argument arrays, a clean environment, a timeout and an output cap)
   and reads only from a mirror (`Vintage::Git::Mirror`), never from the GitHub API. A branch name or commit id from
   outside passes `Git.branch?` / `Git.sha?` before it reaches Git.
+  CI and the image run a newer Git (Ubuntu 26.04's) than many machines: `VINTAGE_GIT` runs the specs with another one, and
+  a change to a Git command is tried on both, or on CI by hand (`workflow_dispatch`), before it lands.
 - Everything below `/:org` goes through `Tenancy`: the organization policy first, then `Repositories::Access` for
   the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
 - What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's

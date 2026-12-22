@@ -107,4 +107,17 @@ describe Vintage::Git::Mirror do
     head = mirror.branch("feature").not_nil!
     expect_raises(Vintage::Git::TooLarge) { mirror.diff_patch(base, head, limit: 10_000) }
   end
+
+  it "merges three texts between marker lines of the size asked for, and leaves no file behind" do
+    organization, repository, _workshop, mirror = setup
+    mirror.fetch(Vintage::Hosts.current.remote(organization, repository))
+    folders = -> { Dir.glob(File.join(Dir.tempdir, "vintage-merge*")).to_set }
+    before = folders.call
+
+    mirror.merge_texts("a\r\nours\r\nz", "a\r\nbase\r\nz", "a\r\ntheirs\r\nz", 9)
+      .should eq "a\r\n<<<<<<<<< ours\r\nours\r\n||||||||| base\r\nbase\r\n=========\r\ntheirs\r\n>>>>>>>>> theirs\r\nz"
+    mirror.merge_texts("one\n", "", "one\n", 9).should eq "one\n"
+    expect_raises(Vintage::Git::Error) { mirror.merge_texts("a\0", "b", "c", 9) }
+    (folders.call - before).should be_empty
+  end
 end

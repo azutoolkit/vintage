@@ -52,4 +52,9 @@ describe "the Render Blueprints" do
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SIGNUP" }["value"].as_s.should eq "closed"
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SAMPLES" }["value"].as_s.should eq "off"
   end
+
+  it "tells the console it is behind a proxy, without which it refuses every join token" do
+    found = variables(blueprint("deploy/render-joobqui.yaml"))
+    found.find! { |variable| variable["key"].as_s == "JOOBQUI_CLIENT_IP_HEADER" }["value"].as_s.should_not be_empty
+  end
 end

@@ -219,11 +219,17 @@ module Vintage
         git(["hash-object", "-w", "--stdin"], input: text).strip
       end
 
-      # Merges three stored texts. Where they conflict, the three versions stand between marker lines of `marker`
+      # Merges three texts, from files of a throwaway directory: `merge-file --object-id` aborts in Git 2.53. Where they conflict, the three versions stand between marker lines of `marker`
       # characters labelled `ours`, `base` and `theirs`.
       def merge_texts(ours : String, base : String, theirs : String, marker : Int32) : String
-        git(["merge-file", "-p", "--diff3", "--object-id", "--marker-size=#{marker}",
-             "-L", "ours", "-L", "base", "-L", "theirs", ours, base, theirs], allow: (0..127).to_a)
+        folder = File.tempname("vintage-merge")
+        Dir.mkdir(folder, 0o700)
+        files = {"ours" => ours, "base" => base, "theirs" => theirs}.map do |name, text|
+          File.join(folder, name).tap { |file| File.write(file, text) }
+        end
+        git(["merge-file", "-p", "--diff3", "--marker-size=#{marker}", "-L", "ours", "-L", "base", "-L", "theirs"] + files, allow: (0..127).to_a)
+      ensure
+        FileUtils.rm_rf(folder) if folder
       end
 
       # Where two stored texts differ: for each change the first line and the number of lines, old then new.
