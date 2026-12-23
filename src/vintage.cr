@@ -52,8 +52,9 @@ module Vintage
       Azu::Handler::RequestId.new,
       Session::SessionHandler(UserSession).new(Session.session),
       *dev_handlers,
-      # Logger outside Rescuer, as azu's default_handlers: it logs the status the Rescuer set (a 404, not a 200).
-      Azu::Handler::Logger.new,
+      # In place of azu's Logger, which prints query strings. Outside Rescuer, as in azu's default_handlers: it logs
+      # the status the Rescuer set (a 404, not a 200).
+      RequestLog.new,
       Azu::Handler::Rescuer.new,
       # HSTS only when this app terminates TLS itself (Azu::CONFIG.tls?); a TLS-terminating proxy must add it.
       Azu::Handler::SecurityHeaders.new(hsts: Azu::CONFIG.tls?),
