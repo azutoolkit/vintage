@@ -39,14 +39,14 @@ module Vintage
             Proofs.declare(target, before) if proof.given
             raise refused
           end
-          proved = prove(result, Proofs::Change.keep)
+          proved = prove(result)
           tasks.each { |task| Tasks.finish(task, result.revision) }
           submitted(result, "#{added(result, target, described)}. Vintage is reading the diff#{proved}.", tasks)
         else
           raise Refused.new("`answers` and `batch` need `review`: a task is answered with a new revision of its review") unless answers.empty? && batch.nil?
           chosen = repository!(repository)
-          result = Reviews::Submit.new.open(chosen, author, title, head, base, intent, why, claims)
-          proved = prove(result, proof)
+          result = Reviews::Submit.new.open(chosen, author, title, head, base, intent, why, claims, proof: proof.declaration)
+          proved = prove(result)
           submitted(result, "Opened #{result.review.label}. Vintage is reading the diff#{proved}.", [] of AgentTask)
         end
       rescue ex : Reviews::Refused
@@ -467,10 +467,9 @@ module Vintage
         "#{Address.base}/#{organization.slug}/reviews/#{review.number}"
       end
 
-      # Stores what the call said about the proof and, when the revision has been read already, starts proving it
-      # (otherwise reading it starts the proof). Part of the sentence the agent is told.
-      private def prove(result : Reviews::Submit::Result, proof : Proofs::Change) : String
-        Proofs.declare(result.review, proof.declaration) if proof.given
+      # Starts proving the revision when it has been read already (otherwise reading it starts the proof). Part of
+      # the sentence the agent is told.
+      private def prove(result : Reviews::Submit::Result) : String
         declaration = Proofs.declared(result.review) || return ""
         revision = Revision.find?(result.revision.id.not_nil!)
         Proofs.start(result.review, revision) if revision && revision.ready?

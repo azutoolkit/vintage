@@ -7,6 +7,27 @@ private record World, organization : Organization, mchen : User, jonas : User, a
   end
 end
 
+# The local host, which notes how the newest review says it proves itself each time its repository is fetched.
+private class ProofWatcher < Vintage::Hosts::Host
+  getter seen = [] of String?
+
+  def initialize(@host : Vintage::Hosts::Host)
+  end
+
+  def remote(organization : Organization, repository : Repository) : Vintage::Git::Remote
+    @seen << Review.where(repository_id: repository.id.not_nil!).order(id: :desc).first?.try(&.proof_kind)
+    @host.remote(organization, repository)
+  end
+
+  def permission(organization : Organization, repository : Repository, login : String) : Vintage::GitHub::Permission
+    @host.permission(organization, repository, login)
+  end
+
+  def speculated(repository : Repository, mirror : Vintage::Git::Mirror, sha : String) : Nil
+    @host.speculated(repository, mirror, sha)
+  end
+end
+
 private def world(repositories : Array(String)? = nil) : World
   mchen = Fixtures.user("mchen")
   jonas = Fixtures.user("jonas")
@@ -391,6 +412,19 @@ describe Vintage::Agents::Operations do
       proof: Vintage::Proofs::Change.new(true, nil))
     removed.message.should_not contain "prove"
     world.operations.feedback(submitted.number).proof.should be_nil
+  end
+
+  it "stores how a new review proves itself before its diff is read" do
+    world = world()
+    expect = Vintage::Hosts::Local::EXPECT_FILE
+    world.workshop.commit("fix", "Fix", {expect => "expect src/app.rb contains line\n"}, from: "main")
+    Vintage::Hosts.current = watcher = ProofWatcher.new(Vintage::Hosts.current)
+
+    world.operations.submit("acme/platform", "fix", "Fix the greeting",
+      proof: Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("fix", [expect])))
+
+    # A worker reads the diff while the call is still being answered. A review it finds without a proof gets none.
+    watcher.seen.first.should eq Proof::FIX
   end
 
   it "gives the agent a repair task when its proof fails" do
