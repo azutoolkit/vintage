@@ -69,9 +69,48 @@ jobs:
           if [ "$status" -ne 2 ]; then echo "vintage repos without an address should exit 2 (got $status)"; exit 1; fi
       - name: Run specs
         run: crystal spec
+
+  # Beside the specs, not after them. It has a database of its own: it empties the tables before every universe.
+  simulation:
+    name: Simulate landing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: crystallang/crystal:1.22.1
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vintage_test_db
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vintage_test_db"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CRYSTAL_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/vintage_test_db
+      REDIS_URL: redis://redis:6379/0
+      CC: cc -fuse-ld=lld # why: see the job above
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld
+      - name: Install shards
+        run: shards install
+      - name: Migrate the test database
+        run: crystal run src/main.cr -- migrate
       # docs/contributing/simulate-landing.md. The planted bug must be found, and landing as it is must keep the rules.
       - name: Simulate landing
         run: |
+          mkdir -p bin
           crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim
           status=0; LANDING_SIM_PLANTED=1 bin/landing_sim --seeds 20 --seed 1 > /dev/null || status=$?
           if [ "$status" -ne 1 ]; then echo "the planted bug was not found (exit $status)"; exit 1; fi
@@ -117,7 +156,14 @@ jobs:
           docker run --rm --entrypoint sh vintage:local -c 'test ! -e /usr/local/share/ca-certificates/vintage'
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag vintage:local "$IMAGE"
-          docker push "$IMAGE"
+          # ghcr.io answered "denied" to the package's very first push and took the second. Three tries, then the job
+          # fails: Render cannot deploy a commit that has no image.
+          for pause in 10 30 0; do
+            if docker push "$IMAGE"; then exit 0; fi
+            echo "::warning::pushing $IMAGE failed"
+            sleep "$pause"
+          done
+          exit 1
 
   # On its own, so that these throwaway authorities never come near the image `bundle` publishes. Both stages of the
   # Dockerfile that trust deploy/certs are built, without compiling Vintage.
