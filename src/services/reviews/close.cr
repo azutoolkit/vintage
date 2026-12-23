@@ -16,13 +16,14 @@ module Vintage
         nil
       end
 
-      # Closes the review. Whatever it had in the landing queue leaves it.
+      # Closes the review. Whatever it had in the landing queue leaves it, and its agents have nothing left to do.
       def self.run(review : Review, by : String) : Nil
         return unless review.open?
         leave_queue(review, by)
         Review.where(id: review.id.not_nil!).update_all(status: Review::CLOSED, closed_at: Time.utc, closed_by: by, updated_at: Time.utc)
         review.status = Review::CLOSED
         review.closed_by = by
+        Agents::Tasks.retire(review, by)
         Live.review(review, "review")
       end
 
@@ -43,6 +44,7 @@ module Vintage
         Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, closed_at: Time.utc, closed_by: by, updated_at: Time.utc)
         review.status = Review::LANDED
         review.closed_by = by
+        Agents::Tasks.retire(review, by)
         Repository.find?(review.repository_id).try do |repository|
           Landing::Feed.add(repository, "merged", "#{review.label} was merged on GitHub by #{by}, outside Vintage.", review)
         end

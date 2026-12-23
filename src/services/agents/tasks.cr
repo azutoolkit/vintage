@@ -144,6 +144,13 @@ module Vintage
         tell(task)
       end
 
+      # The review ended (closed or landed), so it takes no more revisions: every agent's unfinished work on it is
+      # taken back, reviews that were asked for included. Opening the review again does not hand it out again.
+      def self.retire(review : Review, by : String) : Nil
+        AgentTask.where(review_id: review.id.not_nil!, state: [AgentTask::QUEUED, AgentTask::CLAIMED]).order(id: :asc).all
+          .each { |task| withdraw(task, by) }
+      end
+
       # The agent answered, usually with a new revision.
       def self.finish(task : AgentTask, revision : Revision? = nil) : Nil
         return unless task.live?
