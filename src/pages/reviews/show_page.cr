@@ -206,8 +206,14 @@ module Vintage
       when AgentTask::QUEUED  then waiting(agent, absence).sub("pick this up", "repair it").sub("picks this up", "repairs it")
       when AgentTask::CLAIMED then task.progress.presence || "#{agent} is repairing it."
       when AgentTask::DONE    then "#{agent} answered with a new revision."
-      else                         "#{agent} could not repair it: #{task.failure.presence || "no reason given"}."
+      else                         gave_up(task, "#{agent} could not repair it")
       end
+    end
+
+    # Why a task ended without an answer: what the agent said, or who took it back.
+    private def gave_up(task : AgentTask, words : String) : String
+      failure = task.failure.presence || "no reason given"
+      failure.starts_with?("Withdrawn by") ? failure : "#{words}: #{failure}."
     end
 
     # What the page script needs to keep itself current: where to listen, and which revisions it shows.
@@ -352,9 +358,7 @@ module Vintage
              when AgentTask::QUEUED  then waiting(agent, absent)
              when AgentTask::CLAIMED then task.progress.presence || "#{agent} is working on it."
              when AgentTask::DONE    then revision ? "#{agent} answered with #{revision.label}." : "#{agent} answered."
-             else
-               failure = task.failure.presence || "no reason given"
-               failure.starts_with?("Withdrawn by") ? failure : "#{agent} could not do it: #{failure}."
+             else                         gave_up(task, "#{agent} could not do it")
              end
       {
         "state"   => task.state,

@@ -342,6 +342,25 @@ describe Vintage::Landing::Orchestrator do
     yard.git(["show", "main:src/app.rb"]).should contain "line seis"
   end
 
+  it "takes back what the agent was still asked when its review lands" do
+    yard = yard()
+    agent, _token = Fixtures.agent(yard.organization, yard.ana)
+    operations = Vintage::Agents::Operations.new(agent)
+    yard.workshop.commit("six", "Six in words", {"src/app.rb" => app(6, "line six")}, from: "main")
+    operations.submit("acme/platform", "six", "Six in words")
+    review = Review.find_by!(number: 1)
+    revision = Vintage::Landing::Queue.target(review).not_nil!
+    thread = Vintage::Threads::Open.new.call(review, revision, Fixtures.author(yard.ana), "Why not seven?", instruct: true)
+    approve(yard, review)
+    request(yard, review)
+
+    status(review).should eq Review::LANDED
+    task = AgentTask.find_by!(thread_id: thread.id.not_nil!)
+    task.state.should eq AgentTask::FAILED
+    task.failure.should eq "Withdrawn by @ben."
+    operations.work.task.should be_nil
+  end
+
   it "asks an agent to repair a review three times at most, one repair at a time, and never a person" do
     yard = yard(ci: false)
     agent, _token = Fixtures.agent(yard.organization, yard.ana)

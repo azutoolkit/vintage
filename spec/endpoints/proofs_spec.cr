@@ -75,4 +75,22 @@ describe "proofs on the pages" do
     told.first.line.should eq "v1 of V-1 was not proved: Fix the greeting. The tests pass without the change, so they do not show what it fixes."
     Web.get(Web.signed_in_as(scene.ana), "/acme/for-you").body.should contain "Not proved"
   end
+
+  it "says who took the agent's repair back when the review was closed" do
+    scene = scene()
+    agent, _token = Fixtures.agent(scene.organization, scene.ana)
+    # The test passes on main already, so the proof fails and the agent is asked to repair it.
+    scene.workshop.commit("main", "Fixed already", {"src/greet.rb" => "puts \"hello\"\n"})
+    scene.workshop.commit("fix", "Test", {EXPECT => "expect src/greet.rb contains hello\n"}, from: "main")
+    Vintage::Agents::Operations.new(agent).submit("acme/platform", "fix", "Fix the greeting",
+      proof: Vintage::Proofs::Change.new(true, Vintage::Proofs.declaration("fix", [EXPECT])))
+    ben = Web.signed_in_as(scene.ben)
+    Web.get(ben, "/acme/reviews/1").body.should contain "repairs it when it connects"
+
+    Web.post(ben, "/acme/reviews/1/close").status_code.should eq 303
+
+    page = Web.get(ben, "/acme/reviews/1").body
+    page.should contain "Withdrawn by @ben."
+    page.should_not contain "could not repair it"
+  end
 end

@@ -139,6 +139,7 @@ module Vintage
         return unless review = Review.find?(entry.review_id)
         Review.where(id: review.id.not_nil!).update_all(status: Review::LANDED, updated_at: Time.utc)
         review.status = Review::LANDED
+        Agents::Tasks.retire(review, entry.requested_by)
         @mirror.pin("landed-#{entry.id}", sha)
         Feed.add(@repository, "landed", "#{review.label} landed on #{@repository.default_branch} as #{short(sha)}.", review)
         Live.review(review, "landing")
