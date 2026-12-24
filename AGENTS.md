@@ -204,7 +204,9 @@ Read it there instead of answering from memory: these libraries change between r
 - GitHub is written to only through `Vintage::GitHub::Api` (the fake in `spec/support/fake_github.cr` implements every
   method), and a pull request only by `PullRequests::Publish`, for a repository whose `pull_requests` switch is on.
   It is triggered by `Live.review` (kinds in `PullRequests::KINDS`), is safe to repeat (it compares a digest of what
-  the pull request should say) and announces itself with the kind `pull`, which never triggers it again. `Adopt`
+  the pull request should say) and announces itself with the kind `pull`, which never triggers it again. Of the updates
+  that come during a write one waits and the others are dropped, so the one that waits gives back its lock (`WAITING`)
+  before it reads the review, never after. `Adopt`
   never takes a pull request the app opened, one from a fork, or one from a `vintage/` branch. A review ends
   through `Reviews::Close` (closed, reopened, merged elsewhere), never by setting its status.
 - A page endpoint includes `Authentication` (or `Tenancy`) and asks for the CSRF field with `csrf_tag` before it

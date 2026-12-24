@@ -6,11 +6,15 @@ module Vintage
     # and the `vintage/review` commit status current, and closes it when the review lands or is closed.
     # It works out what the pull request should say and calls GitHub only when that changed.
     class Publish
+      # The writer's lock of a review, and that of the one update that waits to write next.
       LOCK            = 7_142_000_000_000_i64
-      DESCRIPTION_MAX =                   140
-      ERROR_MAX       =                   300
+      WAITING         = 7_144_000_000_000_i64
+      WAIT            = 20.seconds
+      PAUSE           = 250.milliseconds
+      DESCRIPTION_MAX = 140
+      ERROR_MAX       = 300
 
-      # Another process is writing this review's pull request right now: try again shortly.
+      # Another process is writing this review's pull request and does not finish: try again later.
       class Busy < Exception
       end
 
@@ -21,19 +25,41 @@ module Vintage
         end
       end
 
-      def initialize(@api : GitHub::Api = GitHub.api, @host : Hosts::Host = Hosts.current)
+      def initialize(@api : GitHub::Api = GitHub.api, @host : Hosts::Host = Hosts.current,
+                     @wait : Time::Span = WAIT)
       end
 
+      # Writes when nobody else writes this review's pull request. Of the updates that come meanwhile one waits,
+      # and the others leave their change to it: it reads the review only after it gave up its place.
       def run(review_id : Int64) : Nil
         VintageDB.exec_query do |connection|
-          key = LOCK + review_id
-          raise Busy.new("The pull request of review #{review_id} is being written") unless connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool)
+          next unless turn?(connection, review_id)
           begin
             Review.find?(review_id).try { |review| step(review) }
           ensure
-            connection.exec("SELECT pg_advisory_unlock($1)", key)
+            Landing::Orchestrator.unlock(connection, LOCK + review_id)
           end
         end
+      end
+
+      # Takes the writer's lock, after the write under way if there is one. False when another update already waits.
+      private def turn?(connection : ::DB::Connection, review_id : Int64) : Bool
+        return true if lock?(connection, LOCK + review_id)
+        return false unless lock?(connection, WAITING + review_id)
+        begin
+          started = Time.instant
+          until lock?(connection, LOCK + review_id)
+            raise Busy.new("The pull request of review #{review_id} is being written") if started.elapsed > @wait
+            sleep PAUSE
+          end
+          true
+        ensure
+          Landing::Orchestrator.unlock(connection, WAITING + review_id)
+        end
+      end
+
+      private def lock?(connection : ::DB::Connection, key : Int64) : Bool
+        connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool)
       end
 
       private def step(review : Review) : Nil
