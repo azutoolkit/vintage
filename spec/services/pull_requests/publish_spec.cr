@@ -41,6 +41,53 @@ private def approve(yard : Yard, review : Review) : Nil
   Vintage::Reviews::Approve.give(review, Vintage::Landing::Queue.target(review).not_nil!, yard.ben)
 end
 
+# Holds this review's locks on a connection of its own, as another process would. The keys are the block's to release.
+private def locked(*keys : Int64, &) : Nil
+  DB.connect(ENV["DATABASE_URL"]) do |other|
+    keys.each { |key| other.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool).should be_true }
+    yield ->(key : Int64) { other.query_one("SELECT pg_advisory_unlock($1)", key, as: Bool).should be_true }
+  end
+end
+
+private def writer(review : Review) : Int64
+  Vintage::PullRequests::Publish::LOCK + review.id.not_nil!
+end
+
+private def waiter(review : Review) : Int64
+  Vintage::PullRequests::Publish::WAITING + review.id.not_nil!
+end
+
+private def free!(review : Review) : Nil
+  locked(writer(review), waiter(review)) { }
+end
+
+# Looks without taking the lock, which would get in the way of the write being watched.
+private def held?(key : Int64) : Bool
+  VintageDB.exec_query do |connection|
+    connection.query_one("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted AND " \
+                         "((classid::bigint << 32) | objid::bigint) = $1 AND " \
+                         "database = (SELECT oid FROM pg_database WHERE datname = current_database()))", key, as: Bool)
+  end
+end
+
+# Runs a write in the background until it waits for its turn; gives what it ended with.
+private def waiting(review : Review, limit : Time::Span = 20.seconds) : Channel(Exception?)
+  done = Channel(Exception?).new(1)
+  spawn do
+    Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current, limit).run(review.id.not_nil!)
+    done.send(nil)
+  rescue ex
+    done.send(ex)
+  end
+  100.times { held?(waiter(review)) ? break : sleep(20.milliseconds) }
+  held?(waiter(review)).should be_true
+  done
+end
+
+private def rename(review : Review, title : String) : Nil
+  Review.where(id: review.id.not_nil!).update_all(title: title)
+end
+
 describe Vintage::PullRequests::Publish do
   it "opens a pull request for a new review, with its intent, a status block and a pending status" do
     yard = yard()
@@ -266,5 +313,69 @@ describe Vintage::PullRequests::Publish do
     Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
     fresh(review).pull_number.should be_nil
     github.calls.should be_empty
+  end
+
+  # Seen on 2026-12-23: updates that came together failed on each other and three of them were on their last retry.
+  describe "when updates of one review come together" do
+    it "waits for the write under way, and writes what the review says by then" do
+      review = opened(yard())
+      locked(writer(review)) do |release|
+        done = waiting(review)
+        rename(review, "Greet everyone")
+        release.call(writer(review))
+        done.receive.should be_nil
+      end
+
+      github.pulls["acme/platform"].first.title.should eq "Greet everyone"
+      free!(review)
+    end
+
+    it "leaves the write to the update that already waits" do
+      review = opened(yard())
+      rename(review, "Greet everyone")
+      calls = github.calls.size
+      locked(writer(review), waiter(review)) do
+        Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+      end
+
+      github.calls.size.should eq calls
+      free!(review)
+    end
+
+    it "gives up its place before it reads the review, so that a later change is not left to it" do
+      review = opened(yard())
+      rename(review, "Greet everyone")
+      seen = nil
+      github.on_update = -> { seen = {held?(writer(review)), held?(waiter(review))} }
+      Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+      seen.should eq({true, false})
+
+      rename(review, "Greet all")
+      seen = nil
+      locked(writer(review)) do |release|
+        done = waiting(review)
+        release.call(writer(review))
+        done.receive.should be_nil
+      end
+      seen.should eq({true, false})
+    end
+
+    it "is tried again later when the write under way does not end" do
+      review = opened(yard())
+      locked(writer(review)) do
+        waiting(review, 600.milliseconds).receive.should be_a Vintage::PullRequests::Publish::Busy
+      end
+      free!(review)
+    end
+
+    it "keeps no lock when GitHub refuses" do
+      review = opened(yard())
+      rename(review, "Greet everyone")
+      github.failure = Vintage::GitHub::Error.new(502, "GitHub answered 502")
+      expect_raises(Vintage::GitHub::Error) do
+        Vintage::PullRequests::Publish.new(github, Vintage::Hosts.current).run(review.id.not_nil!)
+      end
+      free!(review)
+    end
   end
 end

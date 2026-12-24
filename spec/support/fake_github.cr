@@ -23,6 +23,8 @@ class FakeGitHub < Vintage::GitHub::Api
   getter calls = [] of String
   property registration : Vintage::GitHub::AppRegistration?
   property failure : Vintage::GitHub::Error?
+  # Called while a pull request is being written.
+  property on_update : Proc(Nil)?
 
   @next_id = 1000_i64
 
@@ -132,6 +134,7 @@ class FakeGitHub < Vintage::GitHub::Api
   def update_pull(token : String, full_name : String, number : Int32, title : String? = nil, body : String? = nil,
                   state : String? = nil) : Vintage::GitHub::PullRequest
     record "update_pull #{full_name}##{number}"
+    on_update.try(&.call)
     pull(token, full_name, number)
     change_pull(full_name, number) { |pull| pull.copy_with(title: title || pull.title, body: body || pull.body, state: state || pull.state) }
   end

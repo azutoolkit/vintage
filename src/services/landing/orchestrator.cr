@@ -38,7 +38,7 @@ module Vintage
       def self.unlock(connection : ::DB::Connection, key : Int64) : Nil
         connection.exec("SELECT pg_advisory_unlock($1)", key)
       rescue ex
-        Log.warn { "landing: lock #{key} could not be released (#{ex.message}); its connection is closed" }
+        Log.warn { "lock #{key} could not be released (#{ex.message}); its connection is closed" }
         connection.close
       end
 
