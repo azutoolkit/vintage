@@ -1,6 +1,6 @@
 module Vintage
-  # The Insights page: how long changes take, why landings stop and which teams are waited on. Read-only, from
-  # rows Vintage keeps anyway. `Insights.for` loads them; `Report.build` only computes, so specs can give it rows.
+  # The Insights page: how CI does, how long changes take, why landings stop and which teams are waited on. Read-only,
+  # from rows Vintage keeps anyway. `Insights.for` loads them; `Report.build` only computes, so specs can give it rows.
   module Insights
     DAYS  = [7, 30, 90]
     LIMIT = 2000
@@ -58,12 +58,13 @@ module Vintage
       end
     end
 
-    record Report, window : Window, flows : Array(Flow), landings : Landings, waits : Array(Wait)
+    record Report, window : Window, flows : Array(Flow), landings : Landings, waits : Array(Wait), ci : CI::Summary
 
     # The rows a report is computed from. `open_reviews` are those open now, whenever they were opened.
     record Data, repositories : Array(Repository), reviews : Array(Review), open_reviews : Array(Review),
       linked : Array(Review), revisions : Array(Revision), approvals : Array(Approval), entries : Array(LandingEntry),
-      teams : Policy::Teams, supervisors : Hash(Int64, Int64), capped : Set(Int64), proved : Set(Int64) = Set(Int64).new
+      teams : Policy::Teams, supervisors : Hash(Int64, Int64), capped : Set(Int64), proved : Set(Int64) = Set(Int64).new,
+      attempts : Array(CI::Attempt) = [] of CI::Attempt
 
     def self.for(organization : Organization, repositories : Array(Repository), window : Window) : Report
       Report.build(load(organization, repositories, window), window)
@@ -94,7 +95,7 @@ module Vintage
       landed = entries.select { |entry| entry.state == LandingEntry::LANDED }.map(&.revision_id)
       proved = landed.empty? ? Set(Int64).new : Proof.where(revision_id: landed, state: Proof::PROVED).all.map(&.revision_id).to_set
       Data.new(repositories, reviews, open_reviews, linked, revisions, approvals, entries,
-        Policy::Teams.for(organization), Agents::Registry.supervisors(all + linked), capped, proved)
+        Policy::Teams.for(organization), Agents::Registry.supervisors(all + linked), capped, proved, CI.load(repositories, window))
     end
 
     struct Report
@@ -116,7 +117,7 @@ module Vintage
       end
 
       def report : Report
-        Report.new(@window, flows, landings, waits)
+        Report.new(@window, flows, landings, waits, CI::Builder.new(@data.repositories, @data.attempts, @window).summary)
       end
 
       private def flows : Array(Flow)

@@ -107,7 +107,8 @@ module Vintage
           finished = run["status"]?.try(&.as_s?) == "completed"
           conclusion = run["conclusion"]?.try(&.as_s?) || ""
           state = finished ? (conclusion.in?("success", "neutral", "skipped") ? "passed" : "failed") : "pending"
-          CommitCheck.new(run["name"].as_s, state, state == "failed" ? "GitHub reported: #{conclusion}" : nil)
+          CommitCheck.new(run["name"].as_s, state, state == "failed" ? "GitHub reported: #{conclusion}" : nil,
+            FinishedRun.from_json(run))
         end
         statuses = request("GET", "#{commit}/status", token)["statuses"]?.try(&.as_a?) || [] of JSON::Any
         runs + statuses.map do |status|

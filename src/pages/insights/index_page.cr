@@ -18,6 +18,7 @@ module Vintage
         "flows"    => @report.flows.map { |flow| flow(flow) },
         "capped"   => @report.flows.any?(&.capped),
         "landings" => landings(@report.landings),
+        "ci"       => Insights::CiPart.new(@report.ci, window.days, @organization, @repo.empty?).data,
         "waits"    => @report.waits.map { |wait| wait(wait, longest) },
       })
     end

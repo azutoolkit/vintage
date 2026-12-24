@@ -63,8 +63,30 @@ module Vintage
     end
 
     # What CI says about one commit: a check run or a commit status, in Vintage's words
-    # (`passed`, `failed`, `pending`).
-    record CommitCheck, name : String, state : String, summary : String? = nil
+    # (`passed`, `failed`, `pending`). `run` is the check run itself once it finished; a commit status has none.
+    record CommitCheck, name : String, state : String, summary : String? = nil, run : FinishedRun? = nil
+
+    # A check run that finished, as GitHub's API answers and its `check_run` webhook describe it.
+    record FinishedRun, id : Int64, suite_id : Int64?, name : String, conclusion : String, started_at : Time,
+      finished_at : Time do
+      # Nil for a run that is still going on, or one without the times to measure it by.
+      def self.from_json(data : JSON::Any) : FinishedRun?
+        return unless data["status"]?.try(&.as_s?) == "completed"
+        id = data["id"]?.try(&.as_i64?)
+        name = data["name"]?.try(&.as_s?)
+        conclusion = data["conclusion"]?.try(&.as_s?)
+        started_at = time(data["started_at"]?)
+        finished_at = time(data["completed_at"]?)
+        return unless id && name && conclusion && started_at && finished_at
+        new(id, data.dig?("check_suite", "id").try(&.as_i64?), name, conclusion, started_at, finished_at)
+      end
+
+      private def self.time(value : JSON::Any?) : Time?
+        value.try(&.as_s?).try { |text| Time.parse_rfc3339(text).to_utc }
+      rescue Time::Format::Error
+        nil
+      end
+    end
 
     enum Permission
       None

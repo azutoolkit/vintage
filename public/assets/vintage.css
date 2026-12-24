@@ -24,6 +24,7 @@
   --bad: #f5828a; --bad-bg: rgba(245, 130, 138, .11);
   --agent: #b7a3ff; --agent-bg: rgba(183, 163, 255, .12);
   --reach: #6cb6ff; --reach-bg: rgba(108, 182, 255, .1);
+  --mark: #6f7680;
   --scrim: rgba(4, 5, 6, .66);
   --bar: rgba(17, 19, 22, .8);
   --shade: 0 1px 0 rgba(255, 255, 255, .03) inset;
@@ -49,7 +50,7 @@
     --bad: #b0222e; --bad-bg: rgba(176, 34, 46, .07);
     --agent: #5a3fcf; --agent-bg: rgba(90, 63, 207, .08);
     --reach: #1b5fa6; --reach-bg: rgba(27, 95, 166, .07);
-    --scrim: rgba(23, 24, 27, .32);
+    --mark: #858b94; --scrim: rgba(23, 24, 27, .32);
     --bar: rgba(255, 255, 255, .85);
     --shade: 0 1px 2px rgba(20, 22, 26, .05);
     --float: 0 16px 40px rgba(20, 22, 26, .14), 0 2px 6px rgba(20, 22, 26, .06);
@@ -73,7 +74,7 @@
   --bad: #b0222e; --bad-bg: rgba(176, 34, 46, .07);
   --agent: #5a3fcf; --agent-bg: rgba(90, 63, 207, .08);
   --reach: #1b5fa6; --reach-bg: rgba(27, 95, 166, .07);
-  --scrim: rgba(23, 24, 27, .32);
+  --mark: #858b94; --scrim: rgba(23, 24, 27, .32);
   --bar: rgba(255, 255, 255, .85);
   --shade: 0 1px 2px rgba(20, 22, 26, .05);
   --float: 0 16px 40px rgba(20, 22, 26, .14), 0 2px 6px rgba(20, 22, 26, .06);
@@ -674,6 +675,40 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .ins-totals { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0 20px 14px; }
 .ins-bar { display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; flex: none; }
 .ins-bar i { display: block; height: 100%; background: var(--muted); }
+/* CI on the Insights page. Passed is grey and only failed has a colour: this red and green look alike to many people. */
+.ci-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 0; padding: 4px 20px 18px; }
+.ci-figures dd { margin: 0; }
+.ci-value { font-size: 24px; line-height: 1.35; font-weight: 600; letter-spacing: -.02em; }
+.ci-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 16px 20px 8px; border-top: 1px solid var(--line); }
+.ci-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 8px; }
+.ci-legend { display: inline-flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.ci-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ci-key { width: 10px; height: 10px; border-radius: 2px; }
+.ci-key.passed { background: var(--mark); } .ci-key.failed { background: var(--bad); }
+.ci-key.median, .ci-key.p90 { width: 14px; height: 2px; border-radius: 1px; background: var(--text); } .ci-key.p90 { background: var(--mark); }
+.ci-chart svg { display: block; width: calc(100% - 58px); margin: 0 12px 0 46px; overflow: visible; }
+.ci-chart text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.ci-grid { stroke: var(--line-2); stroke-width: 1; shape-rendering: crispEdges; }
+.ci-passed { fill: var(--mark); } .ci-failed { fill: var(--bad); }
+.ci-median, .ci-p90 { stroke: var(--text); stroke-width: 2; stroke-linecap: round; } .ci-p90 { stroke: var(--mark); }
+.ci-dot, .ci-dot-p90 { fill: var(--text); stroke: var(--surface); stroke-width: 2; } .ci-dot-p90 { fill: var(--mark); }
+.ci-hit { fill: transparent; }
+.ci-slot:hover .ci-hit { fill: var(--line); }
+.ci-chart .ci-says { visibility: hidden; fill: var(--text); }
+.ci-slot:hover .ci-says { visibility: visible; }
+.ci-table { padding: 4px 20px 14px; }
+.ci-worst { margin: 0; padding: 14px 20px 10px; border-top: 1px solid var(--line); font-size: inherit; }
+.ci-table summary { width: max-content; font-size: 12px; color: var(--muted); cursor: pointer; }
+.ci-table summary:hover { color: var(--text); }
+.ci-scroll { max-height: 320px; margin-top: 8px; overflow: auto; }
+.ci-table table { width: 100%; max-width: 640px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ci-table th, .ci-table td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
+.ci-table thead th { font-size: 12px; color: var(--muted); }
+.ci-table tr > :first-child { text-align: left; white-space: nowrap; }
+@media (max-width: 820px) {
+  .ci-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ci-charts { grid-template-columns: minmax(0, 1fr); }
+}
 .bar-0 { width: 0; } .bar-1 { width: 10%; } .bar-2 { width: 20%; } .bar-3 { width: 30%; } .bar-4 { width: 40%; }
 .bar-5 { width: 50%; } .bar-6 { width: 60%; } .bar-7 { width: 70%; } .bar-8 { width: 80%; } .bar-9 { width: 90%; } .bar-10 { width: 100%; }
 .nav .count.new { color: var(--text); font-weight: 600; }

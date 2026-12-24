@@ -1,0 +1,66 @@
+<section class="panel" aria-labelledby="ci-title">
+  <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="ci-title">Continuous integration</h2><span class="muted">What CI said about each push, the first time it ran. Days are UTC.</span></div></div>
+  {% if ci.any %}
+  <dl class="ci-figures">
+    {% for f in ci.figures %}
+    <div><dt class="cap">{{ f.label }}</dt><dd class="ci-value">{{ f.value }}</dd><dd class="muted">{{ f.note }}</dd>{% if f.change != "" %}<dd class="muted">{{ f.change }}</dd>{% endif %}</div>
+    {% endfor %}
+  </dl>
+  <div class="ci-charts">
+    <figure class="ci-chart">
+      <figcaption><span class="strong">Results per {% if ci.by_week %}week{% else %}day{% endif %}</span><span class="ci-legend"><span><i class="ci-key passed"></i>Passed</span><span><i class="ci-key failed"></i>Failed</span></span></figcaption>
+      <svg height="{{ ci.height }}" role="img" aria-label="Pushes that passed and failed CI, per {% if ci.by_week %}week{% else %}day{% endif %}. The numbers are in the table below.">
+        {% for tick in ci.results.ticks %}<line class="ci-grid" x1="0" x2="100%" y1="{{ tick.y }}" y2="{{ tick.y }}"/><text x="-8" y="{{ tick.y }}" dy="4" text-anchor="end">{{ tick.label }}</text>{% endfor %}
+        {% for s in ci.results.slots %}
+        <g class="ci-slot"><rect class="ci-hit" x="{{ s.left }}" y="0" width="{{ s.width }}" height="{{ ci.base }}"/>
+          {% if s.failed.any %}<rect class="ci-failed" x="{{ s.x }}" y="{{ s.failed.y }}" width="{{ ci.results.thick }}" height="{{ s.failed.height }}" rx="1" transform="translate(-{{ ci.results.half }} 0)"/>{% endif %}
+          {% if s.passed.any %}<rect class="ci-passed" x="{{ s.x }}" y="{{ s.passed.y }}" width="{{ ci.results.thick }}" height="{{ s.passed.height }}" rx="1" transform="translate(-{{ ci.results.half }} 0)"/>{% endif %}
+          {% if s.label != "" %}<text x="{{ s.x }}" y="{{ ci.height }}" dy="-6" text-anchor="middle">{{ s.label }}</text>{% endif %}
+          <text class="ci-says" x="100%" y="12" text-anchor="end">{{ s.says }}</text></g>
+        {% endfor %}
+      </svg>
+    </figure>
+    <figure class="ci-chart">
+      <figcaption><span class="strong">Time to a result per {% if ci.by_week %}week{% else %}day{% endif %}</span><span class="ci-legend"><span><i class="ci-key median"></i>Median</span><span><i class="ci-key p90"></i>90% within</span></span></figcaption>
+      <svg height="{{ ci.height }}" role="img" aria-label="Median and 90th percentile of the time CI took, per {% if ci.by_week %}week{% else %}day{% endif %}. The numbers are in the table below.">
+        {% for tick in ci.times.ticks %}<line class="ci-grid" x1="0" x2="100%" y1="{{ tick.y }}" y2="{{ tick.y }}"/><text x="-8" y="{{ tick.y }}" dy="4" text-anchor="end">{{ tick.label }}</text>{% endfor %}
+        {% for s in ci.times.slots %}{% if s.next != "" %}<line class="ci-p90" x1="{{ s.x }}" y1="{{ s.p90 }}" x2="{{ s.next }}" y2="{{ s.next_p90 }}"/><line class="ci-median" x1="{{ s.x }}" y1="{{ s.median }}" x2="{{ s.next }}" y2="{{ s.next_median }}"/>{% endif %}{% endfor %}
+        {% for s in ci.times.slots %}
+        <g class="ci-slot"><rect class="ci-hit" x="{{ s.left }}" y="0" width="{{ s.width }}" height="{{ ci.base }}"/>
+          {% if s.any %}<circle class="ci-dot-p90" cx="{{ s.x }}" cy="{{ s.p90 }}" r="4"/><circle class="ci-dot" cx="{{ s.x }}" cy="{{ s.median }}" r="4"/>{% endif %}
+          {% if s.label != "" %}<text x="{{ s.x }}" y="{{ ci.height }}" dy="-6" text-anchor="middle">{{ s.label }}</text>{% endif %}
+          <text class="ci-says" x="100%" y="12" text-anchor="end">{{ s.says }}</text></g>
+        {% endfor %}
+      </svg>
+    </figure>
+  </div>
+  <details class="ci-table">
+    <summary>Show as a table</summary>
+    <div class="ci-scroll" tabindex="0" role="region" aria-label="CI by {% if ci.by_week %}week{% else %}day{% endif %}">
+    <table>
+      <thead><tr><th scope="col">{% if ci.by_week %}Week{% else %}Day{% endif %}</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Median time</th><th scope="col">90% within</th></tr></thead>
+      <tbody>{% for r in ci.rows %}<tr><th scope="row">{{ r.day }}</th><td>{{ r.passed }}</td><td>{{ r.failed }}</td><td>{{ r.median }}</td><td>{{ r.p90 }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+  </details>
+  {% if ci.suspects | length > 0 %}
+  <h3 class="strong ci-worst">Where to look first: the checks that failed most</h3>
+  <div class="list-head wide-only" aria-hidden="true"><span class="grow">Check</span><span class="w-140">Failed</span><span class="w-120">Flaky</span><span class="w-120">Median time</span></div>
+  <div class="list">
+    {% for c in ci.suspects %}
+    <div class="item ins-row" data-row>
+      <span class="grow"><span class="strong">{{ c.name }}</span>{% if c.repository != "" %} <a class="mono muted" href="{{ c.href }}">{{ c.repository }}</a>{% endif %}</span>
+      <span class="w-140"><span class="ins-label">Failed </span>{{ c.failed }} of {{ c.runs }} <span class="muted">({{ c.share }}%)</span></span>
+      <span class="w-120"><span class="ins-label">Flaky </span>{% if c.flaky > 0 %}{{ c.flaky }} {% if c.flaky == 1 %}commit{% else %}commits{% endif %}{% else %}<span class="muted">No</span>{% endif %}</span>
+      <span class="w-120"><span class="ins-label">Median time </span>{{ c.median }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted ins-foot">No check failed in this period.</p>
+  {% endif %}
+  {% if ci.capped %}<p class="muted ins-foot">Only the latest 100,000 check runs are counted.</p>{% endif %}
+  {% else %}
+  <div class="empty"><p class="lead">CI finished nothing in this period.</p></div>
+  {% endif %}
+</section>
