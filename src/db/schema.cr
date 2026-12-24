@@ -128,6 +128,23 @@ VintageDB = Azu::CQL.schema :vintage_db do
     foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
   end
 
+  table :check_runs do
+    primary :id, Int64
+    bigint :repository_id
+    bigint :github_id
+    bigint :suite_id, null: true
+    text :sha
+    text :branch, default: "''::character varying"
+    text :name
+    text :conclusion
+    timestamp :started_at
+    timestamp :finished_at
+    timestamps
+    index [:repository_id, :started_at], name: "idx_check_runs_repository_started"
+    index [:repository_id, :github_id], unique: true, name: "uq_check_runs_run"
+    foreign_key [:repository_id], references: :repositories, references_columns: [:id], on_delete: :cascade
+  end
+
   table :checks do
     primary :id, Int64
     bigint :repository_id

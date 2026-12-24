@@ -110,6 +110,9 @@ module Vintage
         return WebhookDelivery::IGNORED unless sha && name && sha.matches?(Git::SHA)
 
         Landing::Checks.record(repository, sha, name, state, summary)
+        if finished = run.try { |found| GitHub::FinishedRun.from_json(found) }
+          Insights::CheckRuns.keep(repository, sha, run.try(&.dig?("check_suite", "head_branch")).try(&.as_s?) || "", finished)
+        end
         Landing::Health.noticed(repository, sha, name) if state == Check::FAILED
         Live.landing(repository)
         Background.land(repository.id.not_nil!) if LandingBatch.where(repository_id: repository.id.not_nil!, tip_sha: sha, state: LandingBatch::TESTING).exists?

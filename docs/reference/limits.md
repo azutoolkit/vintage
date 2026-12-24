@@ -58,6 +58,9 @@ description: Every size, count and time limit in Vintage, in one place.
 | --- | --- |
 | Periods | The last 7, 30 or 90 days |
 | Reviews counted per repository | The latest 2,000 opened in the period; the page says when there were more |
+| Check runs counted | The latest 100,000 of the period and the one before it; the page says when there were more |
+| Checks listed under Continuous integration | The 5 that failed most |
+| Default branch counted as failing | Until the check passes; 7 days when it never reports again |
 
 ## Policy
 

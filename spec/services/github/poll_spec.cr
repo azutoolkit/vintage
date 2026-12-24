@@ -57,6 +57,28 @@ describe Vintage::GitHub::Poll do
     poll.should eq 0
   end
 
+  it "keeps the runs of a commit under test for the Insights page, under the branch CI ran on" do
+    yard = yard()
+    review = opened(yard)
+    Vintage::Reviews::Approve.give(review, Vintage::Landing::Queue.target(review).not_nil!, yard.ben)
+    Vintage::Landing::Queue.request(yard.organization, Review.find!(review.id.not_nil!), yard.repository, "ben")
+    Vintage::Background.land(yard.repository.id.not_nil!)
+    batch = LandingBatch.find_by!(repository_id: yard.repository.id.not_nil!, state: LandingBatch::TESTING)
+    at = Time.utc(2026, 12, 19, 10, 0, 0)
+    ran = ->(id : Int64, conclusion : String) { Vintage::GitHub::FinishedRun.new(id, 7_i64, "ci", conclusion, at, at + 3.minutes) }
+    github.checks[batch.tip_sha] = [Vintage::GitHub::CommitCheck.new("ci", "passed", nil, ran.call(1_i64, "success"))]
+    opened(yard, "another") # a repository with nothing open is not asked about
+    2.times { poll }
+
+    CheckRun.all.map { |run| {run.github_id, run.branch, run.sha} }.should eq [{1_i64, batch.ref, batch.tip_sha}]
+    Review.find!(review.id.not_nil!).status.should eq Review::LANDED
+
+    # The commit is the default branch's now, and CI ran on it once more.
+    github.checks[batch.tip_sha] = [Vintage::GitHub::CommitCheck.new("ci", "passed", nil, ran.call(2_i64, "success"))]
+    poll
+    CheckRun.order(github_id: :asc).all.map(&.branch).should eq [batch.ref, "main"]
+  end
+
   it "gives a review a revision when its branch moved, once" do
     yard = yard()
     review = opened(yard)

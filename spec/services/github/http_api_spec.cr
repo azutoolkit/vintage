@@ -91,7 +91,7 @@ describe Vintage::GitHub::HttpApi do
     answer = ->(_method : String, resource : String) do
       if resource.starts_with?("/repos/acme/platform/commits/#{sha}/check-runs")
         {200, {"check_runs" => [
-          {"name" => "unit", "status" => "completed", "conclusion" => "success"},
+          {"id" => 41_i64, "name" => "unit", "status" => "completed", "conclusion" => "success", "started_at" => "2026-12-19T10:00:00Z", "completed_at" => "2026-12-19T10:05:00Z", "check_suite" => {"id" => 7_i64}},
           {"name" => "lint", "status" => "completed", "conclusion" => "timed_out"},
           {"name" => "e2e", "status" => "in_progress", "conclusion" => nil},
           {"name" => "docs", "status" => "completed", "conclusion" => "skipped"},
@@ -111,6 +111,9 @@ describe Vintage::GitHub::HttpApi do
         {"unit", "passed"}, {"lint", "failed"}, {"e2e", "pending"}, {"docs", "passed"},
         {"deploy/preview", "passed"}, {"legacy-ci", "failed"},
       ]
+      run = checks[0].run.not_nil!
+      {run.id, run.suite_id, run.finished_at - run.started_at}.should eq({41_i64, 7_i64, 5.minutes})
+      checks[1..].compact_map(&.run).should be_empty
       checks[1].summary.should eq "GitHub reported: timed_out"
       checks[5].summary.should eq "Broke"
     end

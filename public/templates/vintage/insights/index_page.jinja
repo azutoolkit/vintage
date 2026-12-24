@@ -4,7 +4,7 @@
 <div class="page-head">
   <div class="col gap-4">
     <h1 class="h1">Insights</h1>
-    <p class="lead">How changes moved from opened to landed{% if repo != "" %} in <span class="mono">{{ repo }}</span>{% endif %}, over the last {{ days }} days.</p>
+    <p class="lead">How CI does, and how changes moved from opened to landed{% if repo != "" %} in <span class="mono">{{ repo }}</span>{% endif %}, over the last {{ days }} days.</p>
   </div>
   <nav class="segmented" aria-label="Period">
     {% for w in windows %}<a href="{{ w.href }}"{% if w.current %} aria-current="page"{% endif %}>{{ w.days }} days</a>{% endfor %}
@@ -12,6 +12,8 @@
 </div>
 <div class="col gap-16">
   {% if repo != "" %}<p><a href="{{ all_href }}">All repositories</a></p>{% endif %}
+
+  {% include "vintage/insights/_ci.jinja" %}
 
   <section class="panel" aria-labelledby="flow-title">
     <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="flow-title">Flow</h2><span class="muted">Median time for reviews opened in the period, with the 90th percentile beside it.</span></div></div>

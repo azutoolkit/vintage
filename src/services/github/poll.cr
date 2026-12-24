@@ -93,22 +93,30 @@ module Vintage
         proving = Proofs.watched(repository)
         return false unless repository.landing_enabled || !proving.empty?
         id = repository.id.not_nil!
-        testing = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).all.compact_map(&.tip_sha)
+        testing = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).all
+        # The branch CI ran on, for the commits whose runs count on the Insights page: a proof's or a bisect's do not.
+        branches = testing.to_h { |batch| {batch.tip_sha, batch.ref} }
         landed = LandingEntry.where(repository_id: id, state: LandingEntry::LANDED).order(id: :desc).first?
         bisecting = Landing::Bisect.watched(repository)
-        watched = testing + proving + bisecting
-        landed.try { |entry| entry.landed_sha.try { |sha| watched << sha if entry.updated_at.try { |at| at > Time.utc - RECENT } } }
+        watched = branches.keys + proving + bisecting
+        if landed && (sha = landed.landed_sha) && landed.updated_at.try { |at| at > Time.utc - RECENT }
+          watched << sha
+          branches[sha] ||= repository.default_branch
+        end
 
         changed = false
         step = false
         watched.uniq.each do |sha|
           known = Landing::Checks.of(repository, sha).to_h { |check| {check.name, check.state} }
           @api.commit_checks(token, repository.full_name, sha).each do |check|
+            if (run = check.run) && (branch = branches[sha]?)
+              Insights::CheckRuns.keep(repository, sha, branch, run)
+            end
             next if check.name == PullRequests::CONTEXT || known[check.name]? == check.state
             Landing::Checks.record(repository, sha, check.name, check.state, check.summary)
             Landing::Health.noticed(repository, sha, check.name) if check.state == Check::FAILED
             changed = true
-            step = true if testing.includes?(sha)
+            step = true if testing.any? { |batch| batch.tip_sha == sha }
           end
         end
         Live.landing(repository) if changed
