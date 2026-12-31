@@ -198,8 +198,9 @@ describe "approving a review" do
     inbox = Web.get(client, "/acme/inbox")
     inbox.body.should contain "Approve all 2"
     inbox.body.should contain %(value="#{second.number}:1,#{first.number}:1")
-    inbox.body.should contain "Needs @sec-team"
-    inbox.body.should contain "Needs 1 approval"
+    # The row says it is mchen's to approve; the whole of it is in the pill's title and for a screen reader.
+    inbox.body.should contain %(title="Needs your approval. In all it needs @sec-team")
+    inbox.body.should contain %(title="Needs 1 approval")
 
     done = Web.post(client, "/acme/inbox/approvals", {"reviews" => "#{risky.number}:1,#{first.number}:1,#{second.number}:9,#{own.number}:1,x:y,99:1"})
     done.status_code.should eq 303

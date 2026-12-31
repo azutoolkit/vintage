@@ -1,0 +1,147 @@
+<aside class="review-rail" aria-label="About this review" data-live="rail">
+  {% if approval.shown or landing.shown %}
+  <section class="panel gate" aria-labelledby="gate-title">
+    <h2 class="sr-only" id="gate-title">What this change still needs</h2>
+    {% if approval.shown %}
+    <div class="gate-part" id="approval" role="group" aria-labelledby="approval-title">
+      <div class="gate-head"><h3 class="h2" id="approval-title">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% elif review.open %}What {{ approval.label }} needs{% else %}Approval{% endif %}</h3>
+        <span class="chip {% if approval.state == "waiting" %}waiting{% else %}ok{% endif %}">{{ approval.headline }}</span></div>
+      {% if approval.lines | length > 0 %}
+      <ul class="needs">
+        {% for n in approval.lines %}
+        <li class="need{% if n.met %} met{% endif %}">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="col gap-4 grow"><span class="row between need-who"><span class="strong">{{ n.who }}</span><span class="muted">{{ n.short }}</span></span>
+            <span class="need-why">{{ n.sentence }} <span class="mono">{{ n.rule }}{% if n.source != "" %} · {{ n.source }}{% endif %}</span></span>
+            {% if n.unknown != "" %}<span class="need-why t-hi">{{ n.unknown }}</span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif approval.waived_by == "reverts" %}
+      <p class="muted">Vintage built this revert. The policy's <span class="mono">reverts</span> setting asks for no approval: it lands when its checks pass.</p>
+      {% elif approval.waived_by != "" %}
+      <p class="muted">The rule <span class="mono">{{ approval.waived_by }}</span> asks for no approval of a change like this.</p>
+      {% endif %}
+      {% for problem in approval.problems %}<p class="muted t-hi">{{ problem }}</p>{% endfor %}
+      {% if approval.others != "" %}<p class="muted">Also approved by {{ approval.others }}.</p>{% endif %}
+      {% if approval.uncounted != "" %}<p class="muted">{{ approval.uncounted }}</p>{% endif %}
+      {% if approval.can %}
+      <form class="col gap-8" action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
+        {% if approval.flagged %}
+        <label class="ack"><input type="checkbox" name="acknowledged" value="1" required><span>I have read what {{ approval.label }} does beyond its description.</span></label>
+        <button class="btn large wide caution" type="submit" data-command="Approve {{ approval.label }} despite the mismatch" data-key="a">Approve despite mismatch</button>
+        {% else %}
+        <button class="btn primary large wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button>
+        {% endif %}</form>
+      {% elif approval.mine %}
+      <form action="{{ base }}/approvals/withdraw" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
+        <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
+      {% endif %}
+      {% if approval.note != "" %}<p class="muted">{{ approval.note }}{% if approval.target != "" %} <a class="link" href="{{ approval.target }}">Open {{ approval.label }}</a>{% endif %}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if landing.shown %}
+    <div class="gate-part" id="landing" role="group" aria-labelledby="landing-title">
+      <div class="gate-head"><h3 class="h2" id="landing-title">Landing</h3>
+        <span class="chip {% if landing.state == "landed" %}ok{% elif landing.already %}quiet{% elif landing.state == "failed" or landing.state == "conflict" or landing.held != "" %}hi{% else %}waiting{% endif %}">{{ landing.headline }}</span></div>
+      {% if landing.sentence != "" %}<p class="gate-said" role="status">{{ landing.sentence }}</p>{% endif %}
+      {% if landing.held != "" %}<p class="muted" role="status">{{ landing.held }}</p>{% endif %}
+      {% if landing.checks | length > 0 %}
+      <ul class="needs">
+        {% for c in landing.checks %}
+        <li class="need{% if c.state == "passed" %} met{% endif %}"{% if c.summary != "" %} title="{{ c.summary }}"{% endif %}>
+          <span class="mark{% if c.state == "failed" %} bad{% endif %}" aria-hidden="true"></span>
+          <span class="grow mono clip">{{ c.name }}</span>
+          <span class="muted">{% if c.state == "passed" %}Passed{% elif c.state == "failed" %}Failed{% else %}Running{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if landing.repair != "" %}<p><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
+      <div class="row gap-8">
+        {% if landing.held != "" %}<button class="btn" type="button" disabled>{{ landing.action }}</button>{% endif %}
+        {% if landing.state == "conflict" %}<a class="btn" href="{{ base }}/conflicts">Resolve conflicts</a>{% endif %}
+        {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.ready and landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
+        {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
+        {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small danger" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
+        {% if landing.state != "none" %}<a class="link" href="{{ landing.queue }}">Open the queue</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if agents.shown %}
+  <section class="panel" id="agent-review" aria-labelledby="agent-review-title">
+    <div class="panel-head"><h2 class="h2" id="agent-review-title">Agent review</h2></div>
+    {% if agents.verdicts | length > 0 %}
+    <ul class="agent-verdicts">
+      {% for v in agents.verdicts %}
+      <li class="agent-verdict{% if not v.current %} earlier{% endif %}">
+        <span class="row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ v.agent }}</span><span class="chip {{ v.tone }}">{{ v.label }}</span></span>
+        <span class="muted">On {{ v.revision }}{% if not v.current %}, an earlier revision{% elif v.counted %} · counts for rule <span class="mono">{{ agents.rule }}</span>{% elif v.label == "Approved" %} · not counted for the policy{% endif %}</span>
+        <p class="agent-verdict-text">{{ v.summary }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if agents.uncounted != "" %}<p class="panel-text muted">{{ agents.uncounted }}</p>{% endif %}
+    {% for w in agents.working %}
+    <div class="panel-text row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ w.said }}{% if w.asker != "" %} <span class="muted">Asked by {{ w.asker }}.</span>{% endif %}</span>
+      {% if w.cancel != "" %}<form action="{{ w.cancel }}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Withdraw {{ w.agent }}'s review">Withdraw</button></form>{% endif %}</div>
+    {% endfor %}
+    {% if agents.choices | length > 0 %}
+    <form class="panel-foot row gap-8" action="{{ agents.action }}" method="post">{{ csrf_tag | safe }}
+      <label class="sr-only" for="agent-reviewer">Agent</label>
+      <select class="select grow" id="agent-reviewer" name="agent">{% for name in agents.choices %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</select>
+      <button class="btn small" type="submit" data-command="Ask an agent to review">Ask to review</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="panel" id="revisions" aria-labelledby="revisions-title">
+    <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
+    <div class="list">
+      {% for r in revisions | reverse %}
+      <a class="item rev" href="{{ r.href }}"{% if r.current %} aria-current="true"{% endif %}>
+        <span class="mono strong">{{ r.label }}</span>
+        <span class="col grow gap-4"><span>{{ r.author }} · {{ r.at | time_ago }}</span>
+          <span class="muted">{% if r.state == "ready" %}<span class="mono">{{ r.head }}</span> · {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}{% elif r.state == "pending" %}Reading from Git{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span>{% if r.resolved != "" %}<span class="muted">{{ r.resolved }}</span>{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if review.open %}
+    <div class="panel-foot col gap-8">
+      {% if review.source != "" %}
+      <form action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Check the branch for new commits">Check for new commits</button></form>
+      <p class="muted">Reads the tip of <span class="mono">{{ review.source }}</span> again.</p>
+      {% else %}
+      <form class="col gap-8" action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}
+        <div class="field"><label for="head">Commit of the next revision</label><input class="input mono" id="head" name="head" required minlength="40" maxlength="40" pattern="[0-9a-f]{40}" placeholder="40-character commit id" autocomplete="off" spellcheck="false"></div>
+        <div><button class="btn small" type="submit">Add revision</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  <details class="panel" id="details"{% if review.pull_error != "" or review.can_reopen %} open{% endif %}>
+    <summary class="panel-head panel-fold"><h2 class="h2" id="details-title">Details</h2><span class="fold-mark" aria-hidden="true"></span></summary>
+    <dl class="facts">
+      <dt>Repository</dt><dd class="mono">{{ review.repository }}</dd>
+      <dt>Into</dt><dd class="mono">{{ review.target }}</dd>
+      {% if review.source != "" %}<dt>From</dt><dd class="mono">{{ review.source }}</dd>{% endif %}
+      {% if revision and revision.state == "ready" %}
+      <dt>Commit</dt><dd class="mono">{{ revision.head }}</dd>
+      <dt>Compared with</dt><dd class="mono">{{ revision.base }}</dd>
+      <dt>Size</dt><dd>{{ revision.files }} {% if revision.files == 1 %}file{% else %}files{% endif %}, <span class="t-ok">+{{ revision.additions }}</span> <span class="t-bad">−{{ revision.deletions }}</span></dd>
+      {% endif %}
+      {% if review.pull_url != "" %}<dt>Pull request</dt><dd><a class="link" href="{{ review.pull_url }}" rel="noopener">#{{ review.pull }} on GitHub</a></dd>{% endif %}
+    </dl>
+    {% if review.pull_error != "" %}<p class="panel-note t-hi" role="status">The pull request on GitHub is out of date: {{ review.pull_error }}</p>{% endif %}
+    {% if review.can_close %}
+    <form class="panel-foot col gap-8" action="{{ base }}/close" method="post">{{ csrf_tag | safe }}<div><button class="btn small" type="submit" data-command="Close this review">Close review</button></div><span class="muted">Ends the review without landing it.</span></form>
+    {% elif review.can_reopen %}
+    <form class="panel-foot" action="{{ base }}/reopen" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Reopen this review">Reopen review</button></form>
+    {% endif %}
+  </details>
+</aside>

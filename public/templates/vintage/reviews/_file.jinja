@@ -1,0 +1,18 @@
+<details class="panel file" id="{{ f.anchor }}" data-path="{{ f.path }}"{% if not f.collapsed %} open{% endif %}>
+  <summary class="file-head" data-row>
+    <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
+    <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>{% if f.blame != "" %}<a class="link" href="{{ f.blame }}"{% if f.blamed %} aria-pressed="true"{% endif %}>{% if f.blamed %}Hide blame{% else %}Blame{% endif %}</a>{% endif %}<label class="viewed" data-viewed="{{ f.digest }}" data-with-js hidden><input type="checkbox"><span>Viewed</span></label></span>
+  </summary>
+  {% if f.blame_note != "" %}<p class="file-note">{{ f.blame_note }}</p>{% endif %}
+  {% if f.binary %}<p class="file-note">Binary file. There are no lines to show.</p>
+  {% elif f.too_large %}<p class="file-note">This file's change is too large to show here: {{ f.additions + f.deletions }} changed lines.</p>
+  {% elif f.empty %}<p class="file-note">{% if f.change == "Renamed" %}Moved without changes.{% elif f.change == "Copied" %}Copied without changes.{% else %}No lines changed.{% endif %}</p>
+  {% elif not f.drawn %}<p class="file-note"><a class="link" href="{{ f.alone }}">Show this file</a> · {{ f.additions + f.deletions }} changed lines</p>
+  {% else %}{{ f.html | safe }}{% endif %}
+  {% for p in f.peeks %}
+  <details class="peek" id="{{ p.id }}">
+    <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.where }}</span></summary>
+    {{ p.html | safe }}
+  </details>
+  {% endfor %}
+</details>

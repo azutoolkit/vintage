@@ -1,0 +1,57 @@
+<nav class="review-files" aria-label="Changed files" data-files>
+  {% if files | length > 0 %}
+  <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files by impact{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
+  {% for g in groups %}
+  {% if groups | length > 1 %}<h3 class="files-group"><span class="risk {{ g.key }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ g.title }}</span></h3>{% endif %}
+  {% for f in g.files %}
+  <a class="file-link" href="#{{ f.anchor }}">
+    <span class="mono name">{{ f.name }}</span>
+    <span class="mono counts">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>
+    {% if f.dir != "" %}<span class="mono dir">{{ f.dir }}</span>{% endif %}
+    {% if f.why != "" %}<span class="why">{% if f.flag %}<span class="dot hi" aria-hidden="true"></span>{% elif f.peeks | length > 0 %}<span class="dot reach" aria-hidden="true"></span>{% endif %}{{ f.why }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  {% endfor %}
+  {% endif %}
+</nav>
+<div class="review-main">
+  {% if revision and revision.state == "ready" %}
+  {% if comparing != "" %}
+  <div class="note" role="status"><span class="grow"><span class="strong">{{ comparing }} → {{ revision.label }}:</span> {% if files | length > 0 %}{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %} changed, <span class="t-ok">+{{ totals.additions }}</span> <span class="t-bad">−{{ totals.deletions }}</span>. Everything else is as it was in {{ comparing }}.{% else %}nothing this review touches changed.{% endif %}{% if base_moved %} The target branch moved in between, so a file below may also show changes that came from <span class="mono">{{ review.target }}</span>.{% endif %}</span><a class="btn small" href="{{ revision.href }}&amp;tab=diff">Back to the full diff</a></div>
+  {% endif %}
+  {% if error != "" %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if focused %}<p class="note"><span class="grow">Showing one file of {{ revision.label }}.</span><a class="btn small" href="{{ revision.href }}&amp;tab=diff">Show all files</a></p>{% endif %}
+  {% if hidden != "" %}<p class="note" id="hidden-files" role="status"><span class="dot" aria-hidden="true"></span><span>{{ hidden }}</span></p>{% endif %}
+  {% if truncated %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>This change is too large to show in full. Files without lines below were left out.</span></p>{% endif %}
+  {% if files | length == 0 and comparing == "" %}
+  <section class="panel"><div class="empty"><h2 class="h2">No files changed</h2><p class="lead">{{ revision.label }} has the same content as <span class="mono">{{ review.target }}</span>.</p></div></section>
+  {% endif %}
+  {% if files | length > 0 %}
+  <div class="files-bar" id="files">
+    <button class="btn small quiet" type="button" data-toggle-files data-key="f" data-command="Show or hide the file list" aria-expanded="true" data-with-js hidden><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6.5 3v10"/></svg>Files</button>
+    <p class="grow files-said">{% if stepper.total > 0 %}<span><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span> <a class="link" href="#risk-1">Go to the first</a>{% else %}<span class="muted">{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %}{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span>{% endif %}</p>
+    <a class="link" href="/{{ org.slug }}/search?review={{ review.number }}" data-command="Search this change's code">Search this code</a>
+    <nav class="segmented" aria-label="Diff layout">
+      <a href="{{ layout.unified }}"{% if not layout.split %} aria-current="page"{% endif %} data-command="Diff layout: unified">Unified</a>
+      <a href="{{ layout.side }}"{% if layout.split %} aria-current="page"{% endif %} data-command="Diff layout: split">Split</a>
+    </nav>
+  </div>
+  <div class="file-stack">
+  {% for f in files %}{% include "vintage/reviews/_file.jinja" %}{% endfor %}
+  </div>
+  {% endif %}
+  {% if elsewhere | length > 0 %}
+  <section class="panel" id="outside" aria-labelledby="outside-title">
+    <div class="panel-head"><h2 class="h2" id="outside-title">Outside the diff</h2><span class="muted">Lines the author points at in files this page does not show as changed</span></div>
+    {% for p in elsewhere %}
+    <details class="peek" id="{{ p.id }}">
+      <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.full }}</span></summary>
+      {{ p.html | safe }}
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% else %}
+  <p class="panel empty muted">There is no diff to show yet.</p>
+  {% endif %}
+</div>

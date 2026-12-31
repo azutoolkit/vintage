@@ -1,0 +1,53 @@
+<details class="thread {% if th.open %}is-open{% else %}is-resolved{% endif %}{% if th.asked %} is-asked{% endif %}{% if th.task.working %} is-working{% endif %}{% if th.stuck != "" %} is-stuck{% endif %}" id="thread-{{ th.id }}" data-at="{{ th.row }}" data-fold tabindex="-1" aria-label="Thread on {{ th.where }}"{% if th.expanded %} open{% endif %}>
+  <summary class="thread-part thread-fold">
+    <span class="fold-mark" aria-hidden="true"></span>
+    <span class="mono strong">{{ th.where }}</span>
+    <span class="muted">{{ th.author }}</span>
+    <span class="fold-line clip">{{ th.summary }}</span>
+    <span class="fold-meta muted">{% if th.replies != "" %}{{ th.replies }} · {% endif %}{% if not th.open %}resolved{% elif th.stuck != "" %}needs a person{% elif th.task.working %}{{ threads.agent }} is working{% elif th.task.state == "queued" %}waiting for {{ threads.agent }}{% elif th.task.state == "done" %}answered{% elif th.outdated %}outdated{% else %}open{% endif %}</span>
+  </summary>
+  <header class="thread-part thread-head{% if th.open and not th.outdated %} plain{% endif %}">
+    <p class="row gap-8 wrap">
+      {% if th.here or th.path == "" %}<span class="mono strong">{{ th.where }}</span>{% else %}<a class="link mono" href="{{ th.href }}">{{ th.where }}</a>{% endif %}
+      {% if th.removed %}<span class="muted">a removed line</span>{% endif %}
+      {% if th.outdated %}<span class="tag" title="The line this thread is about was changed or removed after {{ th.revision }}.">Outdated since {{ th.revision }}</span>
+      {% elif not th.here and th.revision != "" %}<span class="muted">in {{ th.revision }}</span>{% endif %}
+      {% if not th.open %}<span class="state ok"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>Resolved{% if th.resolved_by != "" %} by {{ th.resolved_by }}{% endif %}</span>{% endif %}
+    </p>
+    {% if th.snippet != "" %}<code class="thread-snippet">{{ th.snippet }}</code>{% endif %}
+  </header>
+  {% for c in th.comments %}
+  <div class="thread-part comment{% if c.deleted_by != "" %} is-deleted{% endif %}" id="comment-{{ c.id }}">
+    {% if c.deleted_by != "" %}
+    <p class="muted">Deleted by {{ c.deleted_by }}</p>
+    {% else %}
+    <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
+    <div class="comment-main">
+      <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% if c.reviewer %}<span class="chip quiet">Reviewer</span>{% endif %}{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
+      <div class="comment-body md">{{ c.html | safe }}</div>
+      {% if c.delete != "" %}
+      <details class="comment-delete">
+        <summary class="link">Delete</summary>
+        <form class="row gap-8 wrap" action="{{ c.delete }}" method="post">{{ csrf_tag | safe }}<span class="muted">Delete this comment? Its text is erased.</span><button class="btn small danger" type="submit">Delete comment</button></form>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if th.task.state != "" %}
+  <p class="thread-part task {{ th.task.state }}" role="status"><span class="dot {% if th.task.state == "done" %}ok{% elif th.task.state == "failed" %}bad{% elif th.task.working %}agent{% elif th.task.absent == "revoked" %}hi{% else %}hollow{% endif %}" aria-hidden="true"></span><span class="grow">{{ th.task.text }}{% if th.task.seen_at %} Last call {{ th.task.seen_at | time_ago }}.{% endif %}{% if th.task.href != "" %} <a class="link" href="{{ th.task.href }}">Open it</a>{% endif %}</span><span class="muted">{{ th.task.attempt }}</span></p>
+  {% endif %}
+  {% if th.stuck != "" %}<p class="thread-part t-hi" role="status">{{ th.stuck }}</p>{% endif %}
+  <footer class="thread-part thread-actions">
+    <details class="reply">
+      <summary class="btn small">Reply</summary>
+      <form class="col gap-8" action="{{ th.action }}/comments" method="post">{{ csrf_tag | safe }}
+        <label class="sr-only" for="reply-{{ th.id }}">Reply</label>
+        <textarea class="textarea" id="reply-{{ th.id }}" name="body" rows="3" required maxlength="10000"></textarea>
+        <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Reply</button>{% if th.can_instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}</div>
+      </form>
+    </details>
+    {% if th.can_resolve %}<form action="{{ th.action }}/{% if th.open %}resolve{% else %}reopen{% endif %}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">{% if th.open %}Resolve{% else %}Reopen{% endif %}</button></form>{% endif %}
+  </footer>
+</details>

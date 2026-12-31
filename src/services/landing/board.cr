@@ -11,7 +11,11 @@ module Vintage
 
       record Waiting, entry : LandingEntry, review : Review, place : Int32
 
-      record Stopped, entry : LandingEntry, review : Review, repair : AgentTask?
+      record Stopped, entry : LandingEntry, review : Review, repair : AgentTask? do
+        def already_there? : Bool
+          Failure.already_there?(entry)
+        end
+      end
 
       record Testing, batch : LandingBatch, members : Array(Waiting), checks : Array(Check)
 
@@ -19,7 +23,7 @@ module Vintage
       def self.summaries(repositories : Array(Repository)) : Array(Summary)
         ids = repositories.map(&.id.not_nil!)
         entries = ids.empty? ? [] of LandingEntry : LandingEntry.where(repository_id: ids, state: LandingEntry::LIVE).all
-        halted = stopped_entries(ids).group_by(&.repository_id)
+        halted = stopped_entries(ids).reject { |entry| Failure.already_there?(entry) }.group_by(&.repository_id)
         live = entries.group_by(&.repository_id)
         repositories.map do |repository|
           id = repository.id.not_nil!

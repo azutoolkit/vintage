@@ -78,4 +78,16 @@ describe Vintage::Reviews::DiffHtml do
       html.should contain %(<div class="diff-line add" id="f1-R2">) + (split ? "" : %(<span class="b"></span>)) + %(<span class="n">)
     end
   end
+
+  it "says a claim above the line of the new file it names, once, escaped, in both views" do
+    [false, true].each do |split|
+      html = Vintage::Reviews::DiffHtml.hunks([hunk], "f1", split: split, claims: {3 => ["b <is> new"], 5 => ["the end stays"], 40 => ["elsewhere"]})
+
+      html.scan(%(class="claim-note")).size.should eq 2
+      html.should contain "<span>b &lt;is&gt; new</span>"
+      html.should_not contain "elsewhere"
+      (html.index!(%(id="f1-R2")) < html.index!("b &lt;is&gt; new") < html.index!(%(id="f1-R3"))).should be_true
+      (html.index!(%(id="f1-R4")) < html.index!("the end stays") < html.index!(%(id="f1-R5"))).should be_true
+    end
+  end
 end

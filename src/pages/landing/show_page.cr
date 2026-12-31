@@ -30,9 +30,14 @@ module Vintage
         "testing"  => testing_data,
         "pipeline" => pipeline_data,
         "queued"   => @queued.map { |waiting| waiting_data(waiting) },
-        "stopped"  => Landing::Words.stopped(@organization, @stopped, {@repository.id.not_nil! => @repository.name}, @visibility),
+        "stopped"  => stopped(@stopped.reject(&.already_there?)),
+        "already"  => stopped(@stopped.select(&.already_there?)),
         "feed"     => @feed.map { |event| {"line" => @visibility.scrub(@repository, event.line), "at" => event.created_at, "kind" => event.kind} },
       })
+    end
+
+    private def stopped(items : Array(Landing::Board::Stopped))
+      Landing::Words.stopped(@organization, items, {@repository.id.not_nil! => @repository.name}, @visibility)
     end
 
     # The default branch is failing: where it started, and the commits a person can take back out.

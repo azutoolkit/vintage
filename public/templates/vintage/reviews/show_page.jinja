@@ -17,570 +17,75 @@
     </p>
   </div>
   <div class="review-actions">
-  {% if threads.drafts | length > 0 %}<a class="btn large" href="#pending" data-command="Send pending comments">{{ threads.pending }}</a>{% endif %}
-  {% if threads.instruct %}<a class="btn agent large{% if intent.shown and intent.findings | length > 0 %} lead{% endif %}" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
-  {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for tab in tabs %}<a class="mono" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ tab.label }}</span><span class="sr-only">{{ tab.name }}</span></a>{% endfor %}</nav>{% endif %}
+  {% if threads.instruct %}<a class="btn agent" href="#thread-body" data-command="Instruct {{ threads.agent }}">Instruct agent</a>{% endif %}
+  {% if tabs | length > 1 %}<nav class="segmented" aria-label="Revisions">{% for revision_tab in tabs %}<a class="mono" href="{{ revision_tab.href }}"{% if revision_tab.current %} aria-current="page"{% endif %} data-keep-part><span aria-hidden="true">{{ revision_tab.label }}</span><span class="sr-only">{{ revision_tab.name }}</span></a>{% endfor %}</nav>{% endif %}
   </div>
 </header>
-<nav class="review-tabs" aria-label="On this page">
-  <a href="#intent">Intent</a>
-  {% if files | length > 0 %}<a href="#files">Files <span class="count">{{ totals.files }}</span></a>{% endif %}
-  <a href="#threads" id="open-threads">{% if threads.open > 0 %}<span class="count">{{ threads.open }}</span> open {% if threads.open == 1 %}thread{% else %}threads{% endif %}{% else %}Threads{% endif %}</a>
-  {% if approval.shown %}<a href="#approval">Approval</a>{% endif %}
-  {% if landing.shown %}<a href="#landing">Landing</a>{% endif %}
-  <a href="#revisions">Revisions <span class="count">{{ revisions | length }}</span></a>
-  <a href="#details">Details</a>
-</nav>
-<div class="review" data-events="{{ live.events }}" data-latest="{{ live.latest }}" data-shown="{{ live.shown }}" data-base="{{ base }}"{% if comparing != "" %} data-comparing{% endif %}>
-  <nav class="review-files" aria-label="Changed files">
-    {% if files | length > 0 %}
-    <h2 class="files-title"><span>{% if comparing != "" %}Changed since {{ comparing }}{% else %}Files by impact{% endif %}</span><span class="count">{{ totals.files }}</span></h2>
-    {% for g in groups %}
-    {% if groups | length > 1 %}<h3 class="files-group"><span class="risk {{ g.key }}"><i aria-hidden="true"><b></b><b></b><b></b></i>{{ g.title }}</span></h3>{% endif %}
-    {% for f in g.files %}
-    <a class="file-link" href="#{{ f.anchor }}">
-      <span class="mono name">{{ f.name }}</span>
-      <span class="mono counts">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>
-      {% if f.dir != "" %}<span class="mono dir">{{ f.dir }}</span>{% endif %}
-      {% if f.why != "" %}<span class="why">{% if f.flag %}<span class="dot hi" aria-hidden="true"></span>{% elif f.peeks | length > 0 %}<span class="dot reach" aria-hidden="true"></span>{% endif %}{{ f.why }}</span>{% endif %}
-    </a>
-    {% endfor %}
-    {% endfor %}
+<div class="journey" data-live="journey">
+  <ol class="journey-steps" aria-label="Where this change stands">
+    {% for step in journey.steps %}<li class="journey-step {{ step.state }}"><a href="{{ step.href }}"><span class="mark" aria-hidden="true"></span>{{ step.words }}</a></li>{% endfor %}
+  </ol>
+  {% if journey.next.label != "" %}<a class="btn small journey-next" href="{{ journey.next.href }}" data-command="{{ journey.next.label }}">{{ journey.next.label }}<span aria-hidden="true">→</span></a>{% endif %}
+</div>
+<div class="review-notes">
+  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+  {% if outdated != "" and comparing == "" %}
+  <p class="note agent" role="status"><span class="grow">You are reading {{ revision.label }}. {{ outdated }} is the latest revision.</span><a class="btn small" href="{{ base }}">Show {{ outdated }}</a></p>
+  {% endif %}
+  {% if since.shown %}
+  <p class="note{% if since.agent %} agent{% endif %}" id="since" role="status"><span class="grow">{{ since.said }}</span><a class="btn small" href="{{ since.href }}" data-command="{{ since.action }}">{{ since.action }}</a></p>
+  {% endif %}
+  <p class="note agent" id="arrived" role="status" hidden><span class="grow" data-text></span><a class="btn small" data-compare href="{{ base }}">See what changed</a><a class="btn small" data-open href="{{ base }}">Open it</a></p>
+  <div data-live="working">
+    {% if working.shown %}
+    <div class="note agent working" role="status"><span class="dot agent{% if working.held %} is-live{% endif %}" aria-hidden="true"></span><span class="grow"><span class="strong">{{ working.said }}</span> {{ working.detail }}</span>
+      {% if working.action != "" %}<form action="{{ working.action }}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Take back what {{ threads.agent }} has not answered">{{ working.take }}</button></form>{% endif %}</div>
     {% endif %}
-  </nav>
-
-  <div class="review-main">
-    {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
-    {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
-
-    {% if outdated != "" and comparing == "" %}
-    <p class="note agent" role="status"><span class="grow">You are reading {{ revision.label }}. {{ outdated }} is the latest revision.</span><a class="btn small" href="{{ base }}">Show {{ outdated }}</a></p>
-    {% endif %}
-
-    <p class="note agent" id="arrived" role="status" hidden><span class="grow" data-text></span><a class="btn small" data-compare href="{{ base }}">See what changed</a><a class="btn small" data-open href="{{ base }}">Open it</a></p>
-
-    <div class="brief-stack" id="intent" data-live="brief">
-      {% if intent.shown and intent.findings | length > 0 %}
-      <section class="mismatch" id="mismatch" role="status" aria-labelledby="mismatch-title">
-        <h2 class="mismatch-title" id="mismatch-title"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2.2 14.2 13H1.8Z"/><path d="M8 6.6v3.2M8 11.6v.1"/></svg>Intent mismatch in {{ intent.label }}</h2>
-        <ul class="claim-list">
-          {% for finding in intent.findings %}
-          <li class="claim">
-            <span class="tag{% if finding.high %} hi{% endif %}">{{ finding.label }}</span>
-            <span class="grow">{{ finding.sentence }}</span>
-            {% if finding.href != "" %}<a class="link mono" href="{{ finding.href }}">{{ finding.path }}</a>{% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        <p class="muted">Checked by rules against the review's words and the classifier's tags. Say what the change does, or split it.</p>
-        {% if intent.sent.shown %}
-        <p class="mismatch-sent" role="status"><span class="dot agent" aria-hidden="true"></span>Sent to {{ threads.agent }} {{ intent.sent.ago }}. <a class="link" href="{{ intent.sent.href }}">Open the thread</a></p>
-        {% elif threads.instruct %}
-        <details class="reveal">
-          <summary class="btn small agent">Instruct {{ threads.agent }} to fix the description or the diff</summary>
-          <form class="reveal-body col gap-8" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
-            <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="mode" value="instruct"><input type="hidden" name="body" value="{{ intent.instruction }}">
-            <p class="mismatch-ask">{{ intent.instruction }}</p>
-            <div class="row gap-8 wrap"><button class="btn small agent" type="submit">Send to {{ threads.agent }}</button><a class="link" href="#thread-body">Write your own</a></div>
-          </form>
-        </details>
-        {% endif %}
-      </section>
-      {% endif %}
-      <section class="panel brief" aria-label="What this change is for">
-        {% if review.intent != "" or review.why != "" %}
-        <div class="brief-grid">
-          <div class="col gap-8"><h2 class="cap">{% if intent.shown and intent.findings | length > 0 %}What it says it changes{% else %}What changes{% endif %}</h2><div class="brief-text md">{{ review.intent_html | safe }}</div></div>
-          {% if review.why != "" %}<div class="col gap-8"><h2 class="cap">Why</h2><div class="brief-why md">{{ review.why_html | safe }}</div></div>{% endif %}
-        </div>
-        {% else %}
-        <div class="panel-body"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
-        {% endif %}
-        {% if claims.any %}
-        <div class="claims">
-          <h2 class="cap">Claims by {{ review.author }}, checked against {% if revision %}{{ revision.label }}{% else %}the diff{% endif %}</h2>
-          <div class="impact">
-            {% if claims.changed | length > 0 %}
-            <div class="impact-part">
-              <h3 class="impact-title">At lines this revision changes <span class="count">{{ claims.changed | length }}</span></h3>
-              <ol class="claim-list">
-                {% for c in claims.changed %}
-                <li class="claim"><span class="grow">{{ c.body }}</span><a class="link mono" title="The line this claim points at is part of this revision's diff. Vintage checks nothing else about it." href="{{ c.href }}">{{ c.where }}</a></li>
-                {% endfor %}
-              </ol>
-            </div>
-            {% endif %}
-            {% if claims.outside | length > 0 or claims.unanchored | length > 0 %}
-            <div class="impact-part{% if claims.outside | length > 0 %} reach{% endif %}">
-              {% if claims.outside | length > 0 %}
-              <h3 class="impact-title"><span class="tag reach">Outside the diff</span> <span class="count">{{ claims.outside | length }}</span></h3>
-              <ol class="claim-list">
-                {% for c in claims.outside %}
-                <li class="claim"><span class="grow">{{ c.body }}</span>{% if c.peek != "" %}<a class="link mono" href="{{ c.peek }}" data-peek title="{{ c.where }} is not part of this revision's diff. Open the lines it points at.">{{ c.where }}</a>{% else %}<span class="mono muted" title="{{ c.where }} is not part of this revision's diff.">{{ c.where }}</span>{% endif %}</li>
-                {% endfor %}
-              </ol>
-              <p class="muted">The author says these lines are affected. They are not in the diff: check them yourself.</p>
-              {% endif %}
-              {% if claims.unanchored | length > 0 %}
-              <h3 class="impact-title">Pointing at no line <span class="count">{{ claims.unanchored | length }}</span></h3>
-              <ol class="claim-list">
-                {% for c in claims.unanchored %}
-                <li class="claim"><span class="grow">{{ c.body }}</span></li>
-                {% endfor %}
-              </ol>
-              {% endif %}
-            </div>
-            {% endif %}
-          </div>
-        </div>
-        {% endif %}
-        {% if intent.shown and intent.findings | length == 0 %}
-        <p class="intent-match muted">Matches what it says (checked by rules).</p>
-        {% endif %}
-      </section>
-      {% if model.shown %}
-      <section class="panel model-check" id="model-check" aria-labelledby="model-check-title">
-        <div class="panel-head"><h2 class="h2" id="model-check-title">Model check against <span class="mono">{{ model.file }}</span></h2>
-          <span class="chip {% if model.state == "done" and model.findings | length > 0 %}inferred{% elif model.state == "done" %}quiet{% else %}waiting{% endif %}">{{ model.headline }}{% if model.state == "done" and model.findings | length > 0 %} · {{ model.findings | length }} to look at{% endif %}</span></div>
-        {% if model.state == "pending" %}
-        <p class="panel-text muted">{{ model.by }} is reading {{ model.label }}. This part fills in when it answers.</p>
-        {% elif model.state == "done" %}
-        {% if model.summary != "" %}<p class="panel-text">{{ model.summary }}</p>{% endif %}
-        {% if model.findings | length > 0 %}
-        <ul class="claim-list model-findings">
-          {% for finding in model.findings %}
-          <li class="claim">
-            <span class="tag{% if finding.high %} hi{% endif %}">{{ finding.severity | capitalize }}</span>
-            <span class="grow">{{ finding.sentence }}{% if finding.invariant != "" %} <span class="muted">Invariant: {{ finding.invariant }}</span>{% endif %}</span>
-            {% if finding.href != "" %}<a class="link mono" href="{{ finding.href }}">{{ finding.where }}</a>{% elif finding.where != "" %}<span class="mono muted">{{ finding.where }}</span>{% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="panel-text muted">It found nothing in {{ model.label }} that goes against {{ model.file }}.</p>
-        {% endif %}
-        {% else %}
-        <p class="panel-text muted">{{ model.reason }}</p>
-        {% endif %}
-        {% if model.state == "done" %}
-        <p class="model-note muted">Read by <span class="mono">{{ model.by }}</span>. One model's reading of the diff, not a verification: it changes nothing about what this review needs.{% if model.left_out != "" %} {{ model.left_out }}{% endif %}</p>
-        {% endif %}
-      </section>
-      {% endif %}
-      {% if approval.shown and approval.lines | length > 0 %}
-      <section class="panel" aria-labelledby="needs-title">
-        <div class="claims plain">
-          <h2 class="cap" id="needs-title">{% if review.status == "closed" %}What {{ approval.label }} still needed when it was closed{% else %}What {{ approval.label }} needs before it can land{% endif %}</h2>
-          <ul class="claim-list">
-            {% for n in approval.lines %}
-            <li class="need plain{% if n.met %} met{% endif %}">
-              <span class="mark" aria-hidden="true"></span>
-              <span class="col gap-4 grow"><span>{{ n.sentence }}</span>
-                {% if n.unknown != "" %}<span class="t-hi">{{ n.unknown }}</span>{% endif %}</span>
-              <span class="muted"><span class="mono">{{ n.rule }}</span>{% if n.source != "" %} · <span class="mono">{{ n.source }}</span>{% endif %}</span>
-            </li>
-            {% endfor %}
-          </ul>
-          {% for problem in approval.problems %}<p class="t-hi">{{ problem }}</p>{% endfor %}
-        </div>
-      </section>
-      {% endif %}
-    </div>
-
-    {% if not revision %}
-    <section class="panel"><div class="empty"><h2 class="h2">No revision yet</h2><p class="lead">This review has no commit to show.</p></div></section>
-    {% elif revision.state == "pending" %}
-    <section class="panel" role="status"><div class="empty"><h2 class="h2">Reading {{ revision.label }} from Git</h2><p class="lead">Vintage is fetching <span class="mono">{{ revision.requested }}</span> and working out what changed. This page shows the diff as soon as it is ready.</p><p><a class="btn small" href="{{ revision.href }}">Check now</a></p></div></section>
-    {% elif revision.state == "failed" %}
-    <section class="panel"><div class="empty"><h2 class="h2">{{ revision.label }} could not be read</h2><p class="lead">{{ revision.error }}.</p>
-      {% if review.open %}<form action="{{ base }}/revisions/{{ revision.number }}/retry" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit">Try again</button></form>{% endif %}</div></section>
-    {% else %}
-
-    {% if comparing != "" %}
-    <div class="note" role="status"><span class="grow"><span class="strong">{{ comparing }} → {{ revision.label }}:</span> {% if files | length > 0 %}{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %} changed, <span class="t-ok">+{{ totals.additions }}</span> <span class="t-bad">−{{ totals.deletions }}</span>. Everything else is as it was in {{ comparing }}.{% else %}nothing this review touches changed.{% endif %}{% if base_moved %} The target branch moved in between, so a file below may also show changes that came from <span class="mono">{{ review.target }}</span>.{% endif %}</span><a class="btn small" href="{{ revision.href }}">Back to the full diff</a></div>
-    {% endif %}
-    {% if error != "" %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
-    {% if focused %}<p class="note"><span class="grow">Showing one file of {{ revision.label }}.</span><a class="btn small" href="{{ revision.href }}">Show all files</a></p>{% endif %}
-    {% if hidden != "" %}<p class="note" id="hidden-files" role="status"><span class="dot" aria-hidden="true"></span><span>{{ hidden }}</span></p>{% endif %}
-    {% if truncated %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>This change is too large to show in full. Files without lines below were left out.</span></p>{% endif %}
-
-    {% if files | length == 0 and comparing == "" %}
-    <section class="panel"><div class="empty"><h2 class="h2">No files changed</h2><p class="lead">{{ revision.label }} has the same content as <span class="mono">{{ review.target }}</span>.</p></div></section>
-    {% endif %}
-
-    {% if posture.shown %}
-    <section class="panel posture" aria-labelledby="posture-title">
-      <div class="panel-head"><h2 class="h2" id="posture-title">Required carefulness</h2>
-        <span class="row gap-8">{% if posture.level != "" %}<span class="chip hi">{{ posture.level }}</span>{% endif %}<span class="muted" data-checked hidden></span></span></div>
-      {% if posture.summary != "" %}<p class="panel-text muted">{{ posture.summary }}. Before approving:</p>{% endif %}
-      <ol class="checks" data-checks="{{ posture.key }}">
-        {% for c in posture.checks %}
-        <li class="check" id="{{ c.id }}"><span class="mark" aria-hidden="true"></span><span class="grow" data-say>{{ c.sentence }}</span>{% if c.href != "" %}<a class="link mono" href="{{ c.href }}"{% if c.peek %} data-peek{% endif %}>{{ c.where }}</a>{% endif %}</li>
-        {% endfor %}
-      </ol>
-      {% if stepper.total > 0 %}
-      <p class="panel-foot row gap-12"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
-      {% endif %}
-    </section>
-    {% elif stepper.total > 0 %}
-    <p class="note stepbar"><span class="grow"><span class="strong">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span> to read closely{% if risk.note != "" and comparing == "" %} · {{ risk.note }}{% endif %}</span><a class="btn small" href="#risk-1">Go to the first</a></p>
-    {% endif %}
-    {% if files | length > 0 %}
-    <div class="files-bar" id="files">
-      <span class="muted grow">{{ totals.files }} {% if totals.files == 1 %}file{% else %}files{% endif %}</span>
-      <a class="link" href="/{{ org.slug }}/search?review={{ review.number }}" data-command="Search this change's code">Search this code</a>
-      <nav class="segmented" aria-label="Diff layout">
-        <a href="{{ layout.unified }}"{% if not layout.split %} aria-current="page"{% endif %} data-command="Diff layout: unified">Unified</a>
-        <a href="{{ layout.side }}"{% if layout.split %} aria-current="page"{% endif %} data-command="Diff layout: split">Split</a>
-      </nav>
-    </div>
-    <div class="file-stack">
-    {% for f in files %}
-    <details class="panel file" id="{{ f.anchor }}" data-path="{{ f.path }}"{% if not f.collapsed %} open{% endif %}>
-      <summary class="file-head" data-row>
-        <span class="mono path"><span class="faint">{{ f.dir }}</span><span class="strong">{{ f.name }}</span></span>
-        <span class="file-meta">{% if f.kind != "" %}<span class="{% if f.risk == "high" %}t-hi{% endif %}">{{ f.kind }}</span>{% endif %}{% if f.change != "" %}<span>{{ f.change }}{% if f.change == "Renamed" or f.change == "Copied" %} from <span class="mono">{{ f.old_path }}</span>{% endif %}</span>{% endif %}<span class="mono">{% if f.additions > 0 %}<span class="t-ok">+{{ f.additions }}</span>{% endif %}{% if f.deletions > 0 %} <span class="t-bad">−{{ f.deletions }}</span>{% endif %}</span>{% if f.blame != "" %}<a class="link" href="{{ f.blame }}"{% if f.blamed %} aria-pressed="true"{% endif %}>{% if f.blamed %}Hide blame{% else %}Blame{% endif %}</a>{% endif %}</span>
-      </summary>
-      {% if f.blame_note != "" %}<p class="file-note">{{ f.blame_note }}</p>{% endif %}
-      {% if f.binary %}<p class="file-note">Binary file. There are no lines to show.</p>
-      {% elif f.too_large %}<p class="file-note">This file's change is too large to show here: {{ f.additions + f.deletions }} changed lines.</p>
-      {% elif f.empty %}<p class="file-note">{% if f.change == "Renamed" %}Moved without changes.{% elif f.change == "Copied" %}Copied without changes.{% else %}No lines changed.{% endif %}</p>
-      {% elif not f.drawn %}<p class="file-note"><a class="link" href="{{ f.alone }}">Show this file</a> · {{ f.additions + f.deletions }} changed lines</p>
-      {% else %}{{ f.html | safe }}{% endif %}
-      {% for p in f.peeks %}
-      <details class="peek" id="{{ p.id }}">
-        <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.where }}</span></summary>
-        {{ p.html | safe }}
-      </details>
-      {% endfor %}
-    </details>
-    {% endfor %}
-    </div>
-    {% endif %}
-    {% if elsewhere | length > 0 %}
-    <section class="panel" id="outside" aria-labelledby="outside-title">
-      <div class="panel-head"><h2 class="h2" id="outside-title">Outside the diff</h2><span class="muted">Lines the author points at in files this page does not show as changed</span></div>
-      {% for p in elsewhere %}
-      <details class="peek" id="{{ p.id }}">
-        <summary class="peek-head"><span class="tag reach">Outside the diff</span><span class="grow">{{ p.body }}</span><span class="mono">{{ p.full }}</span></summary>
-        {{ p.html | safe }}
-      </details>
-      {% endfor %}
-    </section>
-    {% endif %}
-    {% endif %}
-
-    <section class="panel threads" id="threads" aria-labelledby="threads-title" data-live="threads">
-      <div class="panel-head"><h2 class="h2" id="threads-title">Threads</h2>
-        <span class="muted">{% if threads.items | length == 0 %}None yet{% else %}{{ threads.open }} open{% if threads.resolved > 0 %} · {{ threads.resolved }} resolved{% endif %}{% endif %}</span>
-        {% if threads.items | length > 1 %}<span class="row gap-8 fold-all" data-with-js hidden><button class="btn small" type="button" data-fold-all="close" data-command="Collapse all threads">Collapse all</button><button class="btn small" type="button" data-fold-all="open" data-command="Expand all threads">Expand all</button></span>{% endif %}</div>
-      {% if threads.drafts | length > 0 %}
-      <div class="pending" id="pending">
-        <div class="pending-head"><span class="chip pending-chip">Pending</span><span class="strong">{{ threads.pending }}</span><span class="muted">Only you see {% if threads.drafts | length == 1 %}it{% else %}them{% endif %} until you send.</span></div>
-        {% for d in threads.drafts %}
-        <article class="thread draft" id="draft-{{ d.id }}" data-at="{{ d.row }}" aria-label="Pending comment on {{ d.where }}">
-          <div class="thread-part">
-            <p class="row gap-8 wrap"><span class="chip pending-chip">Pending</span><span class="mono strong">{{ d.where }}</span>{% if d.revision != "" %}<span class="muted">in {{ d.revision }}</span>{% endif %}</p>
-            <div class="comment-body md">{{ d.html | safe }}</div>
-          </div>
-          <footer class="thread-part thread-actions">
-            <details class="reply">
-              <summary class="btn small">Edit</summary>
-              <form class="col gap-8" action="{{ d.action }}" method="post">{{ csrf_tag | safe }}
-                <label class="sr-only" for="draft-body-{{ d.id }}">Pending comment</label>
-                <textarea class="textarea" id="draft-body-{{ d.id }}" name="body" rows="3" required maxlength="10000">{{ d.body }}</textarea>
-                <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Save</button></div>
-              </form>
-            </details>
-            <form action="{{ d.action }}/discard" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">Discard</button></form>
-          </footer>
-        </article>
-        {% endfor %}
-        <form class="pending-send col gap-8" action="{{ threads.batch }}" method="post">{{ csrf_tag | safe }}
-          <input type="hidden" name="revision" value="{{ threads.revision }}">
-          <div class="field"><label for="batch-summary">Summary <span class="muted">(optional)</span></label><textarea class="textarea" id="batch-summary" name="summary" rows="2" maxlength="10000" placeholder="What you think of the change as a whole"></textarea></div>
-          <div class="row gap-8 wrap">
-            {% if threads.instruct %}<button class="btn small agent" type="submit" name="action" value="agent" data-command="Send pending comments to {{ threads.agent }}">Send to {{ threads.agent }}</button>{% endif %}
-            <button class="btn small{% if not threads.instruct %} primary{% endif %}" type="submit" name="action" value="post">Post comments</button>
-            <button class="btn small danger" type="submit" name="action" value="discard">Discard all</button>
-          </div>
-          {% if threads.instruct %}<p class="muted">{{ threads.agent }} gets all of them in one piece of work and answers with one revision.</p>{% endif %}
-        </form>
-      </div>
-      {% endif %}
-      {% for group in threads.groups %}
-      {% if group.batch %}
-      <details class="batch" id="batch-{{ group.id }}" data-fold{% if group.open %} open{% endif %}>
-        <summary class="batch-head"><span class="fold-mark" aria-hidden="true"></span><span class="strong">Review by {{ group.author }}</span><span class="muted">{{ group.count }}{% if group.sent != "" %} · {{ group.sent }}{% endif %} · {{ group.ago }}</span></summary>
-      {% endif %}
-      {% for th in group.items %}
-      <details class="thread{% if not th.open %} is-resolved{% endif %}{% if th.task.working %} is-working{% endif %}{% if th.stuck != "" %} is-stuck{% endif %}" id="thread-{{ th.id }}" data-at="{{ th.row }}" data-fold tabindex="-1" aria-label="Thread on {{ th.where }}"{% if th.expanded %} open{% endif %}>
-        <summary class="thread-part thread-fold">
-          <span class="fold-mark" aria-hidden="true"></span>
-          <span class="mono strong">{{ th.where }}</span>
-          <span class="muted">{{ th.author }}</span>
-          <span class="fold-line clip">{{ th.summary }}</span>
-          <span class="fold-meta muted">{% if th.replies != "" %}{{ th.replies }} · {% endif %}{% if not th.open %}resolved{% elif th.stuck != "" %}needs a person{% elif th.task.working %}{{ threads.agent }} is working{% elif th.task.state == "queued" %}waiting for {{ threads.agent }}{% elif th.task.state == "done" %}answered{% elif th.outdated %}outdated{% else %}open{% endif %}</span>
-        </summary>
-        <header class="thread-part thread-head{% if th.open and not th.outdated %} plain{% endif %}">
-          <p class="row gap-8 wrap">
-            {% if th.here or th.path == "" %}<span class="mono strong">{{ th.where }}</span>{% else %}<a class="link mono" href="{{ th.href }}">{{ th.where }}</a>{% endif %}
-            {% if th.removed %}<span class="muted">a removed line</span>{% endif %}
-            {% if th.outdated %}<span class="tag" title="The line this thread is about was changed or removed after {{ th.revision }}.">Outdated since {{ th.revision }}</span>
-            {% elif not th.here and th.revision != "" %}<span class="muted">in {{ th.revision }}</span>{% endif %}
-            {% if not th.open %}<span class="state ok"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8"/></svg>Resolved{% if th.resolved_by != "" %} by {{ th.resolved_by }}{% endif %}</span>{% endif %}
-          </p>
-          {% if th.snippet != "" %}<code class="thread-snippet">{{ th.snippet }}</code>{% endif %}
-        </header>
-        {% for c in th.comments %}
-        <div class="thread-part comment{% if c.deleted_by != "" %} is-deleted{% endif %}" id="comment-{{ c.id }}">
-          {% if c.deleted_by != "" %}
-          <p class="muted">Deleted by {{ c.deleted_by }}</p>
-          {% else %}
-          <span class="who{% if c.agent %} agent{% endif %}" aria-hidden="true">{{ c.initials }}</span>
-          <div class="comment-main">
-            <p class="row gap-8 wrap">{% if c.agent %}<span class="agent-tag">{{ c.author }}</span>{% if c.reviewer %}<span class="chip quiet">Reviewer</span>{% endif %}{% else %}<span class="strong">{{ c.author }}</span>{% endif %}<time class="muted" datetime="{{ c.iso }}" title="{{ c.at | time_ago }}">{{ c.ago }}</time>{% if c.instruction %}<span class="chip agent">Instruction to {{ threads.agent }}</span>{% endif %}</p>
-            <div class="comment-body md">{{ c.html | safe }}</div>
-            {% if c.delete != "" %}
-            <details class="comment-delete">
-              <summary class="link">Delete</summary>
-              <form class="row gap-8 wrap" action="{{ c.delete }}" method="post">{{ csrf_tag | safe }}<span class="muted">Delete this comment? Its text is erased.</span><button class="btn small danger" type="submit">Delete comment</button></form>
-            </details>
-            {% endif %}
-          </div>
-          {% endif %}
-        </div>
-        {% endfor %}
-        {% if th.task.state != "" %}
-        <p class="thread-part task {{ th.task.state }}" role="status"><span class="dot {% if th.task.state == "done" %}ok{% elif th.task.state == "failed" %}bad{% elif th.task.working %}agent{% elif th.task.absent == "revoked" %}hi{% else %}hollow{% endif %}" aria-hidden="true"></span><span class="grow">{{ th.task.text }}{% if th.task.seen_at %} Last call {{ th.task.seen_at | time_ago }}.{% endif %}{% if th.task.href != "" %} <a class="link" href="{{ th.task.href }}">Open it</a>{% endif %}</span><span class="muted">{{ th.task.attempt }}</span></p>
-        {% endif %}
-        {% if th.stuck != "" %}<p class="thread-part t-hi" role="status">{{ th.stuck }}</p>{% endif %}
-        <footer class="thread-part thread-actions">
-          <details class="reply">
-            <summary class="btn small">Reply</summary>
-            <form class="col gap-8" action="{{ th.action }}/comments" method="post">{{ csrf_tag | safe }}
-              <label class="sr-only" for="reply-{{ th.id }}">Reply</label>
-              <textarea class="textarea" id="reply-{{ th.id }}" name="body" rows="3" required maxlength="10000"></textarea>
-              <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Reply</button>{% if th.can_instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}</div>
-            </form>
-          </details>
-          {% if th.can_resolve %}<form action="{{ th.action }}/{% if th.open %}resolve{% else %}reopen{% endif %}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">{% if th.open %}Resolve{% else %}Reopen{% endif %}</button></form>{% endif %}
-        </footer>
-      </details>
-      {% endfor %}
-      {% if group.batch %}</details>{% endif %}
-      {% endfor %}
-      {% if threads.compose %}
-      <details class="thread-new">
-        <summary class="btn small" data-command="Start a thread" data-key="c">Start a thread</summary>
-        <form class="col gap-12" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
-          <input type="hidden" name="revision" value="{{ threads.revision }}">
-          {% if threads.lines %}
-          <div class="row gap-12 wrap top">
-            <div class="field grow"><label for="thread-path">About</label><select class="select" id="thread-path" name="path"><option value="">The whole change</option>{% for path in threads.files %}<option value="{{ path }}">{{ path }}</option>{% endfor %}</select></div>
-            <div class="field w-140"><label for="thread-line">Line in {{ threads.label }}</label><input class="input mono" id="thread-line" name="line" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"></div>
-          </div>
-          {% endif %}
-          <div class="field"><label for="thread-body">Comment</label><textarea class="textarea" id="thread-body" name="body" rows="3" required maxlength="10000"></textarea></div>
-          <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="submit" name="mode" value="draft">Add to batch</button></div>
-          <p class="muted" data-with-js hidden>To comment on one line, click its line number in the diff.</p>
-        </form>
-      </details>
-      {% endif %}
-    </section>
   </div>
-
-  <aside class="review-rail" aria-label="About this review" data-live="rail">
-    {% if approval.shown %}
-    <section class="panel approval" id="approval" aria-labelledby="approval-title">
-      <div class="panel-head"><h2 class="h2" id="approval-title">Approval</h2>
-        <span class="chip {% if approval.state == "waiting" %}waiting{% else %}ok{% endif %}">{{ approval.headline }}</span></div>
-      {% if approval.lines | length > 0 %}
-      <ul class="needs">
-        {% for n in approval.lines %}
-        <li class="need{% if n.met %} met{% endif %}" title="{{ n.sentence }}">
-          <span class="mark" aria-hidden="true"></span>
-          <span class="grow">{{ n.who }}</span>
-          <span class="muted">{{ n.short }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% elif approval.waived_by == "reverts" %}
-      <p class="panel-text muted">Vintage built this revert. The policy's <span class="mono">reverts</span> setting asks for no approval: it lands when its checks pass.</p>
-      {% elif approval.waived_by != "" %}
-      <p class="panel-text muted">The rule <span class="mono">{{ approval.waived_by }}</span> asks for no approval of a change like this.</p>
-      {% endif %}
-      {% if approval.others != "" %}<p class="panel-text muted">Also approved by {{ approval.others }}.</p>{% endif %}
-      {% if approval.uncounted != "" %}<p class="panel-text muted">{{ approval.uncounted }}</p>{% endif %}
-      <div class="panel-foot col gap-8">
-        {% if approval.can %}
-        <form class="col gap-8" action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
-          {% if approval.flagged %}
-          <label class="ack"><input type="checkbox" name="acknowledged" value="1" required><span>I have read what {{ approval.label }} does beyond its description.</span></label>
-          <button class="btn large wide caution" type="submit" data-command="Approve {{ approval.label }} despite the mismatch" data-key="a">Approve despite mismatch</button>
-          {% else %}
-          <button class="btn primary large wide" type="submit" data-command="Approve {{ approval.label }}" data-key="a">Approve {{ approval.label }}</button>
-          {% endif %}</form>
-        {% elif approval.mine %}
-        <form action="{{ base }}/approvals/withdraw" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}">
-          <button class="btn small" type="submit" data-command="Withdraw my approval">Withdraw approval</button></form>
-        {% endif %}
-        {% if approval.note != "" %}<p class="muted">{{ approval.note }}{% if approval.target != "" %} <a class="link" href="{{ approval.target }}">Open {{ approval.label }}</a>{% endif %}</p>{% endif %}
-      </div>
-    </section>
-    {% endif %}
-    {% if agents.shown %}
-    <section class="panel" id="agent-review" aria-labelledby="agent-review-title">
-      <div class="panel-head"><h2 class="h2" id="agent-review-title">Agent review</h2></div>
-      {% if agents.verdicts | length > 0 %}
-      <ul class="agent-verdicts">
-        {% for v in agents.verdicts %}
-        <li class="agent-verdict{% if not v.current %} earlier{% endif %}">
-          <span class="row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ v.agent }}</span><span class="chip {{ v.tone }}">{{ v.label }}</span></span>
-          <span class="muted">On {{ v.revision }}{% if not v.current %}, an earlier revision{% elif v.counted %} · counts for rule <span class="mono">{{ agents.rule }}</span>{% elif v.label == "Approved" %} · not counted for the policy{% endif %}</span>
-          <p class="agent-verdict-text">{{ v.summary }}</p>
-        </li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      {% if agents.uncounted != "" %}<p class="panel-text muted">{{ agents.uncounted }}</p>{% endif %}
-      {% for w in agents.working %}
-      <div class="panel-text row between gap-8"><span><span class="dot agent" aria-hidden="true"></span> {{ w.said }}{% if w.asker != "" %} <span class="muted">Asked by {{ w.asker }}.</span>{% endif %}</span>
-        {% if w.cancel != "" %}<form action="{{ w.cancel }}" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Withdraw {{ w.agent }}'s review">Withdraw</button></form>{% endif %}</div>
-      {% endfor %}
-      {% if agents.choices | length > 0 %}
-      <form class="panel-foot row gap-8" action="{{ agents.action }}" method="post">{{ csrf_tag | safe }}
-        <label class="sr-only" for="agent-reviewer">Agent</label>
-        <select class="select grow" id="agent-reviewer" name="agent">{% for name in agents.choices %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</select>
-        <button class="btn small" type="submit" data-command="Ask an agent to review">Ask to review</button>
-      </form>
-      {% endif %}
-    </section>
-    {% endif %}
-    {% if proof.shown %}
-    <section class="panel" id="proof" aria-labelledby="proof-title">
-      <div class="panel-head"><h2 class="h2" id="proof-title">Proof</h2>
-        <span class="chip {% if proof.state == "proved" %}ok{% elif proof.state == "unproved" %}hi{% else %}waiting{% endif %}">{{ proof.headline }}</span></div>
-      <p class="panel-text">{{ proof.kind }}{% if proof.tests | length > 0 %}:{% else %}.{% endif %}</p>
-      {% if proof.tests | length > 0 %}
-      <ul class="proof-tests">{% for path in proof.tests %}<li class="mono clip">{{ path }}</li>{% endfor %}</ul>
-      {% endif %}
-      {% if proof.sides | length > 0 %}
-      <ul class="needs">
-        {% for side in proof.sides %}
-        <li class="need{% if side.good == "yes" %} met{% endif %}">
-          <span class="mark{% if side.good == "no" %} bad{% endif %}" aria-hidden="true"></span>
-          <span class="col gap-4 grow"><span class="row between proof-side"><span>{{ side.name }}</span><span class="muted">{{ side.said }}</span></span>
-            {% if side.sha != "" %}<span class="muted">{% if side.href != "" %}<a class="link mono" href="{{ side.href }}" rel="noopener">{{ side.sha }}</a>{% else %}<span class="mono">{{ side.sha }}</span>{% endif %}{% for c in side.checks %} · <span class="mono"{% if c.summary != "" %} title="{{ c.summary }}"{% endif %}>{{ c.name }}</span> {{ c.state }}{% endfor %}</span>{% endif %}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      {% if proof.reason != "" %}<p class="panel-text{% if proof.state == "unproved" %} t-hi{% else %} muted{% endif %}" role="status">{{ proof.reason }}</p>{% endif %}
-      {% if proof.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ proof.repair }}</p>{% endif %}
-    </section>
-    {% endif %}
-    {% if conflicts.shown %}
-    <section class="panel" id="conflicts" aria-labelledby="conflicts-title">
-      <div class="panel-head"><h2 class="h2" id="conflicts-title">Conflicts</h2><span class="chip hi">Does not merge</span></div>
-      <p class="panel-text" role="status">This change no longer merges into <span class="mono">{{ conflicts.target }}</span>. It cannot land until {% if conflicts.files | length > 0 %}the conflicts in these files are resolved:{% else %}its conflicts are resolved.{% endif %}</p>
-      {% if conflicts.files | length > 0 %}<ul class="needs">{% for path in conflicts.files %}<li class="need"><span class="mark bad" aria-hidden="true"></span><span class="grow mono clip" title="{{ path }}">{{ path }}</span></li>{% endfor %}</ul>{% endif %}
-      {% if conflicts.hidden != "" %}<p class="panel-text muted">{{ conflicts.hidden }}</p>{% endif %}
-      <p class="panel-text muted">{% if conflicts.source != "" %}Resolve them here, or merge <span class="mono">{{ conflicts.target }}</span> into <span class="mono">{{ conflicts.source }}</span> on your machine and push.{% else %}Merge <span class="mono">{{ conflicts.target }}</span> into the change, resolve the conflicts and add the new commit as a revision.{% endif %} The new revision needs its approvals again.</p>
-      <div class="panel-foot"><a class="btn small" href="{{ base }}/conflicts" data-command="Resolve the conflicts">Resolve conflicts</a></div>
-    </section>
-    {% endif %}
-    {% if landing.shown %}
-    <section class="panel" id="landing" aria-labelledby="landing-title">
-      <div class="panel-head"><h2 class="h2" id="landing-title">Landing</h2>
-        <span class="chip {% if landing.state == "landed" %}ok{% elif landing.state == "failed" or landing.state == "conflict" or landing.held != "" %}hi{% else %}waiting{% endif %}">{{ landing.headline }}</span></div>
-      {% if landing.sentence != "" %}<p class="panel-text" role="status">{{ landing.sentence }}</p>{% endif %}
-      {% if landing.held != "" %}<p class="panel-text muted" role="status">{{ landing.held }}</p>{% endif %}
-      {% if landing.checks | length > 0 %}
-      <ul class="needs">
-        {% for c in landing.checks %}
-        <li class="need{% if c.state == "passed" %} met{% endif %}"{% if c.summary != "" %} title="{{ c.summary }}"{% endif %}>
-          <span class="mark{% if c.state == "failed" %} bad{% endif %}" aria-hidden="true"></span>
-          <span class="grow mono clip">{{ c.name }}</span>
-          <span class="muted">{% if c.state == "passed" %}Passed{% elif c.state == "failed" %}Failed{% else %}Running{% endif %}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      {% if landing.repair != "" %}<p class="panel-text"><span class="dot agent" aria-hidden="true"></span> {{ landing.repair }}</p>{% endif %}
-      <div class="panel-foot row gap-8">
-        {% if landing.held != "" %}<button class="btn" type="button" disabled>{{ landing.action }}</button>{% endif %}
-        {% if landing.state == "conflict" %}<a class="btn" href="{{ base }}/conflicts">Resolve conflicts</a>{% endif %}
-        {% if landing.can %}<form action="{{ base }}/landing" method="post">{{ csrf_tag | safe }}<button class="btn{% if landing.state != "failed" and landing.state != "conflict" %} primary{% endif %}" type="submit" data-command="{{ landing.action }}">{{ landing.action }}</button></form>{% endif %}
-        {% if landing.can_cancel %}<form action="{{ base }}/landing/cancel" method="post">{{ csrf_tag | safe }}<button class="btn small danger" type="submit" data-command="Take out of the landing queue">Take out of the queue</button></form>{% endif %}
-        {% if landing.revert %}<form action="{{ landing.revert.action }}" method="post">{{ csrf_tag | safe }}<input type="hidden" name="sha" value="{{ landing.revert.sha }}"><button class="btn small danger" type="submit" data-command="Revert {{ landing.revert.short }}">Revert</button></form>{% endif %}
-        {% if landing.state != "none" %}<a class="link" href="{{ landing.queue }}">Open the queue</a>{% endif %}
-      </div>
-    </section>
-    {% endif %}
-    <section class="panel" id="revisions" aria-labelledby="revisions-title">
-      <div class="panel-head"><h2 class="h2" id="revisions-title">Revisions</h2><span class="count">{{ revisions | length }}</span></div>
-      <div class="list">
-        {% for r in revisions | reverse %}
-        <a class="item rev" href="{{ r.href }}"{% if r.current %} aria-current="true"{% endif %}>
-          <span class="mono strong">{{ r.label }}</span>
-          <span class="col grow gap-4"><span>{{ r.author }} · {{ r.at | time_ago }}</span>
-            <span class="muted">{% if r.state == "ready" %}<span class="mono">{{ r.head }}</span> · {{ r.files }} {% if r.files == 1 %}file{% else %}files{% endif %}{% elif r.state == "pending" %}Reading from Git{% else %}<span class="t-bad">Could not be read</span>{% endif %}</span>{% if r.resolved != "" %}<span class="muted">{{ r.resolved }}</span>{% endif %}</span>
-        </a>
-        {% endfor %}
-      </div>
-      {% if review.open %}
-      <div class="panel-foot col gap-8">
-        {% if review.source != "" %}
-        <form action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Check the branch for new commits">Check for new commits</button></form>
-        <p class="muted">Reads the tip of <span class="mono">{{ review.source }}</span> again.</p>
-        {% else %}
-        <form class="col gap-8" action="{{ base }}/revisions" method="post">{{ csrf_tag | safe }}
-          <div class="field"><label for="head">Commit of the next revision</label><input class="input mono" id="head" name="head" required minlength="40" maxlength="40" pattern="[0-9a-f]{40}" placeholder="40-character commit id" autocomplete="off" spellcheck="false"></div>
-          <div><button class="btn small" type="submit">Add revision</button></div>
-        </form>
-        {% endif %}
-      </div>
-      {% endif %}
-    </section>
-    <section class="panel" id="details" aria-labelledby="details-title">
-      <div class="panel-head"><h2 class="h2" id="details-title">Details</h2></div>
-      <dl class="facts">
-        <dt>Repository</dt><dd class="mono">{{ review.repository }}</dd>
-        <dt>Into</dt><dd class="mono">{{ review.target }}</dd>
-        {% if review.source != "" %}<dt>From</dt><dd class="mono">{{ review.source }}</dd>{% endif %}
-        {% if revision and revision.state == "ready" %}
-        <dt>Commit</dt><dd class="mono">{{ revision.head }}</dd>
-        <dt>Compared with</dt><dd class="mono">{{ revision.base }}</dd>
-        <dt>Size</dt><dd>{{ revision.files }} {% if revision.files == 1 %}file{% else %}files{% endif %}, <span class="t-ok">+{{ revision.additions }}</span> <span class="t-bad">−{{ revision.deletions }}</span></dd>
-        {% endif %}
-        {% if review.pull_url != "" %}<dt>Pull request</dt><dd><a class="link" href="{{ review.pull_url }}" rel="noopener">#{{ review.pull }} on GitHub</a></dd>{% endif %}
-      </dl>
-      {% if review.pull_error != "" %}<p class="panel-note t-hi" role="status">The pull request on GitHub is out of date: {{ review.pull_error }}</p>{% endif %}
-      {% if review.can_close %}
-      <form class="panel-foot col gap-8" action="{{ base }}/close" method="post">{{ csrf_tag | safe }}<div><button class="btn small" type="submit" data-command="Close this review">Close review</button></div><span class="muted">Ends the review without landing it.</span></form>
-      {% elif review.can_reopen %}
-      <form class="panel-foot" action="{{ base }}/reopen" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit" data-command="Reopen this review">Reopen review</button></form>
-      {% endif %}
-    </section>
-  </aside>
+  {% if not revision %}
+  <section class="panel"><div class="empty"><h2 class="h2">No revision yet</h2><p class="lead">This review has no commit to show.</p></div></section>
+  {% elif revision.state == "pending" %}
+  <section class="panel" role="status"><div class="empty"><h2 class="h2">Reading {{ revision.label }} from Git</h2><p class="lead">Vintage is fetching <span class="mono">{{ revision.requested }}</span> and working out what changed. This page shows the diff as soon as it is ready.</p><p><a class="btn small" href="{{ revision.href }}">Check now</a></p></div></section>
+  {% elif revision.state == "failed" %}
+  <section class="panel"><div class="empty"><h2 class="h2">{{ revision.label }} could not be read</h2><p class="lead">{{ revision.error }}.</p>
+    {% if review.open %}<form action="{{ base }}/revisions/{{ revision.number }}/retry" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit">Try again</button></form>{% endif %}</div></section>
+  {% endif %}
 </div>
-<div data-live="bar">
-{% if approval.shown and approval.can %}
-<div class="approve-bar">
-  <span class="grow muted">{{ approval.note }}</span>
-  {% if approval.flagged %}<a class="btn caution" href="#approval">Approve despite mismatch</a>
-  {% else %}<form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit">Approve {{ approval.label }}</button></form>{% endif %}
+<nav class="parts" aria-label="Parts of this review">
+  {% for part in parts %}<a id="{{ part.id }}" href="{{ part.href }}" data-part="{{ part.key }}" data-key="{{ part.shortcut }}" data-command="Open {{ part.label | lower }}"{% if part.current %} aria-current="page"{% endif %}>{{ part.label }}<span data-live="part-{{ part.key }}">{% if part.count != "" %} <span class="count">{{ part.count }}</span>{% endif %}</span></a>{% endfor %}
+</nav>
+<div class="review" data-shows="{{ tab }}" data-events="{{ live.events }}" data-latest="{{ live.latest }}" data-shown="{{ live.shown }}" data-base="{{ base }}"{% if comparing != "" %} data-comparing{% endif %}>
+  <div class="part part-overview" data-panel="overview">{% include "vintage/reviews/_overview.jinja" %}</div>
+  <div class="part part-diff" data-panel="diff">{% include "vintage/reviews/_diff.jinja" %}</div>
+  <div class="part part-activity" data-panel="activity">{% include "vintage/reviews/_activity.jinja" %}</div>
 </div>
-{% endif %}
+<div class="review-bar">
+  {% if files | length > 0 %}
+  <div class="bar-reading" data-with-js hidden>
+    {% if stepper.total > 0 %}<span class="bar-steps"><button class="btn small quiet" type="button" data-step="-1" aria-label="Previous {{ stepper.word }}"><kbd class="kbd">[</kbd></button><button class="btn small quiet" type="button" data-step="1" aria-label="Next {{ stepper.word }}"><kbd class="kbd">]</kbd></button><span class="bar-word">{{ stepper.total }} {{ stepper.word }}{% if stepper.total != 1 %}s{% endif %}</span></span>{% endif %}
+    <span class="bar-viewed" role="status"><span data-viewed-count></span> viewed</span>
+    <button class="btn small quiet" type="button" data-open="drawer" data-key="d" data-command="Threads and claims" aria-haspopup="dialog">Threads and claims</button>
+  </div>
+  {% endif %}
+  <div data-live="bar">
+    {% if threads.drafts | length > 0 %}<a class="btn small bar-send" href="#pending" data-command="Send pending comments">Send {% if threads.drafts | length == 1 %}1 comment{% else %}{{ threads.drafts | length }} comments{% endif %}</a>{% endif %}
+    {% if approval.shown and approval.can %}
+    <span class="bar-approve">
+      {% if approval.flagged %}<a class="btn caution" href="#approval">Approve despite mismatch</a>
+      {% else %}<form action="{{ base }}/approvals" method="post">{{ csrf_tag | safe }}<input type="hidden" name="revision" value="{{ approval.revision }}"><button class="btn primary" type="submit" title="{{ approval.note }}">Approve {{ approval.label }}</button></form>{% endif %}
+    </span>
+    {% endif %}
+  </div>
 </div>
+{% include "vintage/reviews/_drawer.jinja" %}
 {% if threads.compose and (threads.lines or threads.comparing) %}
 <template id="composer">
   <form class="thread composer" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
     <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="path"><input type="hidden" name="side"><input type="hidden" name="line">
     <div class="thread-part">
       <label class="col gap-8"><span class="mono muted" data-where></span><textarea class="textarea" name="body" rows="3" required maxlength="10000"></textarea></label>
-      <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Comment</button>{% if threads.instruct %}<button class="btn small agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button>{% endif %}<button class="btn small" type="submit" name="mode" value="draft">Add to batch</button><button class="btn small" type="button" data-cancel>Cancel</button></div>
+      <div class="row gap-8 wrap">{% include "vintage/reviews/_send.jinja" %}<button class="btn small quiet push" type="button" data-cancel>Cancel</button></div>
     </div>
   </form>
 </template>

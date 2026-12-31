@@ -68,6 +68,7 @@ module Vintage
           "repository" => names[item.review.repository_id]? || "",
           "author"     => item.review.author_name,
           "agent"      => item.review.by_agent?,
+          "retry"      => "/#{organization.slug}/reviews/#{item.review.number}#landing",
           "why"        => visibility.on(item.review).scrub(nil, item.entry.failure || "It did not land."),
           "repair"     => repair(item.repair, item.review.author_name),
           "at"         => item.entry.finished_at,

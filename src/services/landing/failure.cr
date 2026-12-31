@@ -9,9 +9,10 @@ module Vintage
       SLOW      = "slow"
       PUSH      = "push"
       REFUSED   = "refused"
+      ALREADY   = "already"
       OTHER     = "other"
 
-      ALL = [CONFLICT, CHECKS, NO_CHECKS, SLOW, PUSH, REFUSED, OTHER]
+      ALL = [CONFLICT, CHECKS, NO_CHECKS, SLOW, PUSH, REFUSED, ALREADY, OTHER]
 
       def self.conflict(branch : String, paths : Array(String)) : String
         "It no longer merges into #{branch}: #{shown(paths)} #{paths.size == 1 ? "conflicts" : "conflict"}."
@@ -47,6 +48,15 @@ module Vintage
         "then try landing again."
       end
 
+      # Not a failure of the change: the branch got it another way, and there is nothing left to do but close the review.
+      def self.already_there(branch : String) : String
+        "Nothing is left to land: #{branch} already has this change."
+      end
+
+      def self.already_there?(entry : LandingEntry) : Bool
+        kind(entry.state, entry.failure) == ALREADY
+      end
+
       # The reason a stopped landing counts as, from its state and the sentence stored on it.
       def self.kind(state : String, failure : String?) : String
         return CONFLICT if state == LandingEntry::CONFLICT
@@ -57,6 +67,7 @@ module Vintage
         when /\AThe checks on .+ did not finish /     then SLOW
         when /\A\S+ could not be moved: /             then PUSH
         when /\AThe Git host refused the commit to /  then REFUSED
+        when /\ANothing is left to land: /            then ALREADY
         else                                               OTHER
         end
       end

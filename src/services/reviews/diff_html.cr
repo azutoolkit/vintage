@@ -71,13 +71,14 @@ module Vintage
 
       # `anchor` prefixes the id of every row: `<anchor>-L<old line>` and `<anchor>-R<new line>`.
       # `language` colours the code (`Syntax.language(path)`); without one the lines are shown as they are.
-      # `split` draws old beside new; `blame` adds a column naming who last changed each old line.
+      # `split` draws old beside new; `blame` adds a column naming who last changed each old line. `claims` are what
+      # the author says about lines of the new file, by line: each is said above the line it names.
       def self.hunks(hunks : Array(Diff::Hunk), anchor : String, stepper : Stepper? = nil,
                      language : Syntax::Language? = nil, split : Bool = false,
-                     blame : Hash(Int32, Blame::Line)? = nil) : String
+                     blame : Hash(Int32, Blame::Line)? = nil, claims : Hash(Int32, Array(String))? = nil) : String
         gutter = blame.try { |lines| Gutter.new(lines) }
         String.build do |io|
-          hunks.each { |hunk| hunk(io, hunk, anchor, stepper, language, split, gutter) }
+          hunks.each { |hunk| hunk(io, hunk, anchor, stepper, language, split, gutter, claims) }
         end
       end
 
@@ -118,7 +119,7 @@ module Vintage
       end
 
       private def self.hunk(io : IO, hunk : Diff::Hunk, anchor : String, stepper : Stepper?, language : Syntax::Language?,
-                            split : Bool, gutter : Gutter?) : Nil
+                            split : Bool, gutter : Gutter?, claims : Hash(Int32, Array(String))?) : Nil
         step = stepper.try(&.take(hunk))
         io << %(<div class="hunk-head")
         io << %( id="risk-) << step << %(" data-risk tabindex="-1") if step
@@ -134,10 +135,13 @@ module Vintage
         marks = marks(hunk.lines)
         if split
           io << %(</div><div class="diff sides) << (gutter ? " blamed" : "") << %(">)
-          split(io, hunk.lines, anchor, language, marks, gutter)
+          split(io, hunk.lines, anchor, language, marks, gutter, claims)
         else
           io << %(</div><div class="diff) << (gutter ? " blamed" : "") << %(">)
-          hunk.lines.each_with_index { |line, index| line(io, line, anchor, language, marks.try(&.[index]?), gutter) }
+          hunk.lines.each_with_index do |line, index|
+            claimed(io, line.new_no, claims) unless line.kind.no_newline?
+            line(io, line, anchor, language, marks.try(&.[index]?), gutter)
+          end
         end
         io << "</div>"
       end
@@ -145,7 +149,8 @@ module Vintage
       # Old beside new: a context line fills both halves; a run of removed lines sits beside the run of added
       # lines that follows it, row by row, and the longer run leaves the other half empty.
       private def self.split(io : IO, lines : Array(Diff::Line), anchor : String, language : Syntax::Language?,
-                             marks : Hash(Int32, Range(Int32, Int32))?, gutter : Gutter?) : Nil
+                             marks : Hash(Int32, Range(Int32, Int32))?, gutter : Gutter?,
+                             claims : Hash(Int32, Array(String))?) : Nil
         index = 0
         while index < lines.size
           line = lines[index]
@@ -155,6 +160,7 @@ module Vintage
             io << "</span></div>"
             index += 1
           elsif line.kind.context?
+            claimed(io, line.new_no, claims)
             io << %(<div class="diff-row">)
             half(io, line, true, anchor, language, nil, gutter)
             half(io, line, false, anchor, language, nil, nil)
@@ -172,12 +178,24 @@ module Vintage
             Math.max(added - removed, index - added).times do |offset|
               left = removed + offset < added ? removed + offset : nil
               right = added + offset < index ? added + offset : nil
+              right.try { |at| claimed(io, lines[at].new_no, claims) }
               io << %(<div class="diff-row">)
               half(io, left.try { |at| lines[at] }, true, anchor, language, left.try { |at| marks.try(&.[at]?) }, gutter)
               half(io, right.try { |at| lines[at] }, false, anchor, language, right.try { |at| marks.try(&.[at]?) }, nil)
               io << "</div>"
             end
           end
+        end
+      end
+
+      # What the author claims about the line that follows. Vintage checked that the claim points here and nothing else,
+      # so it says whose words these are and never that they hold.
+      private def self.claimed(io : IO, number : Int32?, claims : Hash(Int32, Array(String))?) : Nil
+        return unless number && claims
+        claims[number]?.try &.each do |body|
+          io << %(<div class="claim-note"><span class="cap">Claim</span><span>)
+          HTML.escape(body, io)
+          io << "</span></div>"
         end
       end
 

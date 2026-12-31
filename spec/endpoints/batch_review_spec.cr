@@ -294,11 +294,11 @@ describe "threads that fold" do
     Web.post(client, "/acme/reviews/1/threads/#{done.id}/resolve", {} of String => String)
 
     page = Web.get(client, "/acme/reviews/1").body
-    page.should match(/<details class="thread" id="thread-#{open.id}"[^>]* open>/)
+    page.should match(/<details class="thread is-open" id="thread-#{open.id}"[^>]* open>/)
     page.should match(/<details class="thread is-resolved" id="thread-#{done.id}"[^>]*aria-label="[^"]*">/)
     page.should contain "Collapse all"
     page.should_not contain %(id="thread-list")
-    page.should match(/id="open-threads"><span class="count">1<\/span> open thread</)
+    page.should match(/id="open-threads"[^>]*>Activity<span data-live="part-activity"> <span class="count">1 open<\/span></)
   end
 
   it "finds the instruction the agent already has, whatever its spacing" do

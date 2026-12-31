@@ -1,0 +1,60 @@
+<section class="panel threads" id="threads" aria-labelledby="threads-title" data-live="threads">
+  <div class="panel-head threads-head"><h2 class="h2" id="threads-title">Activity</h2>
+    {% if threads.items | length > 0 %}
+    <fieldset class="filters"><legend class="sr-only">Show</legend>
+      <label><input type="radio" name="shown" id="show-all" value="all" checked><span>All</span></label>
+      <label><input type="radio" name="shown" id="show-open" value="open"><span>Open <span class="count">{{ threads.open }}</span></span></label>
+      {% if threads.agent != "" %}<label><input type="radio" name="shown" id="show-asked" value="asked"><span>Instructions <span class="count">{{ threads.asked }}</span></span></label>{% endif %}
+      <label><input type="radio" name="shown" id="show-resolved" value="resolved"><span>Resolved <span class="count">{{ threads.resolved }}</span></span></label>
+    </fieldset>
+    {% endif %}
+    {% if threads.items | length > 1 %}<span class="row gap-8 fold-all" data-with-js hidden><button class="btn small quiet" type="button" data-fold-all="close" data-command="Collapse all threads">Collapse all</button><button class="btn small quiet" type="button" data-fold-all="open" data-command="Expand all threads">Expand all</button></span>{% endif %}</div>
+  {% if threads.drafts | length > 0 %}
+  <div class="pending" id="pending">
+    <div class="pending-head"><span class="chip pending-chip">Pending</span><span class="strong">{{ threads.pending }}</span><span class="muted">Only you see {% if threads.drafts | length == 1 %}it{% else %}them{% endif %} until you send.</span></div>
+    {% for d in threads.drafts %}{% include "vintage/reviews/_draft.jinja" %}{% endfor %}
+    <form class="pending-send col gap-8" action="{{ threads.batch }}" method="post">{{ csrf_tag | safe }}
+      <input type="hidden" name="revision" value="{{ threads.revision }}">
+      <div class="field"><label for="batch-summary">Summary <span class="muted">(optional)</span></label><textarea class="textarea" id="batch-summary" name="summary" rows="2" maxlength="10000" placeholder="What you think of the change as a whole"></textarea></div>
+      <div class="row gap-8 wrap">
+        {% if threads.instruct %}<button class="btn small agent" type="submit" name="action" value="agent" data-command="Send pending comments to {{ threads.agent }}">Send to {{ threads.agent }}</button>{% endif %}
+        <button class="btn small{% if not threads.instruct %} primary{% endif %}" type="submit" name="action" value="post">Post comments</button>
+        <button class="btn small danger push" type="submit" name="action" value="discard">Discard all</button>
+      </div>
+      {% if threads.instruct %}<p class="muted">{{ threads.agent }} gets all of them in one piece of work and answers with one revision.</p>{% endif %}
+    </form>
+  </div>
+  {% endif %}
+  <div class="timeline">
+  {% for row in threads.timeline %}
+  {% if row.event %}
+  <p class="event {{ row.event.kind }}"><span class="event-mark" aria-hidden="true"></span><span class="grow">{% if row.event.agent %}<span class="agent-tag">{{ row.event.who }}</span>{% elif row.event.who != "" %}<span class="strong">{{ row.event.who }}</span>{% endif %} {% if row.event.href != "" %}<a class="event-link" href="{{ row.event.href }}">{{ row.event.text }}</a>{% else %}{{ row.event.text }}{% endif %}</span><time class="muted" datetime="{{ row.event.iso }}">{{ row.event.ago }}</time></p>
+  {% elif row.group.batch %}
+  {% set group = row.group %}
+  <details class="batch" id="batch-{{ group.id }}" data-fold{% if group.open %} open{% endif %}>
+    <summary class="batch-head"><span class="fold-mark" aria-hidden="true"></span><span class="strong">Review by {{ group.author }}</span><span class="muted">{{ group.count }}{% if group.sent != "" %} · {{ group.sent }}{% endif %} · {{ group.ago }}</span></summary>
+    {% for th in group.items %}{% include "vintage/reviews/_thread.jinja" %}{% endfor %}
+  </details>
+  {% else %}
+  {% for th in row.group.items %}{% include "vintage/reviews/_thread.jinja" %}{% endfor %}
+  {% endif %}
+  {% endfor %}
+  </div>
+  {% if threads.compose %}
+  <details class="thread-new">
+    <summary class="btn small" data-command="Start a thread" data-key="c">Start a thread</summary>
+    <form class="col gap-12" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
+      <input type="hidden" name="revision" value="{{ threads.revision }}">
+      {% if threads.lines %}
+      <div class="row gap-12 wrap top">
+        <div class="field grow"><label for="thread-path">About</label><select class="select" id="thread-path" name="path"><option value="">The whole change</option>{% for path in threads.files %}<option value="{{ path }}">{{ path }}</option>{% endfor %}</select></div>
+        <div class="field w-140"><label for="thread-line">Line in {{ threads.label }}</label><input class="input mono" id="thread-line" name="line" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"></div>
+      </div>
+      {% endif %}
+      <div class="field"><label for="thread-body">Comment</label><textarea class="textarea" id="thread-body" name="body" rows="3" required maxlength="10000"></textarea></div>
+      {% include "vintage/reviews/_send.jinja" %}
+      <p class="muted" data-with-js hidden>To comment on one line, click its line number in the diff.</p>
+    </form>
+  </details>
+  {% endif %}
+</section>

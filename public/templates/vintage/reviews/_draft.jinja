@@ -1,0 +1,17 @@
+<article class="thread draft" id="draft-{{ d.id }}" data-at="{{ d.row }}" aria-label="Pending comment on {{ d.where }}">
+  <div class="thread-part">
+    <p class="row gap-8 wrap"><span class="chip pending-chip">Pending</span><span class="mono strong">{{ d.where }}</span>{% if d.revision != "" %}<span class="muted">in {{ d.revision }}</span>{% endif %}</p>
+    <div class="comment-body md">{{ d.html | safe }}</div>
+  </div>
+  <footer class="thread-part thread-actions">
+    <details class="reply">
+      <summary class="btn small">Edit</summary>
+      <form class="col gap-8" action="{{ d.action }}" method="post">{{ csrf_tag | safe }}
+        <label class="sr-only" for="draft-body-{{ d.id }}">Pending comment</label>
+        <textarea class="textarea" id="draft-body-{{ d.id }}" name="body" rows="3" required maxlength="10000">{{ d.body }}</textarea>
+        <div class="row gap-8 wrap"><button class="btn small primary" type="submit">Save</button></div>
+      </form>
+    </details>
+    <form action="{{ d.action }}/discard" method="post">{{ csrf_tag | safe }}<button class="btn small" type="submit">Discard</button></form>
+  </footer>
+</article>

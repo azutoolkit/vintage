@@ -56,6 +56,11 @@ module Vintage
       def stopped? : Bool
         state.in?("failed", "conflict")
       end
+
+      # Stopped because the default branch already has the change: nobody has to repair anything.
+      def already_there? : Bool
+        stopped? && entry.try { |entry| Failure.already_there?(entry) } == true
+      end
     end
   end
 end

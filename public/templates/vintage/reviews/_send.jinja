@@ -1,0 +1,9 @@
+<div class="send">
+  <button class="btn small primary" type="submit" name="mode" value="draft">Add to batch</button>
+  {% if threads.instruct %}
+  <span class="send-now" role="group" aria-label="Send now"><span class="muted" aria-hidden="true">or send now:</span>
+    <span class="segmented"><button class="agent" type="submit" name="mode" value="instruct">Instruct {{ threads.agent }}</button><button type="submit" name="mode" value="">Note for people</button></span></span>
+  {% else %}
+  <button class="btn small" type="submit" name="mode" value="">Send now</button>
+  {% endif %}
+</div>

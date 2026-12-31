@@ -1,0 +1,17 @@
+<dialog class="drawer" id="drawer" aria-labelledby="drawer-title">
+  <div class="panel-head ruled"><h2 class="h2" id="drawer-title">Threads and claims</h2><form method="dialog"><button class="btn small" type="submit">Close</button></form></div>
+  <div data-live="drawer">
+    <h3 class="group-head">Threads <span class="count">{{ threads.items | length }}</span></h3>
+    {% if threads.items | length > 0 %}
+    <div class="list">{% for th in threads.items %}
+      <a class="item drawer-item" href="#thread-{{ th.id }}"><span class="row between gap-8"><span class="mono strong">{{ th.where }}</span><span class="muted">{% if not th.open %}resolved{% elif th.stuck != "" %}needs a person{% elif th.task.working %}{{ threads.agent }} is working{% elif th.task.state == "queued" %}waiting for {{ threads.agent }}{% elif th.task.state == "done" %}answered{% elif th.outdated %}outdated{% else %}open{% endif %}</span></span><span class="muted">{{ th.author }}: {{ th.summary }}</span></a>
+    {% endfor %}</div>
+    {% else %}<p class="drawer-none muted">No threads yet. Click a line number in the diff to start one.</p>{% endif %}
+    {% if claims.any %}
+    <h3 class="group-head">Claims by {{ review.author }} <span class="count">{{ claims.all | length }}</span></h3>
+    <ol class="list">{% for c in claims.all %}
+      <li class="item drawer-item"><span class="row between gap-8"><span class="pill {{ c.kind }}">{{ c.pill }}</span>{% if c.href != "" %}<a class="link mono" href="{{ c.href }}">{{ c.where }}</a>{% elif c.peek != "" %}<a class="link mono" href="{{ c.peek }}" data-peek>{{ c.where }}</a>{% elif c.where != "" %}<span class="mono muted">{{ c.where }}</span>{% endif %}</span><span>{{ c.body }}</span></li>
+    {% endfor %}</ol>
+    {% endif %}
+  </div>
+</dialog>

@@ -305,14 +305,15 @@ describe "risk on the review page" do
     notes = RevisionFile.find_by!(path: "docs/notes.md")
 
     body = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{review.number}").body
-    body.should contain "Claims by mchen, checked against v1"
+    body.should contain %(Claims by mchen <span class="count">4</span>)
     body.should contain %(href="/acme/reviews/#{review.number}?rev=1#f#{file.id}-R2">login.rb:2</a>)
     body.should contain %(#f#{notes.id}-R1">notes.md:1</a>)
     body.should contain "&lt;b&gt;Nothing&lt;/b&gt; else changes"
-    body.should contain %(<span class="mono muted" title="app.rb:900 is not part of this revision's diff.">app.rb:900</span>)
-    body.should contain %(At lines this revision changes <span class="count">2</span>)
-    body.should contain %(<span class="tag reach">Outside the diff</span> <span class="count">1</span>)
-    body.should contain %(Pointing at no line <span class="count">1</span>)
+    body.should contain %(<span class="pill outside" title="app.rb:900 is not part of this revision's diff.">Outside diff</span>)
+    body.should contain %(<span class="mono muted">app.rb:900</span>)
+    brief = body[body.index!(%(id="claims"))...body.index!(%(class="review-rail"))]
+    brief.scan(%(class="pill changed")).size.should eq 2
+    brief.scan(%(class="pill unanchored")).size.should eq 1
     # A claim is never marked as verified: the page says where it points, not that it is true.
     body.should_not contain "In the diff</span>"
     body.should_not contain %(class="state ok")
@@ -343,8 +344,8 @@ describe "risk on the review page" do
     body.should contain "missing.rb:4</span>"
     # Why the file is where it is in the list, and what to check before approving.
     body.should contain "Logic · 1 line outside the diff</span>"
-    body.should contain "Required carefulness"
-    body.should contain "3 lines outside the diff. Before approving:"
+    body.should contain "Before you approve"
+    body.should contain "3 lines outside the diff."
     body.should contain "Check app.rb:10: the author points at it, and it is not part of the diff."
     body.should contain %(<a class="link mono" href="#peek-1" data-peek>app.rb:10</a>)
     body.should contain %(<span class="strong">1 logic hunk</span> to read closely)
@@ -363,7 +364,7 @@ describe "risk on the review page" do
     body = Web.get(client, "/acme/reviews/#{review.number}?from=1&rev=2").body
     body.should contain "v1 → v2:"
     body.should_not contain %(class="peek")
-    body.should_not contain "Required carefulness"
+    body.should_not contain "Before you approve"
   end
 
   it "says what the change does beyond what its review says, linked to the file" do
@@ -383,7 +384,7 @@ describe "risk on the review page" do
     (body.index!("Intent mismatch in v1") < body.index!("did not say what this change is for")).should be_true
     body.should contain "High risk · Mismatch"
     body.should contain %(<span class="chip hi">High caution</span>)
-    body.should contain "The description and the diff disagree. Before approving:"
+    body.should contain "The description and the diff disagree."
     body.should contain "Confirm that the security-sensitive change in src/auth/login.rb is intended."
     body.should contain %(<a class="link mono" href="#f#{file.id}">login.rb</a>)
     body.should contain "Resolve the mismatch between the description and the diff, or approve knowing it."
@@ -395,7 +396,7 @@ describe "risk on the review page" do
     matching = Web.get(Web.signed_in_as(mchen), "/acme/reviews/#{honest.number}").body
     matching.should contain "Matches what it says (checked by rules)."
     matching.should_not contain %(class="mismatch")
-    matching.should_not contain "Required carefulness"
+    matching.should_not contain "Before you approve"
     matching.should contain "1 risky hunk</span> to read closely"
   end
 

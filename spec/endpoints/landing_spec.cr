@@ -269,6 +269,30 @@ describe "the landing pages" do
     Web.get(ben, "/acme/landing/nowhere").status_code.should eq 404
   end
 
+  it "set a change the branch already has apart from what did not land" do
+    scene = scene(ci: false)
+    review = opened(scene, "greeting", "Greet people")
+    approve(scene, review)
+    # The same lines reach main another way.
+    scene.workshop.commit("main", "Greet by hand", {"src/greeting.rb" => "puts :hello\n"})
+    Vintage::Landing::Queue.request(scene.organization, Review.find!(review.id.not_nil!), scene.repository, "@ben")
+
+    entry(review).failure.should eq "Nothing is left to land: main already has this change."
+    ben = Web.signed_in_as(scene.ben)
+    all = Web.get(ben, "/acme/landing").body
+    all.should contain %(id="already-title">Already there</h2>)
+    all.should_not contain "1 stopped"
+    all.should_not contain %(id="stopped-title")
+    one = Web.get(ben, "/acme/landing/platform").body
+    one.should contain %(id="already-title">Already there</h2>)
+    one.should_not contain %(id="stopped-title")
+    page = Web.get(ben, "/acme/reviews/1").body
+    page.should contain "Already on main</a></li>"
+    page.should_not contain "See why it stopped"
+    page.should_not contain "Did not land"
+    Web.get(ben, "/acme/inbox").body.should contain "Already on main"
+  end
+
   it "hide a repository the viewer cannot read" do
     scene = scene()
     Vintage::Hosts.current = DenyingHost.new(Vintage::Hosts.current.as(Vintage::Hosts::Local), ["ben"])

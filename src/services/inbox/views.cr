@@ -1,25 +1,41 @@
 module Vintage
-  # The inbox's three views: everything open, what the viewer can approve now, and the viewer's own reviews with
-  # those of the agents they supervise.
+  # The inbox's views: everything open, what the viewer can approve now, the viewer's own reviews with those of the
+  # agents they supervise, and one for each thing a row can say that somebody has to act on (`Inbox::Pills`).
   module Inbox::Views
     EVERYTHING = ""
     NEEDS      = "needs"
+    READY      = "ready"
+    WORKING    = "working"
+    BLOCKED    = "blocked"
     MINE       = "mine"
-    ALL        = [NEEDS, MINE, EVERYTHING]
+    ALL        = [NEEDS, READY, WORKING, BLOCKED, MINE, EVERYTHING]
 
-    LABELS = {NEEDS => "Needs me", MINE => "Mine and my agents", EVERYTHING => "Everything"}
+    LABELS = {NEEDS => "Needs my review", READY => "Ready to land", WORKING => "Agent working", BLOCKED => "Blocked",
+              MINE => "Mine", EVERYTHING => "All"}
 
     # The view a request asked for; anything unknown is everything.
     def self.pick(value : String) : String
       ALL.includes?(value) ? value : EVERYTHING
     end
 
-    def self.select(view : String, rows : Array(Reviews::Listing::Row), standing : Hash(Int64, Policy::Status),
-                    user : User, access : Repositories::Access, organization : Organization) : Array(Reviews::Listing::Row)
-      case view
-      when NEEDS then needs(rows, standing, user, access, organization)
-      when MINE  then mine(rows, user, organization)
-      else            rows
+    # The open reviews of one viewer sorted into the views, each keeping the order of the list.
+    class Sorted
+      getter rows : Array(Reviews::Listing::Row)
+      getter pills : Hash(Int64, Pills::Pill)
+
+      def initialize(@rows, standing : Hash(Int64, Policy::Status), user : User, access : Repositories::Access, organization : Organization)
+        @needs = Views.needs(@rows, standing, user, access, organization)
+        @mine = Views.mine(@rows, user, organization)
+        @pills = Pills.for(@rows, standing, @needs.map(&.review.id.not_nil!).to_set)
+      end
+
+      def of(view : String) : Array(Reviews::Listing::Row)
+        case view
+        when NEEDS                   then @needs
+        when MINE                    then @mine
+        when READY, WORKING, BLOCKED then @rows.select { |row| @pills[row.review.id.not_nil!]?.try(&.kind) == view }
+        else                              @rows
+        end
       end
     end
 

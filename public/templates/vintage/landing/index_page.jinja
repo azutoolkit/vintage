@@ -9,13 +9,27 @@
     <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="stopped-title">Did not land</h2><span class="muted">Each of these was tested or merged and stopped. Its author, or the agent asked to repair it, takes it from here.</span></div><span class="count">{{ stopped | length }}</span></div>
     <div class="list">
       {% for s in stopped %}
-      <a class="item stop-row" href="{{ s.href }}" data-row>
+      <div class="item stop-row">
         <span class="col gap-4 grow">
-          <span class="row gap-8"><span class="mono strong">{{ s.label }}</span><span class="item-title clip">{{ s.title }}</span></span>
-          <span class="t-hi">{{ s.why }}</span>
+          <span class="row gap-8"><span class="mono strong">{{ s.label }}</span><a class="item-title clip" href="{{ s.href }}" data-row>{{ s.title }}</a></span>
+          <span class="t-bad">{{ s.why }}</span>
           {% if s.repair != "" %}<span class="row gap-6 muted"><span class="dot agent" aria-hidden="true"></span><span>{{ s.repair }}</span></span>{% endif %}
         </span>
         <span class="w-160 col gap-4"><span class="mono">{{ s.repository }}</span><span class="{% if s.agent %}agent-tag fit{% else %}muted{% endif %}">{{ s.author }}</span></span>
+        <a class="btn small" href="{{ s.retry }}">Open to retry</a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% if already | length > 0 %}
+  <section class="panel" aria-labelledby="already-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="already-title">Already there</h2><span class="muted">The branch got these changes another way. Nothing is left to land: close the review.</span></div><span class="count">{{ already | length }}</span></div>
+    <div class="list">
+      {% for s in already %}
+      <a class="item" href="{{ s.href }}" data-row>
+        <span class="mono strong">{{ s.label }}</span><span class="item-title clip grow">{{ s.title }}</span>
+        <span class="{% if s.agent %}agent-tag{% else %}muted{% endif %}">{{ s.author }}</span>
       </a>
       {% endfor %}
     </div>

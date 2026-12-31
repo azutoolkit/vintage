@@ -5,7 +5,8 @@ description: What the landing queue does with a failed check, a conflict or a ti
 # When a landing fails
 
 A review that does not land stays open. Its **Landing** panel says "Did not land" or "Conflict" with the
-reason, and the repository's landing page lists it under **Did not land**. The default branch is never moved
+reason, and the repository's landing page lists it under **Did not land** with the reason, whether an agent was asked to
+repair it, and **Open to retry**. The default branch is never moved
 to a commit that failed.
 
 ## Find out why
@@ -18,9 +19,13 @@ to a commit that failed.
 | "The checks on `<commit>` did not finish within 60 minutes." | CI is slow, or a named check never reports |
 | "main could not be moved: the Git host refused the push. ..." | A branch protection rule or ruleset blocks the app |
 | "The Git host refused the commit to test: ..." | GitHub did not take the `vintage/landing/<n>` branch: the app lacks the Workflows permission, or a rule forbids what is in the commit |
-| "Nothing is left to land: main already has this change." | The same change reached the branch another way |
 
 The landing page's **Activity** has every step in order.
+
+## The branch already has the change
+
+"Nothing is left to land: main already has this change." is not a failure: the same change reached the branch another
+way. The landing page lists it apart, under **Already there**, and the inbox says "Already on main". Close the review.
 
 ## A batch of several
 

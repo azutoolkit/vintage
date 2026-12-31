@@ -188,7 +188,7 @@ For someone a file is hidden from:
 - a sentence Vintage wrote that names the file (why an approval is needed, why a landing stopped, a notification)
   says “a hidden file” instead, and the risk's reason is left out;
 - they cannot approve a revision that changes it, alone or in a batch, and the inbox does not list it under
-  **Needs me**. A reviewer agent whose person cannot see every file is not asked, and its approval does not count.
+  **Needs my review**. A reviewer agent whose person cannot see every file is not asked, and its approval does not count.
 
 The Slack channel gets what someone in no team may see.
 

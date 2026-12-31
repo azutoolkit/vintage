@@ -1,7 +1,7 @@
 module Vintage
   # The review workspace: what the change is for, then its diff. `?rev=2` picks a revision, `?from=1&rev=2`
   # shows only what changed between two of them, `?file=<id>` one file with all of its lines, `?view=split` old
-  # beside new (remembered), `?blame=<id>` who last changed one file's lines.
+  # beside new (remembered), `?blame=<id>` who last changed one file's lines, `?tab=diff` which part is in front.
   struct Reviews::ShowEndpoint
     include Azu::Endpoint(Reviews::ShowRequest, Reviews::ShowPage)
     include Tenancy
@@ -30,7 +30,8 @@ module Vintage
       landing = Landing::Panel.new(organization, review, repository, access.write?(repository))
       agents = Agents::ReviewPanel.new(organization, review, revisions, access.write?(repository))
       reading = Reviews::Reading.for(user, organization, view, show_request.view, show_request.blame)
-      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, board, landing, messages, agents, reading)
+      Reviews::ShowPage.new(shell(user, organization, "inbox", access), organization, view, verdict, board, landing, messages, agents, reading,
+        show_request.place, Reviews::Since.for(review, revisions, user), Reviews::Timeline.of(review, repository, revisions, view.visibility))
     end
 
     # The revision asked for; otherwise the latest one whose diff has been read, else the latest.

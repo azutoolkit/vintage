@@ -67,7 +67,7 @@ describe "proofs on the pages" do
     page.should contain "Passed: it should fail"
     page.should contain "The tests pass without the change, so they do not show what it fixes."
     page.should contain "Waiting for a proof"
-    Web.get(Web.signed_in_as(scene.ben), "/acme/inbox").body.should contain %(<span class="t-bad">Not proved</span>)
+    Web.get(Web.signed_in_as(scene.ben), "/acme/inbox").body.should contain %(<span class="pill to-blocked" title="Not proved"><span class="clip" aria-hidden="true">Proof failed</span>)
 
     # The owner is told, and the row kept for the organization's channel; ben, who approved, is not.
     told = Notification.where(kind: Vintage::Notify::UNPROVED).all.reject { |row| row.github_user_id == Notification::CHANNEL }
