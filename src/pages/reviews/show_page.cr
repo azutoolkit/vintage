@@ -11,7 +11,8 @@ module Vintage
     def initialize(@shell : Shell::Data, @organization : Organization, @view : Reviews::Workspace,
                    @verdict : Reviews::Verdict, @board : Threads::Board, @landing : Landing::Panel,
                    @messages : Hash(String, String), @agents : Agents::ReviewPanel? = nil,
-                   @reading : Reviews::Reading = Reviews::Reading.new)
+                   @reading : Reviews::Reading = Reviews::Reading.new, @tab : String = Reviews::ShowRequest::OVERVIEW,
+                   @since : Reviews::Since? = nil, @timeline : Array(Reviews::Timeline::Event) = [] of Reviews::Timeline::Event)
     end
 
     def render_html : String
@@ -22,7 +23,14 @@ module Vintage
       findings = selected && selected.ready? && selected.intent_checked == Intent::VERSION ? Intent.findings(selected) : [] of Intent::Finding
       findings = findings.select { |found| @view.visibility.visible?(@view.repository, found.path) }
       files = @view.files.map { |shown| file_data(shown, base, selected, stepper, findings) }
+      threads = threads_data(base, selected)
       view data: Shell.with(@shell, {
+        "tab"        => @tab,
+        "parts"      => parts(files.size),
+        "journey"    => journey_data(base, stepper),
+        "since"      => since_data(base),
+        "working"    => working_data(base),
+        "settled"    => settled(selected, findings),
         "base"       => base,
         "messages"   => @messages,
         "review"     => review_data(review),
@@ -51,12 +59,113 @@ module Vintage
         "agents"     => agents_data(base),
         "proof"      => proof_data(selected),
         "model"      => model_data(base, selected),
-        "threads"    => threads_data(base, selected),
+        "threads"    => threads,
         "live"       => live_data(base, selected),
         "hidden"     => hidden_text,
         "totals"     => {"files" => @view.files.size, "additions" => @view.additions, "deletions" => @view.deletions},
       })
     end
+
+    # The address of a part of this page (`Reviews::ShowRequest#place`), with the revisions it shows as they are.
+    private def there(part : String, anchor : String = "") : String
+      query = [] of String
+      selected = @view.selected
+      @view.from.try { |from| query << "from=#{from.number}" }
+      query << "rev=#{selected.number}" if selected && (@view.comparing? || selected.number != first_shown.try(&.number))
+      @view.files.first?.try(&.id).try { |id| query << "file=#{id}" } if @view.focused?
+      # Without a part the address opens the overview, unless it says what to compare or which file to show.
+      query << "tab=#{part}" unless query.none?(&.matches?(/\A(from|file)=/)) && part == Reviews::ShowRequest::OVERVIEW
+      "/#{@organization.slug}/reviews/#{@view.review.number}#{query.empty? ? "" : "?#{query.join('&')}"}#{anchor.empty? ? "" : "##{anchor}"}"
+    end
+
+    # The revision an address without one shows.
+    private def first_shown : Revision?
+      @view.latest_ready || @view.latest
+    end
+
+    # The three parts of the page. All of them are in every page: which one is in front is up to the address, and
+    # without JavaScript a link to something in another part brings that part to the front.
+    private def parts(files : Int32)
+      [
+        {"key" => Reviews::ShowRequest::OVERVIEW, "label" => "Overview", "count" => "", "id" => "open-overview", "shortcut" => "g o"},
+        {"key" => Reviews::ShowRequest::DIFF, "label" => "Diff", "count" => files > 0 ? files.to_s : "", "id" => "open-diff", "shortcut" => "g d"},
+        {"key" => Reviews::ShowRequest::ACTIVITY, "label" => "Activity", "count" => @board.open_count > 0 ? "#{@board.open_count} open" : "", "id" => "open-threads", "shortcut" => "g a"},
+      ].map { |part| part.merge({"href" => there(part["key"]), "current" => part["key"] == @tab}) }
+    end
+
+    private def journey_data(base : String, stepper : Reviews::DiffHtml::Stepper)
+      target = @verdict.target
+      on_target = !target.nil? && target.id == @view.selected.try(&.id) && !@view.comparing?
+      reading = Reviews::Journey::Reading.new(stepper.total, stepper.word.downcase, @board.drafts.size, on_target)
+      journey = Reviews::Journey.new(@view.review, @verdict, @landing, reading, base, ->(part : String, anchor : String) { there(part, anchor) })
+      {
+        "steps" => journey.steps.map { |step| {"words" => step.words, "state" => step.state, "href" => step.href} },
+        "next"  => {"label" => journey.next.label, "href" => journey.next.href},
+      }
+    end
+
+    # Offered on the latest revision only: on an older one the page already says that there is a newer one.
+    private def since_data(base : String)
+      since = @since
+      return {"shown" => false} if since.nil? || @view.comparing? || @view.selected.try(&.id) != since.to.id
+      author = @view.review.author_name
+      said = case since.answered
+             when 0 then "This changed after you last reviewed it, at #{since.from.label}."
+             when 1 then "#{author} answered 1 instruction in #{since.to.label}."
+             else        "#{author} answered #{since.answered} instructions in #{since.to.label}."
+             end
+      {
+        "shown"  => true,
+        "agent"  => since.answered > 0,
+        "said"   => said,
+        "action" => "Review what changed (#{since.from.label} → #{since.to.label})",
+        "href"   => "#{base}?from=#{since.from.number}&rev=#{since.to.number}",
+      }
+    end
+
+    # The instructions the review's agent has not answered: how many, what it says it is doing, and taking them back.
+    private def working_data(base : String)
+      tasks = @board.entries.compact_map(&.task).select(&.live?)
+      return {"shown" => false} if tasks.empty?
+      agent = @view.review.author_name
+      held = tasks.find { |task| task.state == AgentTask::CLAIMED }
+      count = tasks.size == 1 ? "1 instruction" : "#{tasks.size} instructions"
+      {
+        "shown"  => true,
+        "held"   => !held.nil?,
+        "said"   => held ? "#{agent} is working on #{count}." : "#{agent} has #{count} waiting.",
+        "detail" => held ? (held.progress || "") : (ABSENCES[absence.try(&.[0]) || ""]? || ""),
+        "action" => @board.can_write? && @view.review.open? ? "#{base}/instructions/recall" : "",
+        "take"   => tasks.size == 1 ? "Take it back" : "Take them back",
+      }
+    end
+
+    # Why nothing is happening yet, in the strip above the parts; the thread says it in full.
+    ABSENCES = {"revoked" => "Its token was revoked.", "never" => "It has not connected yet.", "offline" => "It is offline."}
+
+    # What was checked and needs nobody: one line on the overview. What found something, or failed, has a panel of
+    # its own there instead. A check that did not run says so, or is not named at all; it is never drawn as passed.
+    private def settled(selected : Revision?, findings : Array(Intent::Finding))
+      return [] of Hash(String, String) unless selected && selected.ready?
+      items = [] of {String, Bool}
+      items << {"Matches its description", true} if selected.intent_checked == Intent::VERSION && findings.empty?
+      proof = Proofs.of(selected)
+      if proof || Proofs.declared(@view.review)
+        state = proof.try(&.state)
+        items << {SETTLED_PROOFS[state]? || "No proof yet", state == Proof::PROVED} unless state == Proof::UNPROVED
+      end
+      if check = Invariants.of(selected)
+        found = Invariants.findings(check).any? { |finding| @view.visibility.visible?(@view.repository, finding.path.presence) }
+        items << {SETTLED_MODELS[check.state]? || "Model check did not run", check.state == "done"} unless found
+      end
+      items << {"Merges cleanly", true} if selected.id == @verdict.target.try(&.id) && Conflicts.clean?(@view.review, selected)
+      items.map { |words, done| {"words" => words, "state" => done ? Reviews::Journey::DONE : Reviews::Journey::TODO} }
+    end
+
+    SETTLED_PROOFS = {
+      Proof::PROVED => "Proved", Proof::BUILDING => "Being proved", Proof::TESTING => "Being proved", Proof::CANCELLED => "Proof stopped",
+    }
+    SETTLED_MODELS = {"done" => "Model check found nothing", "pending" => "Model check is reading"}
 
     # What the organization's rules keep from the viewer on this page, in a sentence; empty when nothing.
     private def hidden_text : String
@@ -177,6 +286,8 @@ module Vintage
         "repair"     => repair_text,
         "can"        => @landing.can_request?,
         "held"       => @landing.held || "",
+        "ready"      => @landing.ready?,
+        "already"    => standing.already_there?,
         "action"     => @landing.action(@view.review.label),
         "can_cancel" => @landing.can_cancel?,
         "queue"      => "/#{@organization.slug}/landing/#{@view.repository.name}",
@@ -231,7 +342,8 @@ module Vintage
       drafts = @board.drafts.map { |draft, row| draft_data(draft, row, base, selected) }
       {
         "items"     => entries,
-        "groups"    => groups_data(entries),
+        "timeline"  => timeline(groups_data(entries), base),
+        "asked"     => @board.entries.count { |entry| entry.comments.any?(&.instruction) },
         "drafts"    => drafts,
         "pending"   => drafts.size == 1 ? "1 comment pending" : "#{drafts.size} comments pending",
         "batch"     => "#{base}/batch",
@@ -258,7 +370,7 @@ module Vintage
           groups[found]["items"].as(Array) << entries[index]
           next
         end
-        group = {"batch" => !batch.nil?, "items" => [entries[index]]} of String => String | Int64 | Bool | Array(typeof(entries.first))
+        group = {"batch" => !batch.nil?, "items" => [entries[index]], "at" => entry.thread.created_at.try(&.to_unix_ms) || 0_i64} of String => String | Int64 | Bool | Array(typeof(entries.first))
         if batch
           at[batch.id.not_nil!] = groups.size
           group["id"] = batch.id.not_nil!
@@ -275,6 +387,27 @@ module Vintage
         group["open"] = items.any? { |item| item["open"] == true }
       end
       groups
+    end
+
+    # The threads and batches among what else happened to the review, oldest first.
+    private def timeline(groups, base : String)
+      said = groups.map { |group| {"at" => group["at"].as(Int64), "group" => group, "event" => nil} }
+      happened = @timeline.map do |event|
+        {"at" => event.at.to_unix_ms, "group" => nil, "event" => event_data(event, base)}
+      end
+      (said + happened).sort_by! { |row| row["at"].as(Int64) }
+    end
+
+    private def event_data(event : Reviews::Timeline::Event, base : String)
+      {
+        "kind"  => event.kind,
+        "who"   => event.who,
+        "agent" => event.agent,
+        "text"  => event.text,
+        "ago"   => Glance.ago(event.at),
+        "iso"   => event.at.to_rfc3339,
+        "href"  => event.revision.try { |number| "#{base}?rev=#{number}&tab=diff" } || "",
+      }
     end
 
     private def draft_data(draft : DraftComment, row : String, base : String, selected : Revision?)
@@ -316,6 +449,7 @@ module Vintage
         "replies"      => entry.comments.size <= 1 ? "" : (entry.comments.size == 2 ? "1 reply" : "#{entry.comments.size - 1} replies"),
         "expanded"     => thread.open? && !thread.outdated,
         "task"         => task_data(entry, base),
+        "asked"        => entry.comments.any?(&.instruction),
         "can_resolve"  => entry.can_resolve,
         "can_instruct" => entry.instruct_refusal.nil?,
         "stuck"        => stuck?(entry) ? (entry.instruct_refusal || "") : "",
@@ -583,7 +717,7 @@ module Vintage
       tabs = [] of Hash(String, String | Bool)
       selected = @view.selected
       @view.revisions.last(5).each do |revision|
-        tabs << {"label" => revision.label, "href" => "#{base}?rev=#{revision.number}",
+        tabs << {"label" => revision.label, "href" => "#{base}?rev=#{revision.number}#{@tab == Reviews::ShowRequest::OVERVIEW ? "" : "&tab=#{@tab}"}",
                  "current" => revision.id == selected.try(&.id) && !@view.comparing?,
                  "name" => "Revision #{revision.number}"}
       end
@@ -618,15 +752,14 @@ module Vintage
       end
     end
 
-    # The claims in three groups: those that point at a line this revision changes, those that point at a line
-    # outside its diff (with the lines to peek at, where Git has them), and those that point at no line.
+    # The claims in the author's order, each with where it points: at a line this revision changes, at one outside its
+    # diff (with the lines to peek at, where Git has them), or at no line.
     private def claims_data(base : String, selected : Revision?)
       rows = @view.claims.map { |checked| claim_data(checked, base, selected) }
       {
-        "any"        => !rows.empty?,
-        "changed"    => rows.select { |row| row["kind"] == "changed" },
-        "outside"    => rows.select { |row| row["kind"] == "outside" },
-        "unanchored" => rows.select { |row| row["kind"] == "unanchored" },
+        "any"     => !rows.empty?,
+        "all"     => rows,
+        "outside" => rows.any? { |row| row["kind"] == "outside" },
       }
     end
 
@@ -640,7 +773,8 @@ module Vintage
         "where"   => where,
         "path"    => claim.path || "",
         "in_diff" => !anchor.nil?,
-        "kind"    => anchor ? "changed" : (claim.path ? "outside" : "unanchored"),
+        "kind"    => kind = anchor ? "changed" : (claim.path ? "outside" : "unanchored"),
+        "pill"    => {"changed" => "In diff", "outside" => "Outside diff", "unanchored" => "Unanchored"}[kind],
         "href"    => anchor && selected ? "#{base}?rev=#{selected.number}##{anchor}" : "",
         "peek"    => peek ? "#peek-#{peek.position}" : "",
       }
@@ -774,6 +908,7 @@ module Vintage
       peeks = @view.peeks.select { |found| found.anchor == shown.anchor }
       blame = shown.id && shown.id == @reading.blame_file ? @reading.blame : nil
       lines = blame.try { |result| result.lines.empty? ? nil : result.lines }
+      language = Reviews::Syntax.language(change.path)
       {
         "blame"      => blame_href(shown, base, selected),
         "blamed"     => !blame.nil?,
@@ -791,14 +926,28 @@ module Vintage
         "empty"      => change.hunks.empty?,
         "drawn"      => shown.drawn,
         "alone"      => shown.id && selected ? "#{base}?rev=#{selected.number}&file=#{shown.id}" : "",
-        "html"       => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper, Reviews::Syntax.language(change.path), @reading.split, lines) : "",
+        "html"       => shown.drawn ? Reviews::DiffHtml.hunks(change.hunks, shown.anchor, stepper, language, @reading.split, lines, claimed(shown)) : "",
         "risk"       => shown.risk.key,
         "collapsed"  => shown.collapsed,
         "kind"       => kind(shown),
         "flag"       => !finding.nil?,
         "why"        => why(shown, finding, peeks.size),
         "peeks"      => peeks.map { |found| peek_data(found) },
+        "digest"     => Reviews::Viewed.digest(change, selected),
       }
+    end
+
+    # What the author claims about lines of this file's diff, by line. The claims were checked against the
+    # selected revision's own diff, so a comparison of two revisions shows none.
+    private def claimed(shown : Reviews::Workspace::Shown) : Hash(Int32, Array(String))?
+      return if @view.comparing?
+      claims = {} of Int32 => Array(String)
+      @view.claims.each do |checked|
+        line = checked.claim.line
+        next unless line && checked.anchor == "#{shown.anchor}-R#{line}"
+        (claims[line] ||= [] of String) << checked.claim.body
+      end
+      claims.empty? ? nil : claims
     end
   end
 end

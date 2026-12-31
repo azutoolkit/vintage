@@ -1,0 +1,52 @@
+<div class="review-main brief-stack" id="intent" data-live="brief">
+  {% if intent.shown and intent.findings | length > 0 %}{% include "vintage/reviews/_mismatch.jinja" %}{% endif %}
+  <section class="panel brief" aria-label="What this change is for">
+    {% if review.intent != "" or review.why != "" %}
+    <div class="brief-part"><h2 class="cap">{% if intent.shown and intent.findings | length > 0 %}What it says it changes{% else %}What changes{% endif %}</h2><div class="brief-text md">{{ review.intent_html | safe }}</div></div>
+    {% if review.why != "" %}<div class="brief-part"><h2 class="cap">Why</h2><div class="brief-why md">{{ review.why_html | safe }}</div></div>{% endif %}
+    {% else %}
+    <div class="brief-part"><h2 class="cap">What changes</h2><p class="muted">{{ review.author }} did not say what this change is for. Read the diff with that in mind.</p></div>
+    {% endif %}
+    {% if claims.any %}
+    <div class="brief-part claims" id="claims">
+      <h2 class="cap">Claims by {{ review.author }} <span class="count">{{ claims.all | length }}</span></h2>
+      <ol class="claim-list">
+        {% for c in claims.all %}
+        <li class="claim">
+          <span class="pill {{ c.kind }}" title="{% if c.kind == "changed" %}The line this claim points at is part of this revision's diff. Vintage checks nothing else about it.{% elif c.kind == "outside" %}{{ c.where }} is not part of this revision's diff.{% else %}This claim points at no line.{% endif %}">{{ c.pill }}</span>
+          <span class="claim-body">{{ c.body }}{% if c.href != "" %} <a class="link mono" href="{{ c.href }}">{{ c.where }}</a>{% elif c.peek != "" %} <a class="link mono" href="{{ c.peek }}" data-peek>{{ c.where }}</a>{% elif c.where != "" %} <span class="mono muted">{{ c.where }}</span>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="muted">The author's words. Vintage checks where each one points, not whether it holds.{% if claims.outside %} The lines outside the diff are ones the author says are affected: check them yourself.{% endif %}</p>
+    </div>
+    {% endif %}
+  </section>
+  {% if posture.shown %}
+  <section class="panel posture" aria-labelledby="posture-title">
+    <div class="panel-head"><h2 class="h2" id="posture-title">Before you approve</h2>
+      <span class="row gap-8"><span class="muted" data-checked hidden></span>{% if posture.level != "" %}<span class="chip hi">{{ posture.level }}</span>{% endif %}</span></div>
+    {% if posture.summary != "" %}<p class="panel-text muted">{{ posture.summary }}.</p>{% endif %}
+    <ol class="checks" data-checks="{{ posture.key }}">
+      {% for c in posture.checks %}
+      <li class="check" id="{{ c.id }}"><span class="mark" aria-hidden="true"></span><span class="grow" data-say>{{ c.sentence }}</span>{% if c.href != "" %}<a class="link mono" href="{{ c.href }}"{% if c.peek %} data-peek{% endif %}>{{ c.where }}</a>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+  {% if conflicts.shown %}{% include "vintage/reviews/_conflicts.jinja" %}{% endif %}
+  {% if proof.shown and proof.state == "unproved" %}{% include "vintage/reviews/_proof.jinja" %}{% endif %}
+  {% if model.shown and model.findings | length > 0 %}{% include "vintage/reviews/_model.jinja" %}{% endif %}
+  {% if settled | length > 0 %}
+  <details class="panel settled" id="settled">
+    <summary class="settled-line"><span class="fold-mark" aria-hidden="true"></span><span class="sr-only">Checked: </span>
+      <span class="settled-items">{% for item in settled %}<span class="settled-item {{ item.state }}">{{ item.words }}</span>{% endfor %}</span></summary>
+    {% if intent.shown and intent.findings | length == 0 %}
+    <section class="settled-part"><h2 class="h2">Description</h2><p class="muted">Matches what it says (checked by rules).</p></section>
+    {% endif %}
+    {% if proof.shown and proof.state != "unproved" %}{% include "vintage/reviews/_proof.jinja" %}{% endif %}
+    {% if model.shown and model.findings | length == 0 %}{% include "vintage/reviews/_model.jinja" %}{% endif %}
+  </details>
+  {% endif %}
+</div>
+{% include "vintage/reviews/_rail.jinja" %}

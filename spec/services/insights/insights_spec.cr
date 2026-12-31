@@ -238,8 +238,11 @@ describe Vintage::Landing::Failure do
       {LandingEntry::FAILED, Vintage::Landing::Failure.refused("push declined due to repository rule violations")}                                                                       => "refused",
       {LandingEntry::FAILED, Vintage::Landing::Failure.refused("refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission")} => "refused",
       {LandingEntry::CONFLICT, Vintage::Landing::Failure.conflict("main", ["src/app.rb"])}                                                                                               => "conflict",
-      {LandingEntry::FAILED, "Something else entirely."}                                                                                                                                 => "other",
-      {LandingEntry::FAILED, nil}                                                                                                                                                        => "other",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.already_there("main")}                                                                                                            => "already",
+      # The sentence of landings from before it had a reason of its own.
+      {LandingEntry::FAILED, "Nothing is left to land: main already has this change."} => "already",
+      {LandingEntry::FAILED, "Something else entirely."}                               => "other",
+      {LandingEntry::FAILED, nil}                                                      => "other",
     }.each do |(state, failure), kind|
       Vintage::Landing::Failure.kind(state, failure).should eq kind
     end

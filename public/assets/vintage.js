@@ -21,20 +21,9 @@
   function withScript(scope) { $$("[data-with-js]", scope).forEach(function (el) { el.hidden = false; }); }
   withScript(doc);
 
-  // A link to lines outside the diff opens their drawer (and the file it sits in) before the page scrolls there.
-  function reveal(id) {
-    var target = id && doc.getElementById(id);
-    if (!target || !target.matches("details.peek")) return;
+  // What is folded away is opened: the element when it folds itself, and everything it sits in.
+  function reveal(target) {
     for (var el = target; el; el = el.parentElement) { if (el.tagName === "DETAILS") el.open = true; }
-  }
-  doc.addEventListener("click", function (event) {
-    var link = event.target.closest ? event.target.closest("a[data-peek]") : null;
-    if (link) reveal(link.getAttribute("href").slice(1));
-  });
-  if (/^#peek-\d+$/.test(location.hash)) {
-    reveal(location.hash.slice(1));
-    var peeked = doc.getElementById(location.hash.slice(1));
-    if (peeked) peeked.scrollIntoView({ block: "start" });
   }
 
   // The checks before approving: a list without JavaScript, tick boxes with it. Ticks are a reading aid kept in
@@ -105,7 +94,7 @@
     d.showModal();
     if (id === "palette") openPalette();
   }
-  $$("dialog.dialog").forEach(function (d) {
+  $$("dialog").forEach(function (d) {
     d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); // click on the backdrop
     // The browser returns focus to the opener; when that is gone (a closed menu) focus would stay inside the
     // closed dialog, where a text field makes every later shortcut look like typing.
@@ -199,12 +188,105 @@
     (next.matches("a, button, [tabindex]") ? next : $("a, button", next) || next).focus();
   }
 
-  // The file list marks the file being read.
-  var marking = false;
+  // A review is one page in three parts: overview, diff, activity. The server puts one in front (`?tab=`), and without
+  // this script a link to something in another part brings that one to the front (`:target` in the stylesheet).
+  // Here parts switch in place, and the address follows so that it can be shared and gone back to.
+  var review = $(".review[data-shows]"), PARTS = ["overview", "diff", "activity"];
+  function part() { return review ? review.getAttribute("data-shows") : ""; }
+  function param(name, from) { return new URL(from || location.href, location.href).searchParams.get(name) || ""; }
+  function withPart(address, name) {
+    var url = new URL(address, location.href);
+    var implied = ["file", "from", "blame", "view"].some(function (key) { return url.searchParams.get(key); }) ? "diff" : "overview";
+    if (name === implied) url.searchParams.delete("tab"); else url.searchParams.set("tab", name);
+    return url;
+  }
+  function show(name) {
+    if (!review || PARTS.indexOf(name) < 0) return;
+    var moved = part() !== name;
+    review.setAttribute("data-shows", name);
+    root.setAttribute("data-part", name);
+    $$("[data-part]", $(".parts")).forEach(function (link) {
+      if (link.getAttribute("data-part") === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+    });
+    $$("a[data-keep-part]").forEach(function (link) {
+      if (!param("from", link.href)) link.href = withPart(link.href, name).href;
+    });
+    if (name === "diff") placeThreads(); else bringThreadsHome();
+    if (moved) {
+      // Below the tabs, a part starts at its top; above them nothing moves.
+      var tabs = $(".parts"), top = tabs.getBoundingClientRect().top + window.scrollY - 48;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    }
+    markFile();
+  }
+  // The part an element is read in: a thread about a line on screen under that line, unless the activity was asked for.
+  function placeOf(el) {
+    var at = el.getAttribute("data-at"), panel = el.closest("[data-panel]");
+    if (at && doc.getElementById(at) && param("tab") !== "activity") return "diff";
+    if (el.closest(".thread-slot")) return param("tab") === "activity" ? "activity" : "diff";
+    return panel ? panel.getAttribute("data-panel") : "";
+  }
+  // Goes to what the address names after its #: its part to the front, everything around it opened, then scrolled to.
+  function arrive() {
+    var id = decodeURIComponent(location.hash.slice(1)), el = id && doc.getElementById(id);
+    if (!review || !el) return false;
+    var name = placeOf(el);
+    if (!name) return false;
+    show(name);
+    var address = withPart(location.href, name);
+    if (address.href !== location.href) history.replaceState(history.state, "", address);
+    reveal(el);
+    el.scrollIntoView({ block: el.matches(".thread, .batch") ? "center" : "start" });
+    return true;
+  }
+  function follow() {
+    if (!arrive()) show(PARTS.indexOf(param("tab")) >= 0 ? param("tab") : (withPart(location.href, "diff").searchParams.has("tab") ? "overview" : "diff"));
+  }
+  // Whether `url` shows the same revisions and files as this page, so that following it needs no new page.
+  function samePage(url) {
+    if (url.pathname !== location.pathname || url.origin !== location.origin || param("view", url)) return false;
+    var same = ["from", "file", "blame"].every(function (key) { return param(key, url) === param(key); });
+    var rev = param("rev", url);
+    return same && (rev ? rev === review.getAttribute("data-shown") : !param("rev"));
+  }
+  if (review) {
+    doc.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+      var link = event.target.closest ? event.target.closest("a[href]") : null;
+      if (!link) return;
+      var url = new URL(link.href, location.href), id = decodeURIComponent(url.hash.slice(1));
+      if (!samePage(url)) return;
+      var over = link.closest("dialog");
+      if (id && doc.getElementById(id)) {
+        event.preventDefault();
+        if (over) over.close();
+        if (location.hash === "#" + id) arrive(); else location.hash = id;
+      } else if (link.hasAttribute("data-part")) {
+        event.preventDefault();
+        var name = link.getAttribute("data-part"), address = withPart(location.href, name);
+        address.hash = "";
+        history.pushState(null, "", address);
+        show(name);
+      }
+    });
+    window.addEventListener("hashchange", arrive);
+    window.addEventListener("popstate", follow);
+  }
+
+  // The file list marks the file being read, and the bar says which of the hunks to read it is at.
+  var marking = false, reading = "";
   function markFile() {
     marking = false;
+    if (review && part() !== "diff") return;
     var at = null;
-    $$("#files > .file").forEach(function (file) { if (file.getBoundingClientRect().top <= 130) at = file.id; });
+    $$(".file-stack > .file").forEach(function (file) { if (file.getBoundingClientRect().top <= 130) at = file.id; });
+    reading = at || "";
+    var word = $(".bar-word"), stops = $$("[data-risk]");
+    if (word && stops.length) {
+      if (!word.dataset.all) word.dataset.all = word.textContent;
+      var passed = stops.filter(function (stop) { return stop.getBoundingClientRect().top <= 140; }).length;
+      word.textContent = passed ? passed + " of " + word.dataset.all : word.dataset.all;
+    }
     $$(".file-link").forEach(function (link) {
       if (at && link.getAttribute("href") === "#" + at) link.setAttribute("aria-current", "location");
       else link.removeAttribute("aria-current");
@@ -212,15 +294,127 @@
   }
   if ($(".file-link")) {
     window.addEventListener("scroll", function () { if (!marking) { marking = true; requestAnimationFrame(markFile); } }, { passive: true });
-    markFile();
+  }
+
+  // Files marked as viewed, kept in this browser under the digest of the file's change: one that is the same in the
+  // next revision stays viewed, one that changed comes back.
+  var viewed = $$("[data-viewed]"), viewedKey = "vintage-viewed:" + location.pathname;
+  function seen() {
+    try { var kept = JSON.parse(localStorage.getItem(viewedKey) || "[]"); return Array.isArray(kept) ? kept : []; } catch (e) { return []; }
+  }
+  function tellViewed() {
+    var done = 0;
+    viewed.forEach(function (label) {
+      var on = $("input", label).checked, file = label.closest(".file");
+      if (on) done += 1;
+      file.classList.toggle("is-viewed", on);
+      var link = $('.file-link[href="#' + file.id + '"]');
+      if (!link) return;
+      link.classList.toggle("is-viewed", on);
+      var mark = $(".seen", link);
+      if (on && !mark) {
+        mark = doc.createElement("span"); mark.className = "seen"; mark.textContent = "Viewed";
+        link.appendChild(mark);
+      } else if (!on && mark) drop(mark);
+    });
+    $$("[data-viewed-count]").forEach(function (el) { el.textContent = done + " of " + viewed.length; });
+  }
+  function markViewed(label, on) {
+    var digest = label.getAttribute("data-viewed"), file = label.closest(".file");
+    var kept = seen().filter(function (one) { return one !== digest; });
+    if (on) kept.push(digest);
+    try { localStorage.setItem(viewedKey, JSON.stringify(kept.slice(-500))); } catch (e) {}
+    $("input", label).checked = on;
+    file.open = !on;
+    tellViewed();
+  }
+  viewed.forEach(function (label) {
+    var box = $("input", label), file = label.closest(".file");
+    box.checked = seen().indexOf(label.getAttribute("data-viewed")) >= 0;
+    if (box.checked) file.open = false;
+    box.setAttribute("aria-label", "Viewed " + file.getAttribute("data-path"));
+    box.addEventListener("change", function () { markViewed(label, box.checked); });
+  });
+  if (viewed.length) tellViewed();
+  // `v`: the file being read is viewed, on to the next one that is not.
+  function viewAndMoveOn() {
+    if (!viewed.length) return;
+    if (part() !== "diff") show("diff");
+    var focused = doc.activeElement.closest ? doc.activeElement.closest(".file") : null;
+    var file = focused || doc.getElementById(reading) || viewed[0].closest(".file");
+    var at = viewed.map(function (label) { return label.closest(".file"); }).indexOf(file);
+    if (at < 0) return;
+    var on = !$("input", viewed[at]).checked;
+    markViewed(viewed[at], on);
+    var left = viewed.slice(at + 1).concat(viewed.slice(0, at)).filter(function (label) { return !$("input", label).checked; });
+    var to = on && left.length ? left[0].closest(".file") : file;
+    to.scrollIntoView({ block: "start" });
+    $("summary", to).focus({ preventScroll: true });
+  }
+
+  // The list of files can be put away; the choice is remembered.
+  function filesShown() {
+    var asked = review && review.getAttribute("data-files");
+    return asked ? asked === "open" : !window.matchMedia("(max-width: 820px)").matches;
+  }
+  function toggleFiles(open, keep) {
+    review.setAttribute("data-files", open ? "open" : "closed");
+    $$("[data-toggle-files]").forEach(function (button) { button.setAttribute("aria-expanded", open ? "true" : "false"); });
+    if (keep) try { localStorage.setItem("vintage-files", open ? "open" : "closed"); } catch (e) {}
+  }
+  if (review && $("[data-toggle-files]")) {
+    var narrow = window.matchMedia("(max-width: 820px)").matches, wanted = "";
+    try { wanted = localStorage.getItem("vintage-files") || ""; } catch (e) {}
+    toggleFiles(narrow ? false : wanted !== "closed");
+    doc.addEventListener("click", function (e) {
+      if (!e.target.closest) return;
+      if (e.target.closest("[data-toggle-files]")) { if (part() !== "diff") show("diff"); toggleFiles(!filesShown(), !window.matchMedia("(max-width: 820px)").matches); }
+      else if (e.target.closest(".file-link") && window.matchMedia("(max-width: 820px)").matches) toggleFiles(false);
+    });
+  }
+
+  // Steps through the hunks the page marks as the ones to read: the one after, or before, the top of the view.
+  function step(by) {
+    var stops = $$("[data-risk]");
+    if (!stops.length) return false;
+    var from = part() === "diff" || !review;
+    if (!from) show("diff");
+    var line = 104, next = null;
+    if (!from) next = stops[0];
+    else if (by > 0) next = stops.filter(function (s) { return top(s) > line + 4; })[0];
+    else next = stops.filter(function (s) { return top(s) < line - 4; }).pop();
+    if (next) {
+      reveal(next);
+      next.scrollIntoView({ block: "start" }); next.focus({ preventScroll: true });
+      history.replaceState(null, "", "#" + next.id);
+      if (review) history.replaceState(null, "", withPart(location.href, "diff"));
+    }
+    return true;
+  }
+  // A hunk in a folded file has no place of its own: its file's stands for it.
+  function top(el) {
+    var file = el.closest("details.file");
+    return (file && !file.open ? file : el).getBoundingClientRect().top;
   }
 
   // Threads. The page lists them in one section; a thread about a line on screen is moved under that line.
   function drop(el) { if (el.parentNode) el.parentNode.removeChild(el); }
-  function placeThreads(stay) {
+  // It goes back to its place in the list, which a marker keeps, when another part comes to the front.
+  function bringThreadsHome() {
+    $$(".thread-slot:not(.composing)").forEach(function (slot) {
+      var thread = $(".thread", slot), home = thread && $('[data-home="' + thread.id + '"]');
+      if (home) home.parentNode.replaceChild(thread, home);
+      drop(slot);
+    });
+  }
+  function placeThreads() {
+    if (part() !== "diff") { applyFolds(); return; }
     $$(".thread[data-at]").forEach(function (thread) {
       var at = thread.getAttribute("data-at"), row = at && doc.getElementById(at);
       if (!row || thread.parentElement.classList.contains("thread-slot")) return;
+      var home = doc.createElement("span");
+      home.hidden = true; home.setAttribute("data-home", thread.id);
+      thread.parentNode.insertBefore(home, thread);
       var slot = doc.createElement("div");
       slot.className = "thread-slot";
       row = row.closest(".diff-row") || row; // in the split view a thread sits under both halves
@@ -228,14 +422,6 @@
       slot.appendChild(thread);
     });
     applyFolds();
-    // A link to a thread arrives before the thread has moved: bring it back into view, opened.
-    var named = stay !== true && /^#(thread|draft|batch)-[0-9]+$/.test(location.hash) ? doc.getElementById(location.hash.slice(1)) : null;
-    if (named) {
-      var file = named.closest("details.file"); if (file) file.open = true;
-      var batch = named.closest("details.batch"); if (batch) batch.open = true;
-      if (named.matches("details")) named.open = true;
-      named.scrollIntoView({ block: "center" });
-    }
   }
   // Which threads are folded is remembered for this review while the tab lives, so a live refresh keeps it.
   var foldKey = "vintage:folds:" + location.pathname;
@@ -249,8 +435,7 @@
     var kept = folds();
     $$("details[data-fold]").forEach(function (el) { if (el.id in kept) el.open = kept[el.id]; });
   }
-  placeThreads();
-  window.addEventListener("hashchange", function () { placeThreads(); });
+  if (review) { if (!arrive()) show(part()); }
   doc.addEventListener("click", function (e) {
     var all = e.target.closest && e.target.closest("[data-fold-all]");
     if (!all) return;
@@ -321,12 +506,14 @@
         var moved = name === "threads" ? $$(".thread-slot:not(.composing)") : [];
         if (editing(old) || moved.some(editing)) { postponed = true; return; }
         moved.forEach(drop);
+        var picked = $$("input[type=radio]:checked", old).map(function (radio) { return radio.id; });
         var copy = doc.importNode(next, true);
         old.parentNode.replaceChild(copy, old);
+        picked.forEach(function (id) { var radio = id && doc.getElementById(id); if (radio) radio.checked = true; });
         marks[name] = mark;
         withScript(copy);
       });
-      placeThreads(true);
+      placeThreads();
       arrived(fresh);
       if (postponed) { clearTimeout(wait); wait = setTimeout(freshen, 4000); }
     };
@@ -360,6 +547,8 @@
     var number = t.closest(".diff-line > .n");
     if (number && doc.getElementById("composer")) { compose(number.parentElement); return; }
     if (t.closest("[data-cancel]")) { closeComposer(); return; }
+    var stepper = t.closest("[data-step]");
+    if (stepper) { step(parseInt(stepper.getAttribute("data-step"), 10)); return; }
     var opener = t.closest("[data-open]");
     if (opener) { open(opener.getAttribute("data-open")); return; }
     if (t.closest("[data-theme-toggle]")) { setTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]); return; }
@@ -368,7 +557,7 @@
 
   // Shortcuts are single keys and never fire while typing, with a modifier held, or under a dialog.
   var prefix = "", prefixTimer = 0;
-  function typing(el) { return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)); }
+  function typing(el) { return !!el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === "INPUT" && !/^(checkbox|radio)$/.test(el.type))); }
   doc.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); open("palette"); return; }
     if (e.key === "Escape") { closeMenus(); if (!e.target.value) closeComposer(); return; }
@@ -380,6 +569,7 @@
       if (sending.requestSubmit) sending.requestSubmit(by); else sending.submit();
       return;
     }
+    if (e.key === "d" && !e.metaKey && !e.ctrlKey && !e.altKey && $("#drawer[open]")) { e.preventDefault(); $("#drawer").close(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || $("dialog[open]")) return;
     var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (prefix) {
@@ -392,20 +582,10 @@
     if (key === "g") { prefix = "g"; prefixTimer = setTimeout(function () { prefix = ""; }, 1200); return; }
     if (e.key === "?") { e.preventDefault(); open("shortcuts"); return; }
     if (key === "]" || key === "[") {
-      // Step through the hunks the page marks as the ones to read: the one after, or before, the top of the view.
-      var stops = [].slice.call(doc.querySelectorAll("[data-risk]"));
-      if (!stops.length) return;
-      var line = 72, next = null;
-      if (key === "]") { next = stops.filter(function (s) { return s.getBoundingClientRect().top > line + 4; })[0]; }
-      else { next = stops.filter(function (s) { return s.getBoundingClientRect().top < line - 4; }).pop(); }
-      if (next) {
-        e.preventDefault();
-        var file = next.closest("details"); if (file) file.open = true;
-        next.scrollIntoView({ block: "start" }); next.focus({ preventScroll: true });
-        history.replaceState(null, "", "#" + next.id);
-      }
+      if (step(key === "]" ? 1 : -1)) e.preventDefault();
       return;
     }
+    if (key === "v" && viewed.length) { e.preventDefault(); viewAndMoveOn(); return; }
     if (key === "j") { e.preventDefault(); move(1); return; }
     if (key === "k") { e.preventDefault(); move(-1); return; }
     if (key === "i" || key === "c") {
@@ -414,6 +594,7 @@
       if (key === "i" && !instruct) return;
       if (start) {
         e.preventDefault();
+        if (review) show("activity");
         var form = start.querySelector("form");
         start.open = true; form.dataset.send = key === "i" ? "instruct" : "";
         form.elements.body.focus(); start.scrollIntoView({ block: "nearest" });
@@ -421,6 +602,11 @@
       }
     }
     var single = $('[data-key="' + (key === '"' || key === "\\" ? "" : key) + '"]');
-    if (single && !single.disabled && single.getAttribute("aria-disabled") !== "true") { e.preventDefault(); single.click(); }
+    if (single && !single.disabled && single.getAttribute("aria-disabled") !== "true") {
+      e.preventDefault();
+      // A form that still wants something (the acknowledgement of a mismatch) is shown, not sent.
+      var ask = single.form && $$("input", single.form).filter(function (box) { return !box.checkValidity(); })[0];
+      if (ask && review) { show(placeOf(ask)); ask.scrollIntoView({ block: "center" }); ask.focus(); } else single.click();
+    }
   });
 })();

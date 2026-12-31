@@ -9,6 +9,7 @@ module Vintage
         Landing::Failure::SLOW      => "Checks did not finish in time",
         Landing::Failure::PUSH      => "The default branch could not be moved",
         Landing::Failure::REFUSED   => "The commit to test was refused",
+        Landing::Failure::ALREADY   => "Already on the default branch",
         Landing::Failure::OTHER     => "Something else",
       }
 

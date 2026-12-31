@@ -13,12 +13,12 @@
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
 <div class="col gap-16" data-events="{{ events }}">
 <ol class="pipeline" aria-label="Where changes are" data-live="pipeline">
-  <li class="stage"><a href="#line-title">
+  <li class="stage"><a {% if queued | length > 0 %}href="#line-title"{% endif %}>
     <span class="stage-name">In line</span>
     <span class="stage-value">{% if pipeline.waiting > 0 %}{{ pipeline.waiting }} waiting{% else %}Empty{% endif %}</span>
-    <span class="muted">{% if not repository.on %}Landing is off{% elif pipeline.waiting > 0 %}Approved, asked to land{% else %}Nothing has asked to land{% endif %}</span>
+    <span class="muted">{% if not repository.on %}Landing is off: nothing lands through Vintage here{% elif pipeline.waiting > 0 %}Approved, asked to land{% else %}A review gets in line from its own page{% endif %}</span>
   </a></li>
-  <li class="stage{% if testing.shown %} is-on{% endif %}"><a href="{% if testing.shown %}#testing-title{% else %}#line-title{% endif %}">
+  <li class="stage{% if testing.shown %} is-on{% endif %}"><a {% if testing.shown %}href="#testing-title"{% endif %}>
     <span class="stage-name">Under test</span>
     <span class="stage-value{% if testing.shown %} mono{% endif %}">{% if testing.shown %}{{ pipeline.testing }}{% else %}Idle{% endif %}</span>
     <span class="muted">{% if not testing.shown %}No batch is being tested{% elif not testing.waits %}Landing without checks{% elif pipeline.checks == 0 %}Waiting for the first check{% else %}{{ pipeline.passed }} of {{ pipeline.checks }} checks passed{% endif %}</span>
@@ -90,9 +90,10 @@
     {% endif %}
     </div>
 
-    <section class="panel" aria-labelledby="line-title" data-live="line">
-      <div class="panel-head"><h2 class="h2" id="line-title">In line</h2>{% if queued | length > 0 %}<span class="count">{{ queued | length }}</span>{% endif %}</div>
-      {% if queued | length > 0 %}
+    <div data-live="line">
+    {% if queued | length > 0 %}
+    <section class="panel" aria-labelledby="line-title">
+      <div class="panel-head"><h2 class="h2" id="line-title">In line</h2><span class="count">{{ queued | length }}</span></div>
       <div class="list">
         {% for q in queued %}
         <a class="item" href="{{ q.href }}" data-row>
@@ -103,10 +104,9 @@
         </a>
         {% endfor %}
       </div>
-      {% else %}
-      <div class="empty"><p class="lead">{% if repository.on %}Nothing is waiting to land. A review gets here from its page, once it has its approvals.{% else %}Nothing lands through Vintage here.{% endif %}</p></div>
-      {% endif %}
     </section>
+    {% endif %}
+    </div>
 
     <div data-live="stopped">
     {% if stopped | length > 0 %}
@@ -114,18 +114,32 @@
       <div class="panel-head"><h2 class="h2" id="stopped-title">Did not land</h2><span class="count">{{ stopped | length }}</span></div>
       <div class="list">
         {% for s in stopped %}
-        <a class="item stop-row" href="{{ s.href }}" data-row>
+        <div class="item stop-row">
           <span class="col gap-4 grow">
-            <span class="row gap-8"><span class="mono strong">{{ s.label }}</span><span class="item-title clip">{{ s.title }}</span></span>
-            <span class="t-hi">{{ s.why }}</span>
+            <span class="row gap-8"><span class="mono strong">{{ s.label }}</span><a class="item-title clip" href="{{ s.href }}" data-row>{{ s.title }}</a></span>
+            <span class="t-bad">{{ s.why }}</span>
             {% if s.repair != "" %}<span class="row gap-6 muted"><span class="dot agent" aria-hidden="true"></span><span>{{ s.repair }}</span></span>{% endif %}
           </span>
           <span class="{% if s.agent %}agent-tag{% else %}muted{% endif %}">{{ s.author }}</span>
-        </a>
+          <a class="btn small" href="{{ s.retry }}">Open to retry</a>
+        </div>
         {% endfor %}
       </div>
     </section>
     {% endif %}
+  {% if already | length > 0 %}
+  <section class="panel" aria-labelledby="already-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="already-title">Already there</h2><span class="muted">The branch got these changes another way. Nothing is left to land: close the review.</span></div><span class="count">{{ already | length }}</span></div>
+    <div class="list">
+      {% for s in already %}
+      <a class="item" href="{{ s.href }}" data-row>
+        <span class="mono strong">{{ s.label }}</span><span class="item-title clip grow">{{ s.title }}</span>
+        <span class="{% if s.agent %}agent-tag{% else %}muted{% endif %}">{{ s.author }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
     </div>
 
     <section class="panel" aria-labelledby="feed-title" data-live="feed">

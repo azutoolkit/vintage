@@ -34,6 +34,7 @@ module Vintage
       end
 
       def headline : String
+        return "Already there" if standing.already_there?
         {"landed" => "Landed", "testing" => "Testing", "queued" => "Queued", "failed" => "Did not land",
          "conflict" => "Conflict", "requested" => "Waiting for approval"}.fetch(standing.state, held ? "Held by mismatch" : "Not queued")
       end

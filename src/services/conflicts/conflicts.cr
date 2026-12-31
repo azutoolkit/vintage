@@ -10,6 +10,11 @@ module Vintage
       ReviewConflict.find_by(review_id: review.id.not_nil!, revision_id: revision.id.not_nil!, state: ReviewConflict::CONFLICT)
     end
 
+    # Whether `revision` was merged with its target branch and nothing conflicted. False also when nobody has looked.
+    def self.clean?(review : Review, revision : Revision) : Bool
+      review.open? && ReviewConflict.where(review_id: review.id.not_nil!, revision_id: revision.id.not_nil!, state: ReviewConflict::CLEAN).exists?
+    end
+
     # Those of `revisions` (by id) that conflict: for a list of reviews.
     def self.among(revisions : Array(Revision)) : Set(Int64)
       return Set(Int64).new if revisions.empty?

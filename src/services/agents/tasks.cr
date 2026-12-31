@@ -29,8 +29,7 @@ module Vintage
       # words again would only queue the same work twice.
       def self.repeat(review : Review, text : String) : AgentTask?
         said = Threads::Open.clean(text)
-        AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::INSTRUCTION, state: [AgentTask::QUEUED, AgentTask::CLAIMED])
-          .all.find { |task| task.instruction == said }
+        unanswered(review).find { |task| task.instruction == said }
       rescue Threads::Refused
         nil
       end
@@ -142,6 +141,19 @@ module Vintage
         task.save!
         Live.work(task.agent_id)
         tell(task)
+      end
+
+      # The instructions the review's agent has not answered, oldest first.
+      def self.unanswered(review : Review) : Array(AgentTask)
+        AgentTask.where(review_id: review.id.not_nil!, kind: AgentTask::INSTRUCTION, state: [AgentTask::QUEUED, AgentTask::CLAIMED])
+          .order(id: :asc).all
+      end
+
+      # A person takes back every instruction the review's agent has not answered. Returns how many there were.
+      def self.recall(review : Review, by : String) : Int32
+        tasks = unanswered(review)
+        tasks.each { |task| withdraw(task, by) }
+        tasks.size
       end
 
       # The review ended (closed or landed), so it takes no more revisions: every agent's unfinished work on it is

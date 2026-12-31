@@ -216,7 +216,7 @@ module Vintage
             next
           end
           if tree == @mirror.tree(tip)
-            Queue.finish(entry, LandingEntry::FAILED, "Nothing is left to land: #{@repository.default_branch} already has this change.")
+            Queue.finish(entry, LandingEntry::FAILED, Failure.already_there(@repository.default_branch))
             Live.review(review, "landing")
             next
           end

@@ -7,7 +7,7 @@ module Vintage
                    @rows : Array(Reviews::Listing::Row), @filterable : Array(Repository), @filter : String?,
                    @standing : Hash(Int64, Policy::Status) = {} of Int64 => Policy::Status,
                    @batch : Array(String) = [] of String, @messages : Hash(String, String) = {} of String => String,
-                   @view : String = Inbox::Views::EVERYTHING, @total : Int32 = 0,
+                   @view : String = Inbox::Views::EVERYTHING, @sorted : Inbox::Views::Sorted? = nil,
                    @visibility : Repositories::Visibility = Repositories::Visibility.everything)
     end
 
@@ -38,13 +38,14 @@ module Vintage
 
     # The view switch: links that keep the repository filter.
     private def views
-      [Inbox::Views::NEEDS, Inbox::Views::MINE, Inbox::Views::EVERYTHING].map do |key|
+      Inbox::Views::ALL.map do |key|
         query = [] of String
         query << "show=#{key}" unless key.empty?
         @filter.try { |name| query << "repository=#{URI.encode_www_form(name)}" }
         href = "/#{@organization.slug}/inbox#{query.empty? ? "" : "?#{query.join("&")}"}"
         {"key" => key, "label" => Inbox::Views::LABELS[key], "href" => href, "current" => key == @view,
-         "shortcut" => {Inbox::Views::NEEDS => "g n", Inbox::Views::MINE => "g m"}[key]? || ""}
+         "count" => (@sorted.try(&.of(key)) || @rows).size,
+         "shortcut" => {Inbox::Views::NEEDS => "g r", Inbox::Views::MINE => "g m"}[key]? || ""}
       end
     end
 
@@ -67,19 +68,12 @@ module Vintage
       row.target.try { |target| @standing[target.id.not_nil!]? }
     end
 
-    # What the row says about approval, and whether that is good news.
-    private def approval(row : Reviews::Listing::Row) : {String, Bool}
-      return {"", false} unless status = status(row)
-      return {status.waived? ? "None needed" : "Approved", true} if status.satisfied?
-      {"Needs #{status.waiting_for}", false}
-    end
-
+    # A proof that failed is the row's pill, not a word beside its name.
     PROOF_WORDS = {
-      Proof::BUILDING => {"Being proved", ""}, Proof::TESTING => {"Being proved", ""},
-      Proof::PROVED => {"Proved", "ok"}, Proof::UNPROVED => {"Not proved", "bad"},
+      Proof::BUILDING => {"Being proved", ""}, Proof::TESTING => {"Being proved", ""}, Proof::PROVED => {"Proved", "ok"},
     }
 
-    # What the row says about the proof of the revision it shows, and its tone: "ok", "bad" or "".
+    # What the row says about the proof of the revision it shows, and its tone: "ok" or "".
     private def proof(row : Reviews::Listing::Row) : {String, String}
       state = status(row).try(&.proven.state) || return {"", ""}
       PROOF_WORDS[state]? || {"", ""}
@@ -90,13 +84,11 @@ module Vintage
       proof, proof_tone = proof(row)
       revision = row.revision
       risk = row.risk
-      approval, approved = approval(row)
+      pill = @sorted.try(&.pills[review.id.not_nil!]?)
       {
-        "approval"    => approval,
-        "approved"    => approved,
+        "pill"        => {"kind" => pill.try(&.kind) || "", "words" => pill.try(&.words) || "", "detail" => pill.try(&.detail) || ""},
         "proof"       => proof,
         "proof_tone"  => proof_tone,
-        "conflicts"   => row.conflicts && row.target ? "Conflicts with #{review.base_ref}" : "",
         "risk"        => risk.try(&.key) || "",
         "risk_label"  => risk.try(&.label) || "",
         "note"        => note(row),

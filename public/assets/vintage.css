@@ -190,7 +190,17 @@ a.item:focus-visible, .file-head:focus-visible { outline: none; background: var(
 .who.agent { border-radius: 8px; background: var(--agent-bg); box-shadow: none; color: var(--agent); }
 .review-row .item-title { font-weight: 500; }
 .review-risk { flex: 0 0 76px; }
-.review-approval { flex: 0 0 200px; }
+.review-pill { flex: 0 0 168px; min-width: 0; display: flex; }
+.review-pill .pill { max-width: 100%; }
+/* What a row waits for. Colour only where somebody has to act or an agent is at it; the words always say it. */
+.pill.to-blocked { color: var(--hi); background: var(--hi-bg); }
+.pill.to-working, .pill.to-landing.agent { color: var(--agent); background: var(--agent-bg); }
+.pill.to-needs { color: var(--text); font-weight: 600; background: transparent; box-shadow: 0 0 0 1px var(--text) inset; }
+.pill.to-ready { color: var(--ok); background: var(--ok-bg); }
+.pill.to-landing { color: var(--text); background: var(--raised-2); }
+.pill.to-waiting, .pill.to-approved { background: transparent; box-shadow: 0 0 0 1px var(--line-2) inset; }
+/* A shortened pill says all of it when its row is pointed at or reached by keyboard. */
+.review-row:hover .review-pill .clip, .review-row:focus-visible .review-pill .clip { white-space: normal; overflow: visible; }
 .review-size { flex: 0 0 76px; text-align: right; }
 .review-ago { flex: 0 0 30px; text-align: right; font-variant-numeric: tabular-nums; }
 .state { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; color: var(--muted); }
@@ -433,8 +443,46 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--muted); }
 .crumbs > span[aria-hidden] { color: var(--line-2); }
 .segmented > .mono { font-size: 12px; }
-.review { display: grid; grid-template-columns: 232px minmax(0, 1fr) 272px; align-items: start; gap: 20px; padding: 20px 24px 64px; }
-.review-files, .review-rail { position: sticky; top: 68px; max-height: calc(100vh - 88px); overflow-y: auto; }
+/* The line under the title: where the change stands, one thing to do next. */
+.journey { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.journey-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; min-width: 0; margin-left: -6px; }
+.journey-step { display: flex; align-items: center; }
+.journey-step + .journey-step::before { content: ""; width: 20px; height: 1px; margin: 0 6px; background: var(--line-3); }
+.journey-step > a { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px; border-radius: 6px; color: var(--muted); }
+.journey-step > a:hover { background: var(--raised); color: var(--text); }
+.journey-step .mark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--faint); }
+.journey-step.done .mark { border-color: var(--ok); background: var(--ok); }
+.journey-step.now > a { color: var(--text); font-weight: 600; }
+.journey-step.now .mark { border-color: var(--text); }
+.journey-step.bad > a { color: var(--hi); font-weight: 600; }
+.journey-step.bad .mark { border-color: var(--hi); background: var(--hi); border-radius: 2px; }
+.journey-next { flex: none; }
+/* On the diff its own bar leads to the hunks. */
+.journey:has(~ .review[data-shows="diff"]) .journey-next[href*="tab=diff"] { display: none; }
+.review-notes { display: flex; flex-direction: column; gap: 8px; padding: 0 24px; }
+.review-notes > * { margin: 0; }
+.review-notes > :first-child:not([hidden]), .review-notes > [hidden] + :not([hidden]) { margin-top: 0; }
+.review-notes:has(> :not([hidden], [data-live]), > [data-live] > *) { padding-top: 12px; }
+.review-notes > [data-live] { display: contents; }
+.dot.is-live { box-shadow: 0 0 0 4px var(--agent-bg); }
+/* The three parts of a review. One is in front; a link to something in another brings that one there, without JavaScript too. */
+.parts { display: flex; gap: 4px; padding: 0 14px; margin-top: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.parts > a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; margin-bottom: -1px; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; }
+.parts > a:hover { color: var(--text); }
+.parts > a:focus-visible { outline-offset: -2px; }
+.parts > a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--text); }
+.parts .count { font-weight: 400; }
+.review { padding: 20px 24px 64px; }
+.part { display: none; gap: 24px; align-items: start; }
+.part-overview { grid-template-columns: minmax(0, 13fr) minmax(300px, 7fr); max-width: 1480px; }
+.part-diff { grid-template-columns: 232px minmax(0, 1fr); gap: 20px; }
+.part-activity { max-width: 920px; }
+.review[data-shows="overview"] > .part-overview, .review[data-shows="diff"] > .part-diff, .review[data-shows="activity"] > .part-activity { display: grid; }
+:root:not(.js) .review:has(> .part :target) > .part:not(:has(:target)) { display: none; }
+:root:not(.js) .review > .part:has(:target) { display: grid; }
+.review[data-files="closed"] > .part-diff { grid-template-columns: minmax(0, 1fr); }
+.review[data-files="closed"] .review-files { display: none; }
+.review-files { position: sticky; top: 68px; max-height: calc(100vh - 132px); overflow-y: auto; }
 .review-files { display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
 .files-title { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px 8px; font-size: 13px; font-weight: 600; }
 .file-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 8px; border-radius: 7px; }
@@ -445,18 +493,17 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .file-link .counts { font-size: 11px; }
 .file-link .dir { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--faint); }
 .review-main, .file-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.review-tabs { display: none; }
-.brief, .review-rail > .panel { scroll-margin-top: 60px; }
+.brief, .review-rail > .panel, .gate-part, .settled, .claims { scroll-margin-top: 60px; }
+.threads, .pending { scroll-margin-top: 104px; }
 .review-rail { display: flex; flex-direction: column; gap: 12px; }
 .review-rail > .panel { flex: none; }
 .note > .btn { flex: none; align-self: center; }
 .note { align-items: center; }
-.brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 40px; padding: 20px 24px; }
+.brief-part { display: flex; flex-direction: column; gap: 8px; padding: 18px 24px; }
+.brief-part + .brief-part { border-top: 1px solid var(--line); }
 .brief-text { font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .brief-why { font-size: 14px; line-height: 1.55; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
-/* A description with more than a couple of blocks gets the full width; "Why" follows below it. */
-.brief-grid:has(.brief-text.md > :nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
-.brief-grid .md { max-width: 86ch; }
+.brief-part .md { max-width: 78ch; }
 /* Markdown a person or an agent wrote (Vintage::Markdown): a description or a comment, drawn as GitHub draws it.
    The surrounding element sets size and colour; this sets rhythm. */
 .md { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
@@ -505,10 +552,8 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .hunk-head:target, .hunk-head:focus-visible { box-shadow: inset 2px 0 0 var(--focus); outline: none; }
 .files-group { margin: 12px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 500; }
 .files-title + .files-group { margin-top: 0; }
-.claims { display: flex; flex-direction: column; gap: 10px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
 .claim-list.model-findings { padding: 12px 20px 14px; }
 .model-note { margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--line); font-size: 13px; }
-.intent-match { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); font-size: 13px; }
 .claim-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .claim .state { flex: none; min-width: 112px; font-weight: 500; }
@@ -525,7 +570,79 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .panel-text { margin: 0; padding: 10px 20px 0; }
 .panel-text:last-of-type { padding-bottom: 12px; }
 .btn.wide { width: 100%; justify-content: center; }
-.approve-bar { display: none; }
+.need-who { gap: 4px 12px; }
+.need-why { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; } .need-why.t-hi { color: var(--hi); }
+/* The gate: everything a change still needs, and the buttons that give it. */
+.gate-part { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+.gate-part + .gate-part { border-top: 1px solid var(--line); }
+.gate-part p { margin: 0; }
+.gate-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.gate-part .needs { padding: 0; }
+.gate-part .need { padding: 0; } .gate-part .need + .need { border-top: 0; padding-top: 12px; }
+.panel-fold { cursor: pointer; list-style: none; align-items: center; } .panel-fold::-webkit-details-marker { display: none; }
+.panel-fold:hover { background: var(--raised); }
+/* Where a claim points, never whether it holds: no tick, no green. */
+.pill { flex: none; display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--muted); background: var(--raised); }
+.pill.outside { color: var(--reach); background: var(--reach-bg); }
+.pill.unanchored { background: transparent; box-shadow: 0 0 0 1px var(--line-2) inset; }
+.claims .claim { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 12px; }
+.claim > .pill { justify-self: start; }
+.claim-body { min-width: 0; overflow-wrap: anywhere; } .claim-body > .mono { white-space: nowrap; }
+.claim-note { display: flex; gap: 10px; align-items: baseline; padding: 6px 16px 6px 104px; font-family: var(--sans); font-size: 12.5px; line-height: 1.5; background: var(--raised); box-shadow: inset 2px 0 0 var(--line-3); }
+/* What was checked and needs nobody: one line, open for the detail. */
+.settled-line { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 24px; cursor: pointer; list-style: none; color: var(--muted); }
+.settled-line::-webkit-details-marker { display: none; }
+.settled-line:hover { background: var(--raised); color: var(--text); }
+.settled-items { display: flex; flex-wrap: wrap; gap: 2px 0; }
+.settled-item + .settled-item::before { content: "·"; margin: 0 8px; color: var(--faint); }
+.settled > .panel, .settled-part { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.settled-part { display: flex; flex-direction: column; gap: 4px; padding: 14px 24px; }
+.settled .panel-head, .settled .panel-text, .settled .need, .settled .model-note { padding-left: 24px; padding-right: 24px; }
+/* Reading a diff: what is viewed, and the bar that goes with it. */
+.viewed { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: -4px -6px -4px 0; padding: 0 6px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.viewed:hover { background: var(--raised-2); color: var(--text); }
+.viewed input { width: 14px; height: 14px; margin: 0; accent-color: var(--solid); cursor: pointer; }
+.file-link.is-viewed .name { color: var(--muted); }
+.file-link .seen { grid-column: 2; justify-self: end; font-size: 11px; color: var(--faint); } .file-link.is-viewed .dir { grid-column: 1; }
+.review-bar { position: sticky; bottom: 0; z-index: 5; display: none; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 24px calc(8px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line-2); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); }
+.review[data-shows="diff"] ~ .review-bar { display: flex; }
+.review[data-shows="diff"] ~ .review-bar:not(:has(.bar-reading:not([hidden]), .bar-approve, .bar-send)) { display: none; }
+.bar-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-right: auto; font-size: 12px; color: var(--muted); }
+.bar-steps { display: inline-flex; align-items: center; gap: 2px; } .bar-word { margin-left: 8px; color: var(--text); font-weight: 500; }
+.bar-approve { margin-left: auto; } .bar-reading:not([hidden]) ~ [data-live] .bar-approve { margin-left: 0; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.quiet:hover { background: var(--raised-2); border-color: transparent; color: var(--text); }
+.files-said { font-size: 13px; }
+/* The drawer: threads and claims beside the diff. */
+.drawer { position: fixed; inset: 0 0 0 auto; width: min(420px, 100vw); height: 100%; max-height: none; max-width: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line-2); background: var(--surface); color: var(--text); box-shadow: var(--float); overflow-y: auto; }
+.drawer::backdrop { background: rgba(5, 6, 8, .3); }
+.drawer > .panel-head { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.drawer-item { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; overflow-wrap: anywhere; }
+.drawer-none { padding: 16px 20px; }
+/* The activity: what was said among what happened. */
+.threads-head { align-items: center; }
+.filters { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 auto 0 8px; padding: 0; border: 0; min-width: 0; }
+.filters label { position: relative; cursor: pointer; }
+.filters input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.filters label > span { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12px; color: var(--muted); }
+.filters label:hover > span { color: var(--text); }
+.filters input:checked + span { background: var(--raised-2); color: var(--text); font-weight: 600; }
+.filters input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+.threads:has(#show-open:checked) .thread:not(.is-open, .draft, .composer), .threads:has(#show-resolved:checked) .thread:not(.is-resolved, .draft, .composer), .threads:has(#show-asked:checked) .thread:not(.is-asked, .draft, .composer) { display: none; }
+.threads:has(#show-open:checked) .batch:not(:has(.is-open)), .threads:has(#show-resolved:checked) .batch:not(:has(.is-resolved)), .threads:has(#show-asked:checked) .batch:not(:has(.is-asked)) { display: none; }
+.threads:has(.filters input:not(#show-all):checked) .event { display: none; }
+.timeline { display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 16px; }
+.timeline > .thread, .timeline > .batch { margin: 0; }
+.event { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 13px; color: var(--muted); }
+.event-mark { flex: none; align-self: center; width: 7px; height: 7px; margin: 0 1px 0 14px; border-radius: 50%; background: var(--line-3); }
+.event.approval .event-mark, .event.landing .event-mark { background: var(--text); }
+.event-link:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
+/* Sending what was written: into the batch, or at once and to whom. */
+.send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.send-now { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.send .segmented > button { min-height: 24px; padding: 0 10px; font-size: 12px; font-weight: 500; }
+.send .segmented > button:hover { background: var(--raised-2); color: var(--text); }
+.send .segmented > .agent { color: var(--agent); } .send .segmented > .agent:hover { background: var(--agent-bg); color: var(--agent); }
 .rule-list .item { align-items: flex-start; }
 .rule-then { color: var(--text); }
 .policy-editor .textarea { min-height: 340px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; white-space: pre; overflow: auto; font-variant-ligatures: none; }
@@ -551,33 +668,51 @@ details[open] > summary > .fold-mark { transform: rotate(45deg); }
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
 .dialog { width: 100%; max-width: 600px; max-height: 76vh; overflow: auto; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--float); }
 
-@media (max-width: 1180px) {
-  .review { grid-template-columns: 220px minmax(0, 1fr); }
-  .review-rail { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-  .review-rail > .panel { flex: 1 1 280px; }
+@media (max-width: 960px) {
+  .search { min-width: 0; padding: 0 8px; }
+  .search > .kbd, .nav .icon { display: none; }
+  .search > .grow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 1100px) {
+  .part-overview { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  .part-diff { grid-template-columns: 204px minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 820px) {
   .review-row { flex-wrap: wrap; gap: 6px 12px; }
+  .review-risk { font-size: 12px; } .review-pill { margin-right: -6px; } .review-pill .pill { padding: 0 6px; }
   .review-row > .review-text { flex-basis: calc(100% - 40px); }
   .review-row .item-title { white-space: normal; }
   .review-risk { flex: none; margin-left: 38px; }
-  .review-approval { flex: 1 1 0; }
+  .review-pill { flex: 1 1 0; }
   .review-size, .review-ago { flex: none; }
-  .review { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 48px; }
-  .review-files { display: none; }
+  .review { padding: 16px 16px 48px; }
+  .part-overview, .part-diff { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .review-files { position: static; max-height: none; padding: 8px; border-radius: 10px; border: 1px solid var(--edge); background: var(--surface); }
+  .review[data-files="open"] .review-files { display: flex; }
+  .review:not([data-files]) .review-files { display: none; }
   .review-head { flex-direction: column; align-items: flex-start; padding: 16px 16px 12px; border-bottom: 0; }
-  .review-rail { grid-row: auto; }
-  .review-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .review-tabs a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; }
-  .review-tabs a:first-child { color: var(--text); border-bottom-color: var(--text); }
-  .brief-grid { padding: 16px; gap: 16px; }
-  .approve-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); font-size: 13px; }
-  .approve-bar form { flex: none; }
+  .journey { flex-direction: column; align-items: stretch; padding: 8px 16px 12px; border-top: 1px solid var(--line); }
+  .journey-step + .journey-step::before { display: none; }
+  .files-bar { flex-wrap: wrap; } .files-bar > .files-said { order: 3; flex-basis: 100%; } .files-bar > .link { margin-left: auto; }
+  .journey-next { min-height: 40px; }
+  .review-notes { padding: 0 16px; } .parts { padding: 0 6px; }
+  .parts > a { min-height: 44px; }
+  /* Links that stand alone among the code are as easy to hit as a button. */
+  .hunk-head a.kbd, .file-head .link, .files-bar > .link, .comment-delete > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
+  .brief-part { padding: 16px; }
+  /* A finger needs more than a mouse. */
+  .btn, .btn.small, .filters label > span, .viewed { min-height: 40px; }
+  .segmented > *, .send .segmented > button { min-height: 36px; }
+  .claim-note { padding-left: 16px; }
+  /* On a phone the bar stands in for the approval card on every part. */
+  .review ~ .review-bar:has(.bar-approve) { display: flex; }
+  .review:not([data-shows="diff"]) ~ .review-bar > .bar-reading { display: none; }
+  .review-bar { padding-left: 16px; padding-right: 16px; } .review:not([data-shows="diff"]) ~ .review-bar .bar-approve, .review:not([data-shows="diff"]) ~ .review-bar .bar-approve :is(form, .btn) { flex: 1; width: 100%; }
+  .bar-reading > [data-open], .bar-steps > .bar-word { display: none; }
 }
 @media (max-width: 640px) {
-  .claims { padding: 14px 16px 16px; }
   .claim { gap: 4px 10px; padding-bottom: 6px; }
-  .claim .grow { flex-basis: 100%; order: 3; }
+  .claims .claim { grid-template-columns: minmax(0, 1fr); } .mismatch .claim { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 4px; } .mismatch .claim > .link { overflow-wrap: anywhere; }
   .topbar { position: static; padding: 8px 16px; -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
   .nav { order: 3; flex: 1 1 100%; margin-left: 0; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .nav a { flex: 1 1 auto; padding: 0 6px; gap: 5px; }
@@ -719,7 +854,7 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .note-when { white-space: nowrap; }
 .note-row.unread .note-line { color: var(--text); }
 /* A live part that is only a wrapper takes no room of its own, so an empty one leaves no gap. */
-.split-main > div[data-live] { display: contents; }
+.split-main > div[data-live], [data-events] > div[data-live] { display: contents; }
 /* Where changes are on their way to the branch: three stages read left to right. */
 .pipeline { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; box-shadow: var(--shade); overflow: hidden; }
 .stage { position: relative; min-width: 0; }
@@ -773,15 +908,18 @@ dialog.dialog::backdrop { background: rgba(5, 6, 8, .62); background: var(--scri
 .pick { display: flex; flex-direction: column; gap: 6px; padding-left: 26px; max-height: 176px; overflow: auto; }
 
 /* After `i`: the instruction is what Ctrl Enter sends, so that button carries the ring. */
-form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--agent); }
+form[data-send="instruct"] .segmented > .agent { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--agent); }
 /* Five entries do not fit a phone's header with their icons; below that the row scrolls rather than the page. */
 @media (max-width: 480px) {
   .nav .icon { display: none; }
 }
 
 /* The inbox's view switch: a row of links above the list, one line on a phone. */
-.views { width: fit-content; max-width: 100%; overflow-x: auto; margin: -4px 0 0; }
-.views > a { white-space: nowrap; min-height: 28px; }
+.views { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin: -4px 0 0 -10px; }
+.views > a { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 32px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+.views > a:hover { background: var(--raised-2); color: var(--text); }
+.views > a[aria-current="page"] { background: var(--raised-2); color: var(--text); font-weight: 600; }
+.views .count { font-weight: 400; }
 .list > .item:hover { background: var(--raised); }
 .review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
@@ -803,14 +941,6 @@ form[data-send="instruct"] .btn.agent { box-shadow: 0 0 0 2px var(--surface), 0 
 .mismatch-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--hi); }
 .mismatch-title .icon { width: 16px; height: 16px; flex: none; }
 .mismatch-ask { padding: 10px 12px; border-radius: 8px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
-.claims.plain { border-top: 0; padding-top: 18px; }
-.impact { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-.impact-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border-radius: 8px; background: var(--well); border: 1px solid var(--line); }
-.impact-part.reach { background: var(--reach-bg); border-color: color-mix(in srgb, var(--reach) 28%, transparent); }
-.impact-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
-.impact-part > .muted + .impact-title { margin-top: 6px; }
-.impact .claim { flex-wrap: nowrap; }
-.impact .claim > .mono { flex: none; font-size: 12px; }
 .tag.reach { color: var(--reach); }
 .dot.reach { background: var(--reach); }
 .file-link .why { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--muted); }

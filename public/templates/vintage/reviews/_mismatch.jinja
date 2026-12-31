@@ -1,0 +1,25 @@
+<section class="mismatch" id="mismatch" role="status" aria-labelledby="mismatch-title">
+  <h2 class="mismatch-title" id="mismatch-title"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2.2 14.2 13H1.8Z"/><path d="M8 6.6v3.2M8 11.6v.1"/></svg>Intent mismatch in {{ intent.label }}</h2>
+  <ul class="claim-list">
+    {% for finding in intent.findings %}
+    <li class="claim">
+      <span class="tag{% if finding.high %} hi{% endif %}">{{ finding.label }}</span>
+      <span class="grow">{{ finding.sentence }}</span>
+      {% if finding.href != "" %}<a class="link mono" href="{{ finding.href }}">{{ finding.path }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Checked by rules against the review's words and the classifier's tags. Say what the change does, or split it.</p>
+  {% if intent.sent.shown %}
+  <p class="mismatch-sent" role="status"><span class="dot agent" aria-hidden="true"></span>Sent to {{ threads.agent }} {{ intent.sent.ago }}. <a class="link" href="{{ intent.sent.href }}">Open the thread</a></p>
+  {% elif threads.instruct %}
+  <details class="reveal">
+    <summary class="btn small agent">Instruct {{ threads.agent }} to fix the description or the diff</summary>
+    <form class="reveal-body col gap-8" action="{{ base }}/threads" method="post">{{ csrf_tag | safe }}
+      <input type="hidden" name="revision" value="{{ threads.revision }}"><input type="hidden" name="mode" value="instruct"><input type="hidden" name="body" value="{{ intent.instruction }}">
+      <p class="mismatch-ask">{{ intent.instruction }}</p>
+      <div class="row gap-8 wrap"><button class="btn small agent" type="submit">Send to {{ threads.agent }}</button><a class="link" href="#thread-body">Write your own</a></div>
+    </form>
+  </details>
+  {% endif %}
+</section>

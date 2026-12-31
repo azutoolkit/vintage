@@ -14,7 +14,8 @@ module Vintage
       view data: Shell.with(@shell, {
         "events"       => "/#{@organization.slug}/events/landing",
         "repositories" => @summaries.map { |summary| row(summary) },
-        "stopped"      => Landing::Words.stopped(@organization, @stopped, names, @visibility),
+        "stopped"      => Landing::Words.stopped(@organization, @stopped.reject(&.already_there?), names, @visibility),
+        "already"      => Landing::Words.stopped(@organization, @stopped.select(&.already_there?), names, @visibility),
         "ready"        => @ready.map { |row| ready(row) },
       })
     end
