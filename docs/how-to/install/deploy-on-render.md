@@ -89,7 +89,8 @@ takes about ten minutes. CI has already built and tested an image of the same co
 - **Upgrades.** A push to the Blueprint's branch builds and deploys once its checks passed
   (`autoDeployTrigger: checksPass`); the migrations run at start.
 - **The mirrors** need no backup: a lost one is fetched again from GitHub. Raise the disk's size on the
-  service's Disks page when the repositories outgrow it (a disk cannot shrink).
+  service's Disks page when the repositories outgrow it (a disk cannot shrink). Repacking a mirror writes the new pack
+  before it removes the old ones, so keep as much free as the largest repository takes.
 - **Plans** are named in `render.yaml` (`plan:`). The smallest paid ones are there; change them in the file.
 
 ## See also

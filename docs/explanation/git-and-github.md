@@ -20,6 +20,9 @@ fetches the repository into the mirror, finds where the branch left its target, 
 - Every revision is pinned under `refs/vintage/`, so its commits stay readable after the branch is deleted on
   GitHub.
 - Git runs with a clean environment, a timeout and a cap on its output, and reads no personal configuration.
+- Git's use of memory is bounded, whatever the size of the repository, and it never repacks a mirror by itself. The
+  worker does: once an hour it looks at every mirror and repacks, one at a time, those that have collected more
+  than 20 packs or 5,000 loose objects. Reviews are read and fetched meanwhile.
 
 **The web process and the worker must see the same mirror directory**: one volume when they run in different
 containers, a shared filesystem on different machines. A lost mirror is fetched again; only a revision whose

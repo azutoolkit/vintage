@@ -49,6 +49,15 @@ describe Vintage::Git::Command do
     end
   end
 
+  it "holds Git to its limits, also in a command that carries a credential, and starts no repack of its own" do
+    env = {"GIT_CONFIG_COUNT" => "1", "GIT_CONFIG_KEY_0" => "http.https://github.com/.extraheader",
+           "GIT_CONFIG_VALUE_0" => "Authorization: Basic #{encoded}"}
+    settings = Vintage::Git::Command.run(["config", "--list"], env: env).lines
+    %w[gc.auto=0 maintenance.auto=false pack.threads=1 pack.windowmemory=16m pack.deltacachesize=16m
+      core.deltabasecachelimit=16m].each { |setting| settings.should contain setting }
+    settings.should contain "http.https://github.com/.extraheader=Authorization: Basic #{encoded}"
+  end
+
   it "logs an answer of several lines as one" do
     Vintage::Git::Error.new("No", "one\n  two\e[31m\r\nthree").logged.should eq "No: one two [31m three"
     Vintage::Git::Error.new("No").logged.should eq "No"

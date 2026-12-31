@@ -28,7 +28,7 @@ flowchart TD
 | Process | Does | Keeps state |
 | --- | --- | --- |
 | `vintage-server web` | Pages, the MCP server and the JSON API for agents, the webhook address | No |
-| `vintage-server worker` | Every Git and GitHub operation: syncing, reading revisions, the landing queues, mirroring pull requests, polling; posting to Slack and removing old notifications | No |
+| `vintage-server worker` | Every Git and GitHub operation: syncing, reading revisions, the landing queues, mirroring pull requests, polling, repacking the mirrors; posting to Slack and removing old notifications | No |
 | `vintage-server migrate` | Applies pending database migrations and exits | No |
 
 Neither long-lived process keeps state of its own, so any number of each may run.

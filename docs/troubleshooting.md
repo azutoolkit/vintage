@@ -27,6 +27,7 @@ docker compose -f deploy/compose.yml logs -f web worker
 | Compose stops with "Set APP_URL in deploy/.env" (or another name) | The variable is missing from `deploy/.env`. `deploy/init-env.sh` writes all of the required ones |
 | `web` exits at once in production | A required secret is unset. [Configuration](reference/configuration.md) lists the ones production refuses to start without |
 | Signing in returns you to the sign-in page | Sessions use `Secure` cookies: the address must be https, except `http://localhost`, where Chrome, Edge and Firefox accept them and Safari does not |
+| The container is killed for memory (`oomKilled` on Render) every ten minutes or so, with nothing in the log before it | In images before 2027, a fetch could start Git's own repack of a large mirror, which takes more than 512 MB. Upgrade: the worker now repacks within a bound |
 | Pages load but never update by themselves | The proxy in front of Vintage buffers responses. It must pass `GET` requests that stay open (server-sent events) without buffering |
 
 ## Setup and sign-in

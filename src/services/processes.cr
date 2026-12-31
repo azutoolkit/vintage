@@ -22,6 +22,7 @@ module Vintage
       sweep_landing_queues
       prune_notifications
       poll_github
+      maintain_mirrors
       # The durable runs (azu/runs): the watches of agent tasks and the builds of proofs.
       follow_join
       runs = Azu::Runs.worker
@@ -151,6 +152,20 @@ module Vintage
             Log.warn { "Old notifications were not removed: #{ex.message}" }
           end
           sleep 1.day
+        end
+      end
+    end
+
+    private def self.maintain_mirrors : Nil
+      spawn do
+        sleep Git::Maintenance::FIRST
+        loop do
+          begin
+            Git::Maintenance.run
+          rescue ex
+            Log.warn { "The mirrors were not looked after: #{ex.message}" }
+          end
+          sleep Git::Maintenance::EVERY
         end
       end
     end
