@@ -7,6 +7,22 @@ private def github : FakeGitHub
   Vintage::GitHub.api.as(FakeGitHub)
 end
 
+# A host that runs a block the first time a round asks it for a token: a moment inside the round.
+private class WatchedHost < TokenHost
+  def initialize(host : Vintage::Hosts::Local, &@inside : ->)
+    super(host)
+    @asked = false
+  end
+
+  def api_token(organization : Organization) : String?
+    unless @asked
+      @asked = true
+      @inside.call
+    end
+    super
+  end
+end
+
 # acme/platform on a host with an installation token, where no webhook arrives and CI answers only when asked.
 private def yard(mirror : Bool = false) : Yard
   local = Vintage::Hosts::Local.new(File.join(SCRATCH, "origin"), ci: false)
@@ -121,6 +137,40 @@ describe Vintage::GitHub::Poll do
     yard = yard(mirror: true)
     github.failure = Vintage::GitHub::Error.new(502, "GitHub answered 502")
     poll.should eq 0
+  end
+
+  # The pool rolls such a connection back and lends it again, and the lock used to stay with it.
+  it "does not keep later rounds out when its lock cannot be given back" do
+    yard = yard()
+    opened(yard)
+    pool = VintageDB.source.as(CQL::Postgres::EngineSource).engine.pool
+    inside = false
+    host = WatchedHost.new(Vintage::Hosts::Local.new(File.join(SCRATCH, "origin"), ci: false)) do
+      # The one connection in use is the round's own, with its lock. An aborted transaction refuses the unlock, as a
+      # cancelled query or a timeout would.
+      pool.@in_use.size.should eq 1
+      connection = pool.@in_use.first
+      connection.exec("BEGIN")
+      expect_raises(Exception) { connection.exec("SELECT 1 / 0") }
+      inside = true
+    end
+
+    failure = begin
+      Vintage::GitHub::Poll.run(github, host)
+      nil
+    rescue ex
+      ex
+    end
+    inside.should be_true
+
+    DB.connect(ENV["DATABASE_URL"]) do |other|
+      other.query_one("SELECT pg_try_advisory_lock($1)", Vintage::GitHub::Poll::LOCK, as: Bool).should be_true
+      other.exec("SELECT pg_advisory_unlock($1)", Vintage::GitHub::Poll::LOCK)
+    end
+    failure.should be_nil
+
+    yard.workshop.commit("greeting", "More", {"src/greeting.rb" => "puts :hi\n"})
+    poll.should eq 1
   end
 
   it "asks often where GitHub cannot reach this Vintage, seldom where it can, and never when told not to" do
