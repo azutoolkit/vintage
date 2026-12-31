@@ -27,6 +27,7 @@ description: Every size, count and time limit in Vintage, in one place.
 | The diff as Git gives it | 24 MB |
 | Lines drawn on one page | About 4,000; the files after that open one at a time |
 | Hunks searched for moved blocks | 400 |
+| Repacking a mirror | Past 20 packs or 5,000 loose objects, looked at once an hour; 30 minutes for one mirror. What no branch and no revision reaches is kept two weeks |
 | Code search | A query of 2 to 200 characters; 20 repositories a search; 200 matching lines a repository and 50 a file; a line is cut at 400 characters; 5 seconds and 1 MB a repository; 30 searches a minute for one person or agent (`SEARCH_RATE_LIMIT`) |
 | Model check | `INVARIANTS.md` up to 64 KB and a diff up to 400 KB, else nothing is sent; at most 20 findings a revision; a summary of 1,500 characters and a finding of 500; one check a revision; a busy provider is asked 3 times; an answer is waited for 5 minutes |
 | Model suggestion for conflicts | 200,000 characters of conflicts, else nothing is sent; 50,000 characters of lines a conflict; asked once for the same two commits |

@@ -127,6 +127,9 @@ Read it there instead of answering from memory: these libraries change between r
   outside passes `Git.branch?` / `Git.sha?` before it reaches Git.
   CI and the image run a newer Git (Ubuntu 26.04's) than many machines: `VINTAGE_GIT` runs the specs with another one, and
   a change to a Git command is tried on both, or on CI by hand (`workflow_dispatch`), before it lands.
+  Every command carries `Command::BOUNDS` (memory, one thread, no repack of Git's own): a container of 512 MB holds the
+  web process, the worker and whatever Git they start. Only `Git::Maintenance` (the worker, hourly) repacks a mirror,
+  through `Mirror#maintain`. `core.bigFileThreshold` belongs to fetching and repacking only: elsewhere it hides diffs.
 - Everything below `/:org` goes through `Tenancy`: the organization policy first, then `Repositories::Access` for
   the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
 - What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's

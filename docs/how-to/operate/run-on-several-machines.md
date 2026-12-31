@@ -13,7 +13,7 @@ Code is read from Git mirrors under `VINTAGE_MIRRORS` (`/data/mirrors` in the im
 every worker must see the same directory**: one volume when they run in different containers on one machine, a
 shared filesystem when they run on different machines. Put `/data` on it.
 
-A fetch into a mirror runs one at a time across processes on the volume.
+A fetch into a mirror runs one at a time across processes on the volume, and so does the repacking of one.
 
 ## Give every process the same settings
 

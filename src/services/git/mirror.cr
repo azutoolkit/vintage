@@ -12,6 +12,16 @@ module Vintage
       # A patch larger than this is not parsed; the files are listed without their lines.
       PATCH_LIMIT = 24 * 1024 * 1024
 
+      # Files larger than this are copied as they are when a pack is written or received, not held in memory. Only for
+      # those commands: anywhere else Git would call such a file binary and show no diff of it.
+      STREAMED = ["-c", "core.bigFileThreshold=2m"]
+      # When a mirror is worth repacking. A fetch leaves one pack behind, or loose objects when it brought few.
+      MAX_PACKS =   20
+      MAX_LOOSE = 5000
+      # How long a repack may take, and after how long a file one left unfinished is nobody's any more.
+      MAINTENANCE_TIMEOUT = 30.minutes
+      ABANDONED           = 2.hours
+
       getter path : String
 
       BLAME_LIMIT = 4_194_304
@@ -88,7 +98,7 @@ module Vintage
       def fetch(remote : Remote) : Nil
         ensure!
         exclusively do
-          git(["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url, HEADS],
+          git(STREAMED + ["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url, HEADS],
             env: remote.env, timeout: 10.minutes)
         end
       end
@@ -99,10 +109,29 @@ module Vintage
         return false unless sha.matches?(SHA)
         ensure!
         exclusively do
-          Command.ok?(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url, sha],
+          Command.ok?(STREAMED + ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url, sha],
             dir: path, env: remote.env)
         end
         commit?(sha)
+      end
+
+      # Repacks the mirror when enough has piled up in it, and removes what an interrupted repack or fetch left in the
+      # pack directory. True when it repacked. Commits no ref reaches are kept for two weeks (Git's default), as when
+      # Git did this by itself. Reading and fetching go on meanwhile; a mirror another process is at is left to it.
+      def maintain : Bool
+        return false unless exists?
+        File.open("#{path}.maintenance.lock", "w") do |lock|
+          begin
+            lock.flock_exclusive(blocking: false)
+          rescue IO::Error
+            return false
+          end
+          sweep_abandoned
+          return false unless piled_up?
+          # `--force`: the lock Git keeps for itself names a process, and outlives a container that was killed.
+          git(STREAMED + ["gc", "--quiet", "--force"], timeout: MAINTENANCE_TIMEOUT)
+        end
+        true
       end
 
       # The full commit id a branch points at.
@@ -431,6 +460,25 @@ module Vintage
                       allow : Array(Int32) = [0], input : String? = nil) : String
         raise Error.new("This repository has not been fetched yet") unless exists?
         Command.run(args, dir: path, env: env, timeout: timeout, limit: limit, allow: allow, input: input)
+      end
+
+      private def piled_up? : Bool
+        counts = git(["count-objects", "-v"]).lines.to_h do |line|
+          name, _, number = line.partition(": ")
+          {name, number.to_i64? || 0_i64}
+        end
+        counts.fetch("packs", 0_i64) > MAX_PACKS || counts.fetch("count", 0_i64) > MAX_LOOSE
+      end
+
+      # A finished pack is named `pack-...`; `tmp_...` and `.tmp-...` are packs being written.
+      private def sweep_abandoned : Nil
+        packs = File.join(path, "objects", "pack")
+        Dir.each_child(packs) do |name|
+          next unless name.starts_with?("tmp_") || name.starts_with?(".tmp-")
+          file = File.join(packs, name)
+          written = File.info?(file).try(&.modification_time) || next
+          File.delete?(file) if written < Time.utc - ABANDONED
+        end
       end
 
       # One fetch into a mirror at a time, across processes on the volume.

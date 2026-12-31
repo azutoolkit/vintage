@@ -76,6 +76,13 @@ module Vintage
       DEFAULT_TIMEOUT = 2.minutes
       DEFAULT_LIMIT   = 64 * 1024 * 1024
       GIT             = ENV.fetch("VINTAGE_GIT", "git")
+      # What every Git program Vintage starts is held to, whatever the size of the repository. Git's own defaults use a
+      # thread per processor and as much memory as it takes, and a fetch starts a repack by itself once a mirror has
+      # collected enough packs: in a small container that ends the container, and the next fetch starts it again.
+      # `Mirror#maintain` does that work instead. Given as arguments, because `Remote#env` carries its credential in
+      # `GIT_CONFIG_COUNT`, which can be set only once.
+      BOUNDS = %w[gc.auto=0 maintenance.auto=false pack.threads=1 pack.windowMemory=16m pack.deltaCacheSize=16m
+        core.deltaBaseCacheLimit=16m].flat_map { |setting| ["-c", setting] }
       # How much of what Git printed an error keeps: the end, where Git says what went wrong.
       DETAIL_LIMIT = 2000
       REDACTED     = "[redacted]"
@@ -124,7 +131,7 @@ module Vintage
       end
 
       private def self.execute(args, dir, env, deadline, limit, input) : {Int32, String, String, Bool, Bool}
-        process = Process.new(GIT, args, env: base_env.merge(env), clear_env: true, chdir: dir,
+        process = Process.new(GIT, BOUNDS + args, env: base_env.merge(env), clear_env: true, chdir: dir,
           input: input ? Process::Redirect::Pipe : Process::Redirect::Close,
           output: Process::Redirect::Pipe, error: Process::Redirect::Pipe)
         timed_out = false
