@@ -96,6 +96,17 @@ description: Every size, count and time limit in Vintage, in one place.
 | Request body | 1 MB |
 | "Online" after the last call | 2 minutes |
 
+## Background jobs
+
+How many of each the worker runs at once. The others wait in their queue.
+
+| Job | At once |
+| --- | --- |
+| Reading revisions | 4 |
+| Stepping landing queues, writing pull requests, taking in webhooks, syncing installations | 2 each |
+| Asking a model: checks, and proposals for conflicts | 2 each |
+| Looking for conflicts, reading pull requests, posting to Slack | 1 each |
+
 ## Landing
 
 | What | Limit |

@@ -32,6 +32,17 @@ describe Vintage::Processes do
     listed.call.should be_nil
   end
 
+  it "leaves connections to the jobs that hold one for their lock" do
+    holding = %w[landing pulls].sum { |queue| JoobQ.config.queue_configs[queue][:workers] * JoobQ.config.worker_batch_size }
+    holding += 1 # the poll of GitHub
+    # Half of what `DATABASE_POOL_SIZE` is unless someone sets it (src/initializers/cql_config.cr); the specs use fewer.
+    holding.should be <= 5
+  end
+
+  it "reads as many revisions at once as the queue has workers" do
+    JoobQ.config.worker_batch_size.should eq 1
+  end
+
   it "lists the command that runs everything in one container" do
     Vintage::Processes.usage.should contain "all"
   end

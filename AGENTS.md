@@ -132,6 +132,9 @@ Read it there instead of answering from memory: these libraries change between r
   through `Mirror#maintain`. `core.bigFileThreshold` belongs to fetching and repacking only: elsewhere it hides diffs.
 - Everything below `/:org` goes through `Tenancy`: the organization policy first, then `Repositories::Access` for
   the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
+- A job queue runs as many jobs at once as it has `workers` (`src/initializers/joobq.cr`; `worker_batch_size` stays 1). A job
+  that holds a database connection for a lock while it uses others (`landing`, `pulls`, the poll) counts against the pool:
+  all of them together stay at half of `DATABASE_POOL_SIZE` or below, or they wait for each other.
 - What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's
   `.vintage/policy.yml` **at the base commit**, and stored on the revision (`Revisions::Judge`). A repository rule may
   add a team or raise a count, never loosen. Whether someone may approve is `Reviews::Approve.refusal`, asked by every

@@ -96,7 +96,7 @@ over the stored values only when it names the whole app: every one of the first 
 | `LOG_LEVEL` | `INFO` | How much is logged |
 | `CRYSTAL_LOG_SOURCES` | | Which log sources are written |
 | `TEMPLATES_PATH` | | Where the Jinja templates are |
-| `DATABASE_POOL_SIZE` | `10` | Connections to PostgreSQL per process |
+| `DATABASE_POOL_SIZE` | `10` | Connections to PostgreSQL per process. Not below `10`: jobs that hold one for a lock need others beside it |
 | `TZ` | `UTC` in the image | The time zone of the process |
 
 ## Git
