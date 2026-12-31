@@ -14,6 +14,12 @@ JoobQ.configure do |config|
 
   # Enable statistics tracking
   config.stats_enabled = true
+
+  # A worker runs one job at a time, so that `workers` below is how many run at once. JoobQ's own answer is ten each:
+  # forty revisions read together, in a container of 512 MB. It also takes the database away from the jobs that hold a
+  # connection for their lock (a landing, a pull request) while they ask for a second one: ten of those
+  # wait for each other until they fail.
+  config.worker_batch_size = 1
 end
 
 # The queues a worker (src/worker.cr, `azu jobs:worker`) runs: register the job class, then name its queue and
