@@ -32,7 +32,7 @@ module Vintage
       # Writes when nobody else writes this review's pull request. Of the updates that come meanwhile one waits,
       # and the others leave their change to it: it reads the review only after it gave up its place.
       def run(review_id : Int64) : Nil
-        VintageDB.exec_query do |connection|
+        AdvisoryLocks.connection do |connection|
           next unless turn?(connection, review_id)
           begin
             Review.find?(review_id).try { |review| step(review) }

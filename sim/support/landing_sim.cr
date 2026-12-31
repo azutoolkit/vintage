@@ -51,6 +51,7 @@ module LandingSim
     Vintage::GitHub.api = FakeGitHub.new
     Vintage::Background.inline = true
     Vintage::Agents::RateLimit.reset
+    Vintage::AdvisoryLocks.reset
     # Nothing leaves the machine: Slack answers every post with 200.
     Vintage::Notify::Slack.transport = ->(_address : String, _body : String) { 200 }
     @@workshop = nil

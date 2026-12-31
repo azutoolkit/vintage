@@ -53,6 +53,10 @@ It must pass `GET` requests that stay open (server-sent events) without bufferin
 `DATABASE_POOL_SIZE` sets the connections each process keeps (10 by default). Size PostgreSQL's
 `max_connections` for the sum.
 
+A landing step, the writing of a pull request and a polling round each hold one connection for their lock and use others
+beside it. At most half of a process's pool is held that way; the next ones wait for their turn. If you give the
+`landing` or `pulls` queue more workers, raise the pool with them: with 10 connections, 5 of these run at once.
+
 ## See also
 
 - [Architecture](../../explanation/architecture.md)

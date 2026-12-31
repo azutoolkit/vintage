@@ -16,9 +16,8 @@ JoobQ.configure do |config|
   config.stats_enabled = true
 
   # A worker runs one job at a time, so that `workers` below is how many run at once. JoobQ's own answer is ten each:
-  # forty revisions read together, in a container of 512 MB. It also takes the database away from the jobs that hold a
-  # connection for their lock (a landing, a pull request) while they ask for a second one: ten of those
-  # wait for each other until they fail.
+  # forty revisions read together, in a container of 512 MB. What the jobs that take a lock may hold of the
+  # database pool is `Vintage::AdvisoryLocks`' to say, whatever the numbers here.
   config.worker_batch_size = 1
 end
 

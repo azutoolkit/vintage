@@ -24,7 +24,7 @@ module Vintage
       # One round over every repository with something in flight, in one process at a time.
       # Returns how many repositories had news.
       def self.run(api : Api = GitHub.api, host : Hosts::Host = Hosts.current) : Int32
-        VintageDB.exec_query do |connection|
+        AdvisoryLocks.connection do |connection|
           return 0 unless connection.query_one("SELECT pg_try_advisory_lock($1)", LOCK, as: Bool)
           begin
             poll = new(api, host)
