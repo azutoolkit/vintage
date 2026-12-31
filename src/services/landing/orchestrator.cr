@@ -21,7 +21,7 @@ module Vintage
       # Runs a step unless another process is in one for this repository. True when it ran.
       def self.run(repository_id : Int64) : Bool
         repository = Repository.find?(repository_id) || return false
-        VintageDB.exec_query do |connection|
+        AdvisoryLocks.connection do |connection|
           key = LOCK + repository_id
           next false unless connection.query_one("SELECT pg_try_advisory_lock($1)", key, as: Bool)
           begin
