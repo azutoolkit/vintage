@@ -6,10 +6,10 @@ description: Approve a revision, withdraw an approval, and approve the mechanica
 
 ## Approve a revision
 
-On the review page, the **Approval** panel shows what the latest revision still needs: one row per requirement
-of the policy ("@sec-team 0 of 1", "Anyone with write access 0 of 1").
+On a review's overview, the card **What v2 needs** has one row per requirement of the policy ("@sec-team 0 of 1",
+"Anyone with write access 0 of 1") with the rule that asks for it.
 
-Press **Approve v2** (or `A`). The note under the button says what your approval does before you give it:
+Press **Approve v2** (or `A`), there or in the bar at the bottom of the diff. The note under the button says what your approval does before you give it:
 
 | Note | Meaning |
 | :--- | :--- |
@@ -17,6 +17,9 @@ Press **Approve v2** (or `A`). The note under the button says what your approval
 | "After yours it still needs 1 approval from @sec-team." | Other requirements stay open |
 | "It has what it needs. Yours is optional." | The policy is already satisfied |
 | "You are reading v1. Approval goes to v2, the latest." | Approvals are given to the latest revision |
+
+When the change does more than its review says, the button reads **Approve despite mismatch**. The one in the bar
+then only takes you to the card, where you confirm that you have read what the change does beyond its description.
 
 ## Who can approve
 

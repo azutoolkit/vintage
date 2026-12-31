@@ -1,11 +1,31 @@
 ---
-description: Read a change one column or two, and see who last changed the lines it rewrites.
+description: Read a change in one column or two, keep track of the files you have read, and see who last changed a line.
 ---
 
 # Read a diff
 
 A review page draws each changed file as a diff. You choose how it is laid out, and you can ask who last
 changed the lines a file's change touches.
+
+![The diff of a review: files by risk, a thread under its line, and the bar with the reading progress](../../assets/diff.webp)
+
+## Keep track of what you have read
+
+Tick **Viewed** in a file's header, or press `V`: the file folds, the next one opens, and the bar at the bottom counts
+"2 of 5 viewed". The marks are kept in your browser and nobody else sees them. They follow the change, not the
+revision: a file whose change is the same in the next revision stays viewed, and one that changed comes back.
+The marks need JavaScript.
+
+`F` hides the file list to give the code the whole width. On a narrow screen the list starts hidden.
+
+## Claims beside the code
+
+What the author claims about a line stands above that line, marked "Claim". It is there to be checked: Vintage
+only found that the line is in the change.
+
+**Threads and claims** in the bar at the bottom (`D`) lists all of them beside the diff, each linked to its line.
+The bar also steps through the risky hunks, leads to your pending comments and, when you may approve, approves the
+revision.
 
 ## One column or two
 

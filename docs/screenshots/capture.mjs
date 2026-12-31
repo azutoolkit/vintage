@@ -35,6 +35,7 @@ const org = "acme";
 // Reviews are found by their title: their numbers depend on the order the seed ran in.
 const REVIEW = "Pin JWT verification to the key id";
 const AGENT_REVIEW = "Retry failed queue jobs with backoff";
+const DIFF = "?tab=diff";
 
 if (!password) {
   console.error("Set SEED_PASSWORD to the password the seed account was created with (azu db:seed prints it once).");
@@ -106,12 +107,12 @@ try {
   await show(dark, `/${org}/inbox`, ".review-row");
   files.push(await shoot(dark, "inbox"));
 
-  await show(dark, review, "details.file[open] .diff-line");
+  await show(dark, review, "#approval");
   files.push(await shoot(dark, "review"));
 
   // The instruction a reviewer left for the agent, under the line it is about.
-  await show(dark, agentReview, "article.thread");
-  await dark.locator("article.thread").first().evaluate((thread) => thread.scrollIntoView({ block: "center" }));
+  await show(dark, agentReview + DIFF, "details.file details.thread");
+  await dark.locator("details.file details.thread").first().evaluate((thread) => thread.scrollIntoView({ block: "center" }));
   await dark.waitForTimeout(250);
   files.push(await shoot(dark, "thread"));
 
@@ -123,15 +124,17 @@ try {
   files.push(await shoot(dark, "agents"));
 
   const light = await open(browser, "light");
-  await show(light, review, "details.file[open] .diff-line");
-  files.push(await shoot(light, "review-light"));
+  await show(light, review + DIFF, "details.file[open] .diff-line");
+  files.push(await shoot(light, "diff"));
 
   if (cwebp) {
     const docs = await open(browser, "light", true);
     await show(docs, `/${org}/inbox`, ".review-row");
     pictures.push(await shoot(docs, "inbox", drafts));
-    await show(docs, review, "details.file[open] .diff-line");
+    await show(docs, review, "#approval");
     pictures.push(await shoot(docs, "review", drafts));
+    await show(docs, review + DIFF, "details.file[open] .diff-line");
+    pictures.push(await shoot(docs, "diff", drafts));
     await show(docs, `/${org}/landing/docs`, ".pipeline");
     pictures.push(await shoot(docs, "landing", drafts));
     await show(docs, `/${org}/settings/policy`, ".rule-list");

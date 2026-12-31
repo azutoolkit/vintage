@@ -86,7 +86,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/git/`, `src/services/diff/`, `src/services/hosts/` | Git mirrors and commands, the diff parser, where repositories come from (GitHub App or local directories) |
 | `src/services/semantic/` | The classifier: tags per hunk and a risk per file and revision (`Semantic::VERSION` changes when its answers do) |
 | `src/services/policy/` | The policy file (`Document`, strict), the engine (`Engine`), who has approved (`Status`), wording (`Describe`) |
-| `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line); deriving, classifying and judging a revision |
+| `src/services/reviews/`, `src/services/revisions/` | Opening and reading reviews (`DiffHtml` draws the diff, `Syntax` colours its code, `Inline` finds what changed inside a line; `Since` and `Timeline` say what a viewer missed and what happened); deriving, classifying and judging a revision |
 | `src/services/threads/`, `src/services/agents/` | Threads on a review (`Open`, `Reanchor`, `Board`); agents: `Registry` (names, tokens, repositories), `Operations` (everything a connected agent can do), `Tasks` and `Waiting` (the work handed to one), `Quiet` (work an agent went silent on) and `Watch` (the `agent-task` run that asks it) |
 | `src/endpoints/api/`, `src/services/mcp/` | The JSON API under `/api/v1`, whose endpoints are also the MCP tools (`mcp_tool`), and `Mcp.handler` with the instructions an agent gets at `/mcp`; the endpoints call `Agents::Operations` |
 | `src/services/landing/` | Landing: `Queue` (who asked, who is in line), `Orchestrator` (batches, the tested commit, the compare-and-swap), `Checks` and `Feed`, `Standing` and `Panel` (what a review page says), `Board` and `Health` (the landing pages), `Revert`, `Bisect` (finds the commit a failing default branch started with and opens its revert) |
@@ -269,11 +269,19 @@ Read it there instead of answering from memory: these libraries change between r
   `data-command="Label"` puts a link or button in the palette, `data-key="g i"` gives it a shortcut,
   `data-row` makes an element a `j`/`k` stop.
 - Signed-in pages extend `app_layout.jinja`; single-card pages extend `blank_layout.jinja`.
-- A review page has one place to approve (the Approval panel; the bar on a phone stands in for it). When the
-  intent check found something (`Reviews::Approve.flagged?`) the approval takes an acknowledgement, which
-  `Approvals::CreateEndpoint` checks, and asking to land is held until the revision has its approvals
-  (`Landing::Queue.held`). A claim is never drawn as verified: it is listed by where it points, and
-  `Reviews::Peek` shows the lines it names outside the diff. `Reviews::Posture` words what to check.
+- A review page has three parts (`Reviews::ShowRequest#place`, `?tab=`): Overview, Diff and Activity. All three are in every
+  response, so that every `data-live` name exists and a link to an anchor in any of them works; the style sheet shows
+  the one in front, or without JavaScript the one that holds the `:target`. Never render a part only when it is asked for.
+- The strip under the title (`Reviews::Journey`) says where the change stands and links to the one thing to do next; it
+  never does it. A review page has one place to approve, the approval card on Overview; the bar at the bottom stands
+  in for it on Diff and on a phone. When the intent check found something (`Reviews::Approve.flagged?`) the approval
+  takes an acknowledgement, which `Approvals::CreateEndpoint` checks and the bar only links to, and asking to land is
+  held until the revision has its approvals (`Landing::Queue.held`). A claim is never drawn as verified: a pill says
+  where it points, `Reviews::DiffHtml` says it above the line it names, and `Reviews::Peek` shows the lines it names
+  outside the diff. `Reviews::Posture` words what to check. The folded line of settled checks names only checks that ran.
+- A row of the inbox says one thing, its pill (`Inbox::Pills`), and the views count what the pills say (`Inbox::Views::Sorted`).
+- A "Viewed" mark lives in the reader's browser under `Reviews::Viewed.digest`, never in the database: nobody else is told
+  what someone has read.
 
 ## Before you say it is done
 

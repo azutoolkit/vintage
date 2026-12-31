@@ -56,31 +56,32 @@ commit" and leave "Into" empty for the default branch. Then say what the change 
 | Why | `New joiners reported the dead link.` |
 | Claims | `The runbook link points at the page that exists guides/onboarding.md:5` |
 
-Press **Open review**. The page says "Reading v1 from Git" for a moment, then shows the diff.
+Press **Open review**. The page says "Reading v1 from Git" for a moment, then shows the review.
 
 ## 3. Read it
 
-The review page puts things in the order worth reading:
+The line under the title says where the change stands ("Described", "Needs 1 approval") and its button leads to what to
+read first. The **Overview** puts things in the order worth reading:
 
 1. **What changes** and **Why**, as the author wrote them.
-2. **Claims**, grouped by where they point: at lines this revision changes (with a link to the line), outside
-   the diff, or at no line. Vintage checks only where the line is; whether the claim is true is yours to judge.
-3. **What v1 needs before it can land**: one line per requirement of the policy, with the rule that asks for it.
-4. The files, grouped as **Read closely**, **Logic** and **Mechanical**. This change touches only a Markdown
+2. **Claims**, each marked with where it points: **In diff** (with a link to the line), **Outside diff** or
+   **Unanchored**. Vintage checks only where the line is; whether the claim is true is yours to judge.
+3. **What v1 needs**, at the right: one line per requirement of the policy, with the rule that asks for it.
+4. On **Diff**, the files, grouped as **Read closely**, **Logic** and **Mechanical**. This change touches only a Markdown
    file, so it is "Low risk" and tagged "Comments and docs only".
 
-Press `]` to jump to the next hunk that needs a close read, and `J` / `K` to move between files. Click a line
+Press `]` to jump to the next hunk that needs a close read, and `J` / `K` to move between files. `V` marks a file as viewed. Click a line
 number to start a thread on that line.
 
 ## 4. Approve it
 
 The author cannot approve their own review, so sign in as the second member (a private window does). In the
-inbox the review sits under **Mechanical** with "Needs 1 approval".
+inbox the review sits under **Mechanical** with "Needs your approval".
 
-Open it. The **Approval** panel says "Waiting for approval" and, under the button, "Your approval completes it."
+Open it. The card **What v1 needs** says "Waiting for approval" and, under the button, "Your approval completes it."
 Press **Approve v1** (or `A`).
 
-The panel now says "Approved" with your name, and the **Landing** panel offers **Land V-...**.
+The card now says "Approved" with your name, and **Landing**, below it, offers **Land V-...**.
 
 ## 5. Land it
 

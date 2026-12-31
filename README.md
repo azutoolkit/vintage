@@ -11,13 +11,13 @@ instruction to the agent that wrote the change, and lands approved work through 
 Vintage is an [Azu](https://azutoolkit.org) application written in Crystal, on PostgreSQL (CQL) and Redis (JoobQ,
 live updates).
 
-| [![The inbox of the demo organization: seven open reviews grouped into security and high-risk logic, mechanical, and approved, each with its risk, what it still needs and its size](docs/screenshots/inbox.png)](docs/screenshots/inbox.png) | [![A review page: what the change does and why, four claims listed by where they point, at lines the revision changes or outside the diff, the approvals it still needs, and the changed files grouped as read closely, logic and mechanical](docs/screenshots/review.png)](docs/screenshots/review.png) |
+| [![The inbox of the demo organization: seven open reviews grouped into security and high-risk logic, mechanical, and approved, each with its risk, what it still needs and its size](docs/screenshots/inbox.png)](docs/screenshots/inbox.png) | [![The overview of a review: where the change stands, what it does and why, four claims each marked with where it points, and the approvals it still needs](docs/screenshots/review.png)](docs/screenshots/review.png) |
 | --- | --- |
-| The inbox: open reviews across an organization, riskiest first. | A review: the intent, the author's claims checked against the diff, and the files ordered by risk. |
+| The inbox: open reviews across an organization, riskiest first. | A review: the intent, where each of the author's claims points, and what it still needs. |
 | [![A diff with a thread under line 10: a reviewer's comment sent as an instruction to refactor-agent, with the agent's status below it](docs/screenshots/thread.png)](docs/screenshots/thread.png) | [![The landing page of acme/docs: nothing in line, review V-9 under test with one of two checks passed, main passing, one change that did not land, and the activity log](docs/screenshots/landing.png)](docs/screenshots/landing.png) |
 | A thread on a line of the diff, sent as an instruction to the agent that wrote the change. | A repository's landing page: what is in line, what is under test, and what reached `main`. |
-| [![Settings, Agents: three agents with their supervisors, repositories and connection state, beside the calls a connected agent can make](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [![The same review page in the light theme](docs/screenshots/review-light.png)](docs/screenshots/review-light.png) |
-| Settings, Agents: who supervises each agent, which repositories it may use, and what it can do. | The same review in the light theme. |
+| [![Settings, Agents: three agents with their supervisors, repositories and connection state, beside the calls a connected agent can make](docs/screenshots/agents.png)](docs/screenshots/agents.png) | [![The diff of the same review in the light theme: files grouped by risk with a mark for those already viewed, a thread under a line, and a bar with the reading progress and Approve](docs/screenshots/diff.png)](docs/screenshots/diff.png) |
+| Settings, Agents: who supervises each agent, which repositories it may use, and what it can do. | The diff of the same review, in the light theme. |
 
 > **Status:** version 0.1.0. The review and landing loop is covered by specs against local repositories and a
 > stand-in for GitHub, and it ran against the real GitHub for the first time on 2026-12-19: one computer with

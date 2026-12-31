@@ -11,7 +11,8 @@ answers with a new revision, a reply, or the reason it could not.
 
 1. Start a thread on the line the instruction is about (click its line number), or reply in an existing one.
 2. Write what should change. Say what you want, not how to phrase the answer.
-3. Press **Instruct `<agent>`** instead of **Comment** (`I` opens the form ready to instruct).
+3. Press **Instruct `<agent>`** (`I` opens the form ready to instruct, and `Ctrl Enter` then sends it). **Note for
+   people** posts the comment without asking the agent for anything.
 
 The comment is marked "Instruction to `<agent>`", and the page confirms it: "Sent to `<agent>`." followed by
 where the agent stands. You need write access to the repository, and the review must be open and opened by an
@@ -22,9 +23,9 @@ agent. An instruction with the same words as one the agent has not answered yet 
 When you have more than one thing to say, collect the comments and send them in one go. The agent then gets
 them as one piece of work and answers with one revision, not one per comment.
 
-1. Write a comment as usual and press **Add to batch**. It is kept as a pending comment at its line, marked
+1. Write a comment as usual and press **Add to batch** (`Ctrl Enter`). It is kept as a pending comment at its line, marked
    "Pending". Only you see it. **Edit** and **Discard** are on each one.
-2. Open **`N` comments pending** at the top of the review (or scroll to the Threads section).
+2. Press **Send `N` comments** under the title or in the bar at the bottom. It opens them on Activity.
 3. Optionally write a **Summary**: what you think of the change as a whole. It is posted as the first thread.
 4. Press **Send to `<agent>`**, or **Post comments** to post them without instructing anyone. **Discard all**
    throws the pending comments away.
@@ -36,6 +37,10 @@ written on an earlier revision is posted on that revision.
 On a person's review there is no agent to send to; **Post comments** works the same.
 
 ## Follow what the agent does
+
+While the agent has something to answer, a line under the title says so on every part of the page: that its
+instructions are waiting, or that it is working, with its own last words. **Take it back** (**Take them back**)
+withdraws every instruction it has not answered yet. It needs write access.
 
 The thread shows where the instruction stands:
 
@@ -65,7 +70,7 @@ again. The instruction waits; do not send it a second time.
 
 Every thread folds to one row: where it points, who started it, its first line, the number of replies and how
 it stands. Open threads start open; resolved and outdated ones start folded. **Collapse all** and
-**Expand all** are at the top of the Threads section and in the command palette. A link to a thread opens it.
+**Expand all** are at the top of Activity and in the command palette. A link to a thread opens it.
 What you folded is remembered for the review while the browser tab is open.
 
 ## Delete a comment
@@ -77,7 +82,8 @@ one already answered can be deleted, and the revision it produced stays.
 
 ## Read the answer
 
-Choose `v2 → v3` at the top of the page to see only what changed in answer to you. The new revision needs its
+When the agent answered, the review says "`<agent>` answered 3 instructions in v3." and offers what changed since the
+revision you read. You can also choose `v2 → v3` at the top of the page. The new revision needs its
 approvals again.
 
 ## Three attempts per thread

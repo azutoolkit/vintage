@@ -16,7 +16,7 @@ Git and GitHub and changes four things about review:
 - **A landing queue.** Approved work reaches the default branch as one tested commit per review. The branch never
   moves to a commit that was not tested.
 
-![The review page: intent, claims checked against the diff, what the policy needs, files ordered by risk](assets/review.webp)
+![The overview of a review: where it stands, its intent, where its claims point, and what the policy needs](assets/review.webp)
 
 ## How a change moves
 
