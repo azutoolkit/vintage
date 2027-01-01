@@ -230,6 +230,23 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :updated_at, null: true
   end
 
+  table :dashboard_sessions do
+    primary :id, Int64
+    text :session_key
+    text :person
+    text :person_key
+    text :approver
+    text :approver_key
+    text :approval
+    text :reason
+    text :ticket, null: true
+    text :client_address, null: true
+    timestamp :ended_at, null: true
+    text :ended_because, null: true
+    timestamps
+    index [:session_key], unique: true, name: "uq_dashboard_sessions_key"
+  end
+
   table :draft_comments do
     primary :id, Int64
     bigint :review_id

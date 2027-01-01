@@ -81,6 +81,20 @@ none, and is only prepared for it.
 
 Whoever gets a shell runs as Vintage and can read its secrets: give access to the workspace accordingly.
 
+The same address carries a tunnel to a port inside the container, which is how
+[the dashboard for production](../operate/look-at-production.md) is reached. To see that yours works, ask the web process
+for its health through one:
+
+```bash
+ssh -N -L 9229:127.0.0.1:10000 srv-...@ssh.oregon.render.com
+```
+
+```bash
+curl http://127.0.0.1:9229/health
+```
+
+10000 is the port Render gives a web service, unless you set `PORT`.
+
 ## What the Blueprint keeps private
 
 `render.yaml` is in a public repository and is the same for everyone: it names no account and holds no secret.

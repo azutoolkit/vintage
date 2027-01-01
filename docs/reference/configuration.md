@@ -143,6 +143,19 @@ owners make under **Settings**, **Repositories**, **Model check**; the key is ke
 over HTTPS: `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` or `api.x.ai`. See
 [Check changes against your invariants](../how-to/review/check-against-invariants.md).
 
+## The dashboard for production
+
+Optional, and off by default. [Look at production](../how-to/operate/look-at-production.md) has the steps.
+
+| Variable | Default | For |
+| --- | --- | --- |
+| `REMOTE_DASHBOARD_ENABLED` | `false` | `true` opens the private listener of the web process |
+| `REMOTE_DASHBOARD_URL` | | Names this deployment, as `https://vintage.example.com`: an approval is for this name |
+| `REMOTE_DASHBOARD_ASKERS` | | Who may ask to look: a name and the line of their SSH public key, several separated by `;` |
+| `REMOTE_DASHBOARD_APPROVERS` | | Who may approve what others ask, written the same way |
+| `REMOTE_DASHBOARD_REQUIRE_TOUCH` | `false` | `true` takes approvals only from hardware keys |
+| `REMOTE_DASHBOARD_PORT` | `7070` | The listener's port on `127.0.0.1` |
+
 ## The Docker bundle only
 
 | Variable | Default | For |

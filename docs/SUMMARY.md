@@ -62,6 +62,7 @@
 
 * [Webhooks or polling](how-to/operate/webhooks-or-polling.md)
 * [Watch the jobs](how-to/operate/watch-the-jobs.md)
+* [Look at production](how-to/operate/look-at-production.md)
 * [Back up and restore](how-to/operate/back-up-and-restore.md)
 * [Upgrade](how-to/operate/upgrade.md)
 * [Run on several machines](how-to/operate/run-on-several-machines.md)
