@@ -22,14 +22,15 @@ dependencies:
   # azu/mcp, which serves the agent tools at /mcp; 1.10.0 the first with Azu::Auth::Agent, AgentToken and
   # Handler::AgentGate, which the agent gate and tokens are built on; 1.13.1 the first with azu/runs and its
   # dev feed, which the agent-task watch and the proof build run on; 1.15.0 the first whose simulator does not take a
-  # Git command that ends during its lock probe for a deadlock or a timeout, which failed sim/landing_sim.cr at random.
+  # Git command that ends during its lock probe for a deadlock or a timeout, which failed sim/landing_sim.cr at random;
+  # 1.44.0 the first whose CSRF handler keeps a visitor's token by itself and that has the remote dev dashboard.
   azu:
     github: azutoolkit/azu
-    version: ">= 1.15.0, < 2.0"
+    version: ">= 1.44.0, < 2.0"
 
   cql:
     github: azutoolkit/cql
-    version: ">= 1.2.1, < 2.0"
+    version: ">= 1.4.1, < 2.0"
 
   # ~> 1.1, not ~> 1.0.31: the stray v1.0.32 tag is a pull-request merge ref, not a release.
   session:

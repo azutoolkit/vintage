@@ -6,9 +6,9 @@ module Vintage
     # Checked when the email is unknown too, so the response time does not tell which emails exist.
     UNKNOWN_USER_DIGEST = Crypto::Bcrypt::Password.create(Random::Secure.hex(16)).to_s
 
-    # The CSRF field of the page being rendered (see `FormToken`).
+    # The CSRF field of the page being rendered (azu keeps the token the visitor already holds).
     private def csrf_tag : String
-      FormToken.tag(context)
+      Azu::Handler::CSRF.default.tag(context)
     end
 
     private def current_user : User?

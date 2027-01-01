@@ -219,8 +219,8 @@ Read it there instead of answering from memory: these libraries change between r
   never takes a pull request the app opened, one from a fork, or one from a `vintage/` branch. A review ends
   through `Reviews::Close` (closed, reopened, merged elsewhere), never by setting its status.
 - A page endpoint includes `Authentication` (or `Tenancy`) and asks for the CSRF field with `csrf_tag` before it
-  renders. That keeps the token the visitor already holds (`FormToken`): Azu would otherwise sign a new one for
-  every page, and the forms of a page that is already open (after a live refresh, or in another tab) would be refused.
+  renders. Azu keeps the token the visitor already holds, so the forms of a page that is already open (after a live
+  refresh, or in another tab) are not refused.
 - A token is shown once (the flash `agent_token`) and stored as a digest. Never log one or put one in a spec.
 - The model for a thread is `ReviewThread` (table `threads`): `Thread` is Crystal's own class. A thread is opened
   through `Threads::Open`, which checks that the line is in the revision's diff.
