@@ -11,7 +11,7 @@ private def variables(document : YAML::Any) : Array(YAML::Any)
 end
 
 private def stores(document : YAML::Any) : Array(YAML::Any)
-  document["databases"].as_a + document["services"].as_a.select { |service| service["type"].as_s == "keyvalue" }
+  (document["databases"]?.try(&.as_a) || [] of YAML::Any) + document["services"].as_a.select { |service| service["type"].as_s == "keyvalue" }
 end
 
 describe "the Render Blueprints" do
@@ -40,10 +40,24 @@ describe "the Render Blueprints" do
     end
   end
 
-  it "runs web and worker in the one container that has the disk" do
+  it "runs web and worker in one container, as both must see the same mirrors" do
     web = blueprint("render.yaml")["services"].as_a.find! { |service| service["type"].as_s == "web" }
     web["dockerCommand"].as_s.should eq "./vintage-server all"
-    web["disk"]["mountPath"].as_s.should eq "/data"
+  end
+
+  it "costs nothing: free plans, no disk, and no database that Render would delete after 30 days" do
+    document = blueprint("render.yaml")
+    document["databases"]?.should be_nil
+    document["services"].as_a.each do |service|
+      service["plan"].as_s.should eq "free"
+      service["disk"]?.should be_nil
+    end
+  end
+
+  it "asks for the database's address and stays within the connections of a free Key Value" do
+    found = variables(blueprint("render.yaml"))
+    found.find! { |variable| variable["key"].as_s == "DATABASE_URL" }["sync"].as_bool.should be_false
+    found.find! { |variable| variable["key"].as_s == "REDIS_POOL_SIZE" }["value"].as_s.to_i.should be <= 10
   end
 
   it "asks for the console's Redis address and never signs anyone up from outside" do
@@ -58,12 +72,12 @@ describe "the Render Blueprints" do
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_CLIENT_IP_HEADER" }["value"].as_s.should_not be_empty
   end
 
-  it "asks for the image under the name CI publishes it, and leaves the Blueprint building from source" do
+  it "asks for the image under the name CI publishes it, and deploys that image" do
     root = File.join(__DIR__, "..")
     from = File.read_lines(File.join(root, "Dockerfile.render")).find!(&.starts_with?("FROM "))
     from.should eq "FROM ghcr.io/azutoolkit/vintage:sha-${RENDER_GIT_COMMIT}"
     File.read(File.join(root, ".github/workflows/ci.yml")).should contain "IMAGE: ghcr.io/azutoolkit/vintage:sha-${{ github.sha }}"
     web = blueprint("render.yaml")["services"].as_a.find! { |service| service["type"].as_s == "web" }
-    web["dockerfilePath"]?.should be_nil
+    web["dockerfilePath"].as_s.should eq "./Dockerfile.render"
   end
 end

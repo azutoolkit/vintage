@@ -27,8 +27,9 @@ REMOTE_DASHBOARD_PEOPLE="ana ssh-ed25519 AAAA..."
 
 Give it to the web process and restart it. Several people are separated by `;`.
 
-- **On Render** use [the service's own SSH address](../install/deploy-on-render.md#open-a-shell), and set the variable
-  under **Environment**.
+- **On Render** (a paid service: a free one has no SSH) use
+  [the service's own SSH address](../install/deploy-on-render.md#open-a-shell), and set the variable under
+  **Environment**.
 - **With Docker** the listener is inside the container: an SSH server on the machine outside does not reach it, and the
   image has none of its own.
 
