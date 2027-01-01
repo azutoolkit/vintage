@@ -17,6 +17,8 @@ explains how an approval is checked.
 - **The azu CLI**, 0.13.0 or later, on both machines.
 - **SSH into the place where the web process runs.** The listener is on `127.0.0.1:7070` there. With Docker that is
   inside the container: an SSH server on the machine outside does not reach it.
+- **One plain `ssh` to that place, done once**, to compare and accept its host key. `azu connect` refuses a server
+  whose key nobody has accepted.
 
 {% hint style="warning" %}
 Never publish port 7070, and never route a public address to it.
