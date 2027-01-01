@@ -7,6 +7,8 @@ Azu::Env.load_all
 require "azu"
 # The development dashboard and performance monitor live behind azu/dev (needs azu >= 0.5.118).
 require "azu/dev"
+# The same dashboard for approved people on other machines: a private listener, off unless REMOTE_DASHBOARD_ENABLED=true.
+require "azu/dev/remote/remote"
 # MCP tools from the /api/v1 endpoints (`mcp_tool`), served at /mcp by Mcp.handler.
 require "azu/mcp"
 # Durable runs (JoobQ workflows in Redis): the watch of an agent's task and the build of a proof.
@@ -94,3 +96,6 @@ require "./channels/**"
 require "./responses/**"
 require "./pages/**"
 require "./endpoints/**"
+
+# After the services: who looks through the remote dashboard is written down before it opens.
+Vintage::DashboardSessions.install(Azu::CONFIG)

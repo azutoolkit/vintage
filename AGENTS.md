@@ -99,6 +99,7 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences. `ci.cr` is its Continuous integration part, from `check_runs`: every finished attempt, kept by the webhook and the poller through `CheckRuns.keep` and read by nothing that decides a landing (`checks` holds only the latest word). `CiChart` (`src/pages/insights/`) places the marks of its charts, plain SVG |
 | `src/services/invariants/` | The model check: `Check` (one revision read against `INVARIANTS.md`), `Config` (provider, model, sealed key), `Prompt`, `Client` with the `Anthropic` and `ChatCompletions` requests. A check remembers what the review said when it was sent (`described`); a revision whose review says something else afterwards is read again (`Invariants.redescribed`) |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
+| `src/services/dashboard_sessions.cr` | `DashboardSessions`: writes down who looks at a deployed Vintage through azu's remote dashboard (`azu/dev/remote`, off unless `REMOTE_DASHBOARD_ENABLED=true`), before it opens |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `docs/screenshots/` | The README's screenshots and `capture.mjs`, which retakes them from the demo seed (demo data only: never a token or a real organization) |
@@ -260,6 +261,8 @@ Read it there instead of answering from memory: these libraries change between r
 - The join token (`JOOBQUI_JOIN_TOKEN`) is read by `Vintage::Join.from_env` alone, which removes it from the
   environment; it reaches the JoobQUI server in an Authorization header and nowhere else. It is never a `value`
   in a Blueprint, never logged, and a spec uses a made-up one. Of a bundle, only the names in `Join::TAKEN` are applied.
+- The remote dashboard stays on loopback, and its people come from the environment, never from the code. `DashboardSessions.record`
+  raises when it cannot write: a rescue there would let somebody look without a record.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

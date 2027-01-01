@@ -80,7 +80,7 @@ Everything is in [`docs/`](docs/README.md), listed in [`docs/SUMMARY.md`](docs/S
 | Mirror reviews as pull requests | [Mirror reviews as pull requests](docs/how-to/pull-requests/mirror-reviews-as-pull-requests.md) |
 | Say who must approve what | [Write a policy](docs/how-to/policies/write-a-policy.md), [Policy file](docs/reference/policy-file.md) |
 | Look up a setting | [Configuration](docs/reference/configuration.md) |
-| Operate it | [Webhooks or polling](docs/how-to/operate/webhooks-or-polling.md), [Back up and restore](docs/how-to/operate/back-up-and-restore.md), [Upgrade](docs/how-to/operate/upgrade.md), [Run on several machines](docs/how-to/operate/run-on-several-machines.md) |
+| Operate it | [Webhooks or polling](docs/how-to/operate/webhooks-or-polling.md), [Look at production](docs/how-to/operate/look-at-production.md), [Back up and restore](docs/how-to/operate/back-up-and-restore.md), [Upgrade](docs/how-to/operate/upgrade.md), [Run on several machines](docs/how-to/operate/run-on-several-machines.md) |
 | Find out why something did not work | [Troubleshooting](docs/troubleshooting.md) |
 | Know how it is built and what it protects | [Architecture](docs/explanation/architecture.md), [Security](docs/explanation/security.md) |
 
