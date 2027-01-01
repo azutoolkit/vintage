@@ -16,7 +16,8 @@ explains how an approval is checked.
 - **Two people**, each with an Ed25519 SSH key. Nobody approves their own request.
 - **The azu CLI**, 0.13.0 or later, on both machines.
 - **SSH into the place where the web process runs.** The listener is on `127.0.0.1:7070` there. With Docker that is
-  inside the container: an SSH server on the machine outside does not reach it.
+  inside the container: an SSH server on the machine outside does not reach it. On Render it is
+  [the service's own SSH address](../install/deploy-on-render.md#open-a-shell).
 - **One plain `ssh` to that place, done once**, to compare and accept its host key. `azu connect` refuses a server
   whose key nobody has accepted.
 
