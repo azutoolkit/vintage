@@ -66,6 +66,21 @@ takes about ten minutes. CI has already built and tested an image of the same co
 - **A Blueprint that syncs by itself** may set the path back to the one in its file. Turn its auto-sync off, or add
   `dockerfilePath: ./Dockerfile.render` to your copy of `render.yaml`.
 
+## Open a shell
+
+Render lets the people of your workspace into a paid service with SSH. Render brings the SSH server; the image has
+none, and is only prepared for it.
+
+1. Add your public key to your Render account.
+2. Copy the service's SSH address from its page in the Render dashboard: `srv-...@ssh.<region>.render.com`.
+3. Connect:
+
+   ```bash
+   ssh srv-...@ssh.oregon.render.com
+   ```
+
+Whoever gets a shell runs as Vintage and can read its secrets: give access to the workspace accordingly.
+
 ## What the Blueprint keeps private
 
 `render.yaml` is in a public repository and is the same for everyone: it names no account and holds no secret.

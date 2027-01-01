@@ -23,9 +23,13 @@ FROM ubuntu:26.04 AS system
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git tzdata libssl3t64 libyaml-0-2 libevent-2.1-7t64 libpcre2-8-0 libgc1 libxml2-16 libgmp10 zlib1g \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 --home-dir /app app \
+ && useradd --system --uid 10001 --home-dir /app --shell /bin/bash app \
  && mkdir -p /data/mirrors \
  && chown -R app /data
+# For a host that brings an SSH server of its own to the container, as Render does; the image has none. Such a server lets
+# in only an account that has a shell, is not locked (`*` is "no password", which no password matches), and keeps its keys
+# in a directory that nobody else can read.
+RUN usermod --password '*' app && install -d -o app -m 0700 /app/.ssh
 RUN --mount=type=bind,source=deploy,target=/trust sh /trust/trust-certs.sh /trust/certs
 
 FROM system
