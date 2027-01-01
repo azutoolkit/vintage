@@ -141,6 +141,10 @@ jobs:
           test "$(docker compose -f deploy/compose.yml ps --status running --services | grep -c -x -e web -e worker)" = 2
           docker compose -f deploy/compose.yml exec -T worker sh -c 'git --version && test -w /data/mirrors'
           docker compose -f deploy/compose.yml exec -T web sh -c 'test -w /data/mirrors'
+      - name: A host's own SSH server would let the app's account in, and the image has none
+        run: |
+          docker compose -f deploy/compose.yml exec -T web sh -c 'test "$(stat -c "%a %U" ~/.ssh)" = "700 app" && test ! -e /usr/sbin/sshd'
+          docker compose -f deploy/compose.yml exec -T -u root web sh -c 'test "$(getent shadow app | cut -d: -f2)" = "*" && test -x "$(getent passwd app | cut -d: -f7)"'
       - name: Logs
         if: failure()
         run: docker compose -f deploy/compose.yml logs --no-color --tail 200
