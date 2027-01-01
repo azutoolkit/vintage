@@ -6,7 +6,7 @@ shards:
 
   azu:
     git: https://github.com/azutoolkit/azu.git
-    version: 1.15.0
+    version: 1.44.0
 
   bindata:
     git: https://github.com/spider-gazelle/bindata.git
@@ -14,7 +14,7 @@ shards:
 
   cql:
     git: https://github.com/azutoolkit/cql.git
-    version: 1.2.5
+    version: 1.4.2
 
   crinja:
     git: https://github.com/straight-shoota/crinja.git
@@ -62,7 +62,7 @@ shards:
 
   schema:
     git: https://github.com/azutoolkit/schema.git
-    version: 0.2.7
+    version: 0.2.9
 
   session:
     git: https://github.com/azutoolkit/session.git
