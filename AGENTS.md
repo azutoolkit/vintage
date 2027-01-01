@@ -134,9 +134,10 @@ Read it there instead of answering from memory: these libraries change between r
   the repository. A page that shows a review uses `review!`, which answers 404 to anyone who may not read it.
 - A job queue runs as many jobs at once as it has `workers` (`src/initializers/joobq.cr`; `worker_batch_size` stays 1).
 - An advisory lock is taken only on the connection `AdvisoryLocks.connection` yields, never on one from
-  `VintageDB.exec_query`: whoever holds one keeps that connection while the work asks the pool for others (`landing`, `pulls`,
-  the poll). It lets at most half of the pool hold locks, so the holders cannot end up waiting for each other, also when
-  someone gives a queue more workers in JoobQUI.
+  `VintageDB.exec_query`, and given back with `Landing::Orchestrator.unlock`, which closes a connection that refuses.
+  Whoever holds one keeps that connection while the work asks the pool for others (`landing`, `pulls`, the poll). It lets
+  at most half of the pool hold locks, so the holders cannot end up waiting for each other, also when someone gives a
+  queue more workers in JoobQUI.
 - What a revision needs is decided by `Policy::Engine` from the organization's policy and the repository's
   `.vintage/policy.yml` **at the base commit**, and stored on the revision (`Revisions::Judge`). A repository rule may
   add a team or raise a count, never loosen. Whether someone may approve is `Reviews::Approve.refusal`, asked by every

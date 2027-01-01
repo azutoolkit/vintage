@@ -35,7 +35,7 @@ module Vintage
               false
             end
           ensure
-            connection.exec("SELECT pg_advisory_unlock($1)", LOCK)
+            Landing::Orchestrator.unlock(connection, LOCK)
           end
         end
       end
