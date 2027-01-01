@@ -22,6 +22,7 @@ Vintage's worker, and keeps its own accounts in a PostgreSQL database of its own
 ## Before you start
 
 - A Vintage deployed from `render.yaml`: [Deploy on Render](../install/deploy-on-render.md).
+- A payment method at Render: Vintage's Blueprint is on free plans, this one creates a paid service and a paid database.
 - The internal address of its Key Value instance: in the Render dashboard, the instance's page,
   **Internal Key Value URL**. It starts with `redis://` and works only inside your Render private network.
 
