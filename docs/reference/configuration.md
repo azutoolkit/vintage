@@ -149,11 +149,11 @@ Optional, and off by default. [Look at production](../how-to/operate/look-at-pro
 
 | Variable | Default | For |
 | --- | --- | --- |
-| `REMOTE_DASHBOARD_ENABLED` | `false` | `true` opens the private listener of the web process |
-| `REMOTE_DASHBOARD_URL` | | Names this deployment, as `https://vintage.example.com`: an approval is for this name |
-| `REMOTE_DASHBOARD_ASKERS` | | Who may ask to look: a name and the line of their SSH public key, several separated by `;` |
-| `REMOTE_DASHBOARD_APPROVERS` | | Who may approve what others ask, written the same way |
-| `REMOTE_DASHBOARD_REQUIRE_TOUCH` | `false` | `true` takes approvals only from hardware keys |
+| `REMOTE_DASHBOARD_PEOPLE` | | Who may look: a name and the line of their SSH public key, several separated by `;`. Opens the private listener of the web process |
+| `REMOTE_DASHBOARD_APPROVERS` | | Who has to approve each visit, written the same way. Nobody approves their own |
+| `REMOTE_DASHBOARD_REQUIRE_TOUCH` | `false` | `true` takes only hardware keys that were touched: the approver's, or without approvers the visitor's |
+| `REMOTE_DASHBOARD_ENABLED` | | `false` closes the dashboard whatever the lists say |
+| `REMOTE_DASHBOARD_URL` | `APP_URL` | The name of this deployment that a visitor signs for, an `https` address |
 | `REMOTE_DASHBOARD_PORT` | `7070` | The listener's port on `127.0.0.1` |
 
 ## The Docker bundle only

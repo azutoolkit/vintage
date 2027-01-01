@@ -7,7 +7,8 @@ class DashboardSession
 
   # Azu's id of the session, as its log lines have it. It opens nothing.
   property session_key : String
-  # The names in `REMOTE_DASHBOARD_ASKERS` and `REMOTE_DASHBOARD_APPROVERS`, and the fingerprints of their SSH keys.
+  # The names in `REMOTE_DASHBOARD_PEOPLE` and `REMOTE_DASHBOARD_APPROVERS`, and the fingerprints of their SSH keys. Where nobody
+  # has to approve, a person is their own approver.
   property person : String
   property person_key : String
   property approver : String

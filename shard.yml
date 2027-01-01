@@ -24,10 +24,11 @@ dependencies:
   # dev feed, which the agent-task watch and the proof build run on; 1.15.0 the first whose simulator does not take a
   # Git command that ends during its lock probe for a deadlock or a timeout, which failed sim/landing_sim.cr at random;
   # 1.44.0 the first whose CSRF handler keeps a visitor's token by itself and that has the remote dev dashboard;
-  # 1.45.0 the first that reads the people of that dashboard from the environment.
+  # 1.45.0 the first that reads the people of that dashboard from the environment;
+  # 1.46.0 the first that lets in the people on its list without a second person.
   azu:
     github: azutoolkit/azu
-    version: ">= 1.45.0, < 2.0"
+    version: ">= 1.46.0, < 2.0"
 
   cql:
     github: azutoolkit/cql

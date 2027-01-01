@@ -1,6 +1,6 @@
 module Vintage
   # Writes down who looks at this deployment through azu's remote dashboard (`azu/dev/remote`), which is off unless
-  # `REMOTE_DASHBOARD_ENABLED=true`. Azu calls it before it shows anything and lets nobody in when it raises, so a record
+  # `REMOTE_DASHBOARD_PEOPLE` lists somebody. Azu calls it before it shows anything and lets nobody in when it raises, so a record
   # that cannot be written is an error here, never a log line.
   module DashboardSessions
     alias Event = Azu::Instrumentation::AuditEvent
@@ -9,7 +9,12 @@ module Vintage
 
     # While the dashboard is off azu is not asked for audit events at all: they would be built for every write request.
     def self.install(config : Azu::Configuration) : Nil
-      config.on_audit { |event| record(event) } if config.remote_dashboard.enabled?
+      dashboard = config.remote_dashboard
+      return unless dashboard.enabled?
+      # the deployment is the address people know, and `azu connect vintage` finds it
+      dashboard.url = Address.base if dashboard.url.empty?
+      dashboard.app_name = "Vintage" unless ENV["REMOTE_DASHBOARD_APP"]?.presence
+      config.on_audit { |event| record(event) }
     end
 
     def self.record(event : Event) : Nil

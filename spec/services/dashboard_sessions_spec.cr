@@ -56,11 +56,22 @@ describe Vintage::DashboardSessions do
     DashboardSession.count.should eq(1)
   end
 
-  it "is off by default, and does not start with nobody to approve" do
+  it "names the deployment after the address of this Vintage, unless it was given another name" do
+    config = configuration(true)
+    config.remote_dashboard.url = ""
+    Vintage::DashboardSessions.install(config)
+    {config.remote_dashboard.url, config.remote_dashboard.app_name}.should eq({Vintage::Address.base, "Vintage"})
+
+    named = configuration(true)
+    Vintage::DashboardSessions.install(named)
+    named.remote_dashboard.url.should eq "https://vintage.example.com"
+  end
+
+  it "is off by default, and does not start with nobody on its list" do
     Azu::CONFIG.remote_dashboard.enabled?.should be_false
 
     config = configuration(true)
     Vintage::DashboardSessions.install(config)
-    config.remote_dashboard.problem.to_s.should contain("who may approve")
+    config.remote_dashboard.problem.to_s.should contain("REMOTE_DASHBOARD_PEOPLE")
   end
 end
