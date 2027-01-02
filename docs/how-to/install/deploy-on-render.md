@@ -1,5 +1,5 @@
 ---
-description: "Run Vintage on Render's free plans from the Blueprint in render.yaml, with PostgreSQL from another provider."
+description: "Run Vintage on Render from the Blueprint in render.yaml, with PostgreSQL from another provider."
 ---
 
 # Deploy on Render
@@ -8,7 +8,7 @@ description: "Run Vintage on Render's free plans from the Blueprint in render.ya
 
 | Resource | Does | Keeps |
 | :--- | :--- | :--- |
-| `vintage` (web service, Docker, free) | the web process and the worker, in one container (`vintage-server all`) | nothing: the Git mirrors are fetched again after each start |
+| `vintage` (web service, Docker, 0.5 CPU and 512 MB, paid) | the web process and the worker, in one container (`vintage-server all`) | nothing: the Git mirrors are fetched again after each start |
 | `vintage-queue-free` (Key Value, free) | job queues, live updates, rate limits | nothing when it restarts |
 
 The data is in a PostgreSQL 16 you bring. Render has a free one, but deletes it after 30 days.
@@ -23,19 +23,28 @@ The web process and the worker must see the same mirror directory. So both run i
 - An empty PostgreSQL 16 from another provider, near the region `oregon`, and its address with `sslmode=require`. Use the
   **direct** address, not a pooled one: Vintage holds locks that belong to a connection.
 
-## What free costs you
+## What it costs, and what is missing
 
-- **It sleeps** when no request comes for a while. Jobs wait, and a GitHub webhook that arrives meanwhile may be lost:
-  use **Sync now** under Settings, Repositories.
-- **No disk.** Each restart and each deploy fetches the mirrors again. A repository whose branches take more than ten
-  minutes to copy cannot be read; `gh-pages` is left out. A revision whose branch was deleted on GitHub may
+The web service is Render's smallest paid one, `0.5c-512mb`, about $7 a month ([Render's prices](https://render.com/pricing)).
+It does not sleep and has [SSH](#open-a-shell). Key Value is free.
+
+- **No disk.** Each restart and each deploy fetches the mirrors again. A revision whose branch was deleted on GitHub may
   not be readable afterwards.
 - **Queued jobs are lost** when Key Value restarts: [If Redis is lost](../operate/back-up-and-restore.md#if-redis-is-lost).
-- **No SSH**, and so no [dashboard for production](../operate/look-at-production.md).
 - **The database's own limits.** While Vintage is awake its worker looks at the database every 20 seconds, so a database
   that is free for a number of hours a month stays awake with it.
 
-[Use paid plans](#use-paid-plans) has the changes that remove these.
+[Add a disk, or keep more at Render](#add-a-disk-or-keep-more-at-render) has the changes that remove these.
+
+To try Vintage out for nothing, set the web service's `plan` to `free` in your copy of `render.yaml`. Then also:
+
+- **It sleeps** when no request comes for a while. Jobs wait, and a GitHub webhook that arrives meanwhile may be lost:
+  use **Sync now** under Settings, Repositories.
+- **No SSH**, and so no [dashboard for production](../operate/look-at-production.md).
+- **Free hours.** All free web services of a workspace share 750 hours a month. When they run out, all of them stop until
+  the next month.
+
+Only the dashboard (**Settings**, **Instance Type**) turns a free service into a paid one or back: Render's API refuses.
 
 ## Create the Blueprint
 
@@ -80,11 +89,11 @@ exists by then.
 - **A fork** has no such images. Remove `dockerfilePath` from your copy of `render.yaml` and it compiles, or change the
   image's name in `Dockerfile.render` and in `ci.yml`.
 
-## Use paid plans
+## Add a disk, or keep more at Render
 
 In your copy of `render.yaml`:
 
-1. Set the web service's `plan` to `starter` and give it a disk for the mirrors:
+1. Give the web service a disk for the mirrors:
 
    ```yaml
        disk:

@@ -2,7 +2,7 @@
 # job queues of a Vintage deployed from render.yaml. docs/how-to/operate/watch-the-jobs.md
 #
 # Apply it as a second Blueprint: Render dashboard > New > Blueprint > this repository, with the Blueprint path
-# deploy/render-joobqui.yaml. It is on a free plan and asks for two values: REDIS_URL, the internal address of the Key
+# deploy/render-joobqui.yaml. It is the smallest paid web service and asks for two values: REDIS_URL, the internal address of the Key
 # Value instance Vintage uses (its page in the dashboard, "Internal Key Value URL"), and DATABASE_URL, an empty PostgreSQL
 # database of its own from another provider (Render deletes a free one after 30 days).
 #
@@ -15,11 +15,13 @@ services:
     repo: https://github.com/azutoolkit/joobqui
     dockerfilePath: ./Dockerfile.selfhosted
     autoDeployTrigger: "off"
-    # A free service has no shell to make the first account from, so each start tries to: the first one makes it, later ones
+    # Nobody has to open a shell to make the first account, as each start tries to: the first one makes it, later ones
     # say that it exists. Its password is JOOBQUI_ACCOUNT_PASSWORD below.
     # No quotes around it: Render hands everything after -c to the shell as it is, quotes included, and the start fails.
     dockerCommand: /bin/sh -c ./joobqui migrate && ./joobqui accounts:create admin@example.com admin; exec ./joobqui
-    plan: free
+    # `free` works too, but it sleeps and has no SSH.
+    plan: 0.5c-512mb
+    numInstances: 1
     region: oregon
     healthCheckPath: /healthz
     envVars:

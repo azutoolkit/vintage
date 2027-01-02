@@ -16,7 +16,7 @@ Vintage's worker, and keeps its own accounts in a PostgreSQL database of its own
 
 | Resource | Does |
 | :--- | :--- |
-| `vintage-jobs` (web service, Docker, free) | the console, built from JoobQUI's repository |
+| `vintage-jobs` (web service, Docker, 0.5 CPU and 512 MB, paid) | the console, built from JoobQUI's repository |
 
 Its accounts, tokens and audit log are in a PostgreSQL database you bring.
 
@@ -50,8 +50,8 @@ token for that, only the same Redis.
 
 ## Sign in for the first time
 
-Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`), and a free service has no shell. The console therefore makes
-its first account, an admin, when it starts.
+Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`). The console therefore makes its first account, an
+admin, when it starts.
 
 1. Copy `JOOBQUI_ACCOUNT_PASSWORD` from the service's **Environment** page.
 2. Open `<address>/ui/` and sign in as `admin@example.com` with it. The user name `admin` does not sign in, the email does.
@@ -101,10 +101,11 @@ of its own it cannot start until the console answers.
 
 ## Things to know
 
-- **It sleeps** when nobody looks at it, and the first visit then takes a while. Nothing is lost: the jobs are in Redis and
-  Vintage's worker runs them.
-- **Close its tab when you are done.** An open page keeps the console awake, and Render's free services share one
-  allowance of hours a month with Vintage.
+- **It is paid by the month**, about $7 ([Render's prices](https://render.com/pricing)), and has
+  [SSH](../install/deploy-on-render.md#open-a-shell).
+- **With `plan: free`** it has no SSH, and it sleeps when nobody looks at it: the first visit then takes a while. Nothing is
+  lost: the jobs are in Redis and Vintage's worker runs them. Close its tab when you are done, as an open page keeps it
+  awake and a workspace's free services share one allowance of hours a month.
 - **Connections.** A free Key Value takes 50. The console keeps to about six (`REDIS_POOL_SIZE`, and three of its own).
 - **It deploys when you ask.** The service does not follow JoobQUI's every push: use **Manual Deploy** on its
   page to move to a newer JoobQUI.
