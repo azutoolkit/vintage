@@ -17,7 +17,8 @@ services:
     autoDeployTrigger: "off"
     # A free service has no shell to make the first account from, so each start tries to: the first one makes it, later ones
     # say that it exists. Its password is JOOBQUI_ACCOUNT_PASSWORD below.
-    dockerCommand: /bin/sh -c "./joobqui migrate && ./joobqui accounts:create admin@example.com admin; exec ./joobqui"
+    # No quotes around it: Render hands everything after -c to the shell as it is, quotes included, and the start fails.
+    dockerCommand: /bin/sh -c ./joobqui migrate && ./joobqui accounts:create admin@example.com admin; exec ./joobqui
     plan: free
     region: oregon
     healthCheckPath: /healthz
