@@ -40,8 +40,8 @@ You need to be an owner of the organization on GitHub.
    | Gemini (Google) | Name it as Google writes it |
    | Grok (xAI) | Name it as xAI writes it |
 
-3. On each repository that should be read, select **Change**, tick **Read changes against INVARIANTS.md with a
-   model**, and save.
+3. On each repository that should be read, select **Change** and turn on **Read changes against INVARIANTS.md with a
+   model**. It is saved at once.
 
 The key is kept sealed, is never shown again and never appears in a log. **Remove the key and stop every
 check** forgets it and switches the check off for every repository; saving a key later does not switch it back

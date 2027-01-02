@@ -119,6 +119,27 @@ describe Vintage::GitHub::HttpApi do
     end
   end
 
+  it "reads the checks a branch requires from its protection and its rulesets" do
+    answer = ->(_method : String, path : String) do
+      case path
+      when .starts_with?("/repos/acme/platform/branches/release%2F1")
+        {200, {name: "release/1", protection: {enabled: true, required_status_checks: {contexts: ["unit", "lint"]}}}.to_json}
+      when .starts_with?("/repos/acme/platform/rules/branches/release%2F1")
+        {200, [{type: "deletion"}, {type: "required_status_checks", parameters: {required_status_checks: [{context: "lint"}, {context: "e2e"}]}}].to_json}
+      when .starts_with?("/repos/acme/free/branches/main") then {200, {name: "main", protection: {enabled: false}}.to_json}
+      when .starts_with?("/repos/acme/free/rules")         then {403, {message: "Upgrade to use this"}.to_json}
+      when .starts_with?("/repos/acme/empty")              then {404, {message: "Branch not found"}.to_json}
+      else                                                      {500, {message: "Broken"}.to_json}
+      end
+    end
+    with_github(answer) do |api, _|
+      api.required_checks("t", "acme/platform", "release/1").should eq ["unit", "lint", "e2e"]
+      api.required_checks("t", "acme/free", "main").should be_empty
+      api.required_checks("t", "acme/empty", "main").should be_empty
+      expect_raises(Vintage::GitHub::Error) { api.required_checks("t", "acme/broken", "main") }
+    end
+  end
+
   it "comments on a pull request and reports a commit status" do
     answer = ->(method : String, resource : String) do
       method == "POST" && resource.in?("/repos/acme/platform/issues/7/comments", "/repos/acme/platform/statuses/#{"c" * 40}") ? {201, "{}"} : {500, %({"message":"unexpected #{resource}"})}

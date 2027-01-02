@@ -5,7 +5,8 @@ module Vintage
     # GitHub is asked first and the database is changed in one transaction, so a failed call changes nothing.
     class Sync
       record Snapshot, installation : GitHub::Installation, repositories : Array(GitHub::Repository),
-        members : Array(GitHub::Member), teams : Hash(GitHub::Team, Array(GitHub::Member))
+        members : Array(GitHub::Member), teams : Hash(GitHub::Team, Array(GitHub::Member)),
+        checks : Hash(Int64, String)
 
       def initialize(@api : GitHub::Api = GitHub.api)
       end
@@ -42,13 +43,25 @@ module Vintage
           members = [GitHub::Member.new(account.id, account.login, account.avatar_url, admin: true)]
         end
 
-        Snapshot.new(installation, repositories, members, teams)
+        Snapshot.new(installation, repositories, members, teams, checks(token, repositories))
+      end
+
+      # The checks GitHub requires on each default branch, by the repository's GitHub id. Without Vintage's own
+      # status: it waits for the landing, so a landing that waited for it would never end. A repository that cannot be
+      # asked about is left out and keeps what the last sync read.
+      private def checks(token : String, repositories : Array(GitHub::Repository)) : Hash(Int64, String)
+        repositories.reject(&.archived).each_with_object({} of Int64 => String) do |repo, found|
+          names = @api.required_checks(token, repo.full_name, repo.default_branch)
+          found[repo.id] = names.reject(PullRequests::CONTEXT).join("\n")
+        rescue ex : GitHub::Error
+          Log.warn { "sync: the required checks of #{repo.full_name} could not be read (GitHub answered #{ex.http_status})" }
+        end
       end
 
       private def write(snapshot : Snapshot) : Organization
         organization = write_organization(snapshot.installation)
         id = organization.id.not_nil!
-        write_repositories(id, snapshot.repositories)
+        write_repositories(id, snapshot.repositories, snapshot.checks)
         write_members(id, snapshot.members)
         write_teams(id, snapshot.teams)
         organization
@@ -75,7 +88,7 @@ module Vintage
         Organization.exists?(slug: slug) ? "#{slug}-#{Random::Secure.hex(3)}" : slug
       end
 
-      private def write_repositories(organization_id : Int64, listed : Array(GitHub::Repository)) : Nil
+      private def write_repositories(organization_id : Int64, listed : Array(GitHub::Repository), checks : Hash(Int64, String)) : Nil
         listed.each do |repo|
           record = Repository.find_by(github_id: repo.id) ||
                    Repository.new(organization_id, repo.id, repo.name, repo.full_name)
@@ -85,6 +98,7 @@ module Vintage
           record.default_branch = repo.default_branch
           record.visibility = repo.private ? "private" : "public"
           record.archived = repo.archived
+          checks[repo.id]?.try { |names| record.github_checks = names }
           record.state = Repository::ACTIVE
           record.save!
         end

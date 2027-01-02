@@ -53,6 +53,7 @@ A repository chooses, under Settings, Repositories:
 | Setting | A batch lands when |
 | --- | --- |
 | "Wait for CI on the commit it would become", no checks named | Every check that reported on the commit passed |
+| The same, and GitHub requires checks on the default branch | The checks it requires passed, whatever else ran |
 | The same, with "Checks that must pass" filled in | The checks you named passed, whatever else ran |
 | "Do not wait: this repository has no CI" | At once, untested |
 

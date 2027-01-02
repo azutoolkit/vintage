@@ -437,6 +437,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     boolean :pull_requests, default: "false"
     boolean :bisect_enabled, default: "true"
     boolean :model_check, default: "false"
+    text :github_checks, default: "''::character varying"
     timestamps
     index [:organization_id, :name], name: "idx_repositories_org_name"
     index [:organization_id]

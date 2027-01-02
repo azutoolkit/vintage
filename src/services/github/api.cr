@@ -135,6 +135,8 @@ module Vintage
       abstract def comment(token : String, full_name : String, number : Int32, body : String) : Nil
       # A commit status: `state` is `pending`, `success`, `failure` or `error`.
       abstract def set_status(token : String, full_name : String, sha : String, state : String, description : String, target_url : String, context : String) : Nil
+      # The names of the checks GitHub requires before `branch` may change: branch protection and rulesets together.
+      abstract def required_checks(token : String, full_name : String, branch : String) : Array(String)
       # Every check run and commit status of a commit.
       abstract def commit_checks(token : String, full_name : String, sha : String) : Array(CommitCheck)
     end
