@@ -20,7 +20,7 @@ module Vintage
       Log.info { "Starting JoobQ workers for queues: #{JoobQ.queues.keys.join(", ")}" }
       Log.info { "Default queue: #{JoobQ.config.default_queue}, retries: #{JoobQ.config.retries}" }
       sweep_landing_queues
-      prune_notifications
+      prune_daily
       poll_github
       maintain_mirrors
       # The durable runs (azu/runs): the watches of agent tasks and the builds of proofs.
@@ -142,14 +142,20 @@ module Vintage
       end
     end
 
-    # Notifications older than `Notify::KEPT` go, once a day. Several workers doing it at once is harmless.
-    private def self.prune_notifications : Nil
+    # Notifications older than `Notify::KEPT` and handled webhook deliveries older than `Webhooks::KEPT` go, once a day.
+    # Several workers doing it at once is harmless.
+    private def self.prune_daily : Nil
       spawn do
         loop do
           begin
             Notify.prune
           rescue ex
             Log.warn { "Old notifications were not removed: #{ex.message}" }
+          end
+          begin
+            Webhooks.prune
+          rescue ex
+            Log.warn { "Old webhook deliveries were not removed: #{ex.message}" }
           end
           sleep 1.day
         end

@@ -13,6 +13,7 @@ both cases.
 Webhooks arrive at `POST /webhooks/github`. Each is checked against the webhook secret
 (`X-Hub-Signature-256`), stored once in `webhook_deliveries` and handled once, by the worker. The request is
 answered before any work happens, so GitHub never waits on Vintage.
+A handled delivery is removed after a week; one that failed stays, with its error.
 
 The worker still asks GitHub every 10 minutes, which catches a missed delivery.
 
