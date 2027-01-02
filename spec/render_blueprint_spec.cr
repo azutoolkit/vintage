@@ -27,9 +27,22 @@ describe "the Render Blueprints" do
     end
 
     it "#{path} keeps its datastores on the private network" do
-      found = stores(blueprint(path))
-      found.should_not be_empty
-      found.each { |store| store["ipAllowList"].as_a.should be_empty }
+      stores(blueprint(path)).each { |store| store["ipAllowList"].as_a.should be_empty }
+    end
+
+    it "#{path} costs nothing: free plans, no disk, and no database that Render would delete after 30 days" do
+      document = blueprint(path)
+      document["databases"]?.should be_nil
+      document["services"].as_a.each do |service|
+        service["plan"].as_s.should eq "free"
+        service["disk"]?.should be_nil
+      end
+    end
+
+    it "#{path} asks for the database's address and stays within the connections of a free Key Value" do
+      found = variables(blueprint(path))
+      found.find! { |variable| variable["key"].as_s == "DATABASE_URL" }["sync"].as_bool.should be_false
+      found.find! { |variable| variable["key"].as_s == "REDIS_POOL_SIZE" }["value"].as_s.to_i.should be <= 10
     end
   end
 
@@ -45,26 +58,20 @@ describe "the Render Blueprints" do
     web["dockerCommand"].as_s.should eq "./vintage-server all"
   end
 
-  it "costs nothing: free plans, no disk, and no database that Render would delete after 30 days" do
-    document = blueprint("render.yaml")
-    document["databases"]?.should be_nil
-    document["services"].as_a.each do |service|
-      service["plan"].as_s.should eq "free"
-      service["disk"]?.should be_nil
-    end
-  end
-
-  it "asks for the database's address and stays within the connections of a free Key Value" do
-    found = variables(blueprint("render.yaml"))
-    found.find! { |variable| variable["key"].as_s == "DATABASE_URL" }["sync"].as_bool.should be_false
-    found.find! { |variable| variable["key"].as_s == "REDIS_POOL_SIZE" }["value"].as_s.to_i.should be <= 10
-  end
-
   it "asks for the console's Redis address and never signs anyone up from outside" do
     found = variables(blueprint("deploy/render-joobqui.yaml"))
     found.find! { |variable| variable["key"].as_s == "REDIS_URL" }["sync"].as_bool.should be_false
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SIGNUP" }["value"].as_s.should eq "closed"
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SAMPLES" }["value"].as_s.should eq "off"
+  end
+
+  it "makes the console's first account at the start, as a free service has no shell, with a generated password" do
+    document = blueprint("deploy/render-joobqui.yaml")
+    command = document["services"][0]["dockerCommand"].as_s
+    command.should contain "./joobqui accounts:create admin@example.com admin;"
+    command.should end_with %(exec ./joobqui")
+    found = variables(document).find! { |variable| variable["key"].as_s == "JOOBQUI_ACCOUNT_PASSWORD" }
+    found["generateValue"].as_bool.should be_true
   end
 
   it "tells the console it is behind a proxy, without which it refuses every join token" do

@@ -16,13 +16,16 @@ Vintage's worker, and keeps its own accounts in a PostgreSQL database of its own
 
 | Resource | Does |
 | :--- | :--- |
-| `vintage-jobs` (web service, Docker) | the console, built from JoobQUI's repository |
-| `vintage-jobs-db` (PostgreSQL 16) | the console's accounts, tokens and audit log |
+| `vintage-jobs` (web service, Docker, free) | the console, built from JoobQUI's repository |
+
+Its accounts, tokens and audit log are in a PostgreSQL database you bring.
 
 ## Before you start
 
 - A Vintage deployed from `render.yaml`: [Deploy on Render](../install/deploy-on-render.md).
-- A payment method at Render: Vintage's Blueprint is on free plans, this one creates a paid service and a paid database.
+- An empty PostgreSQL database for the console, and its address with `sslmode=require`. It can be a second database at the
+  provider Vintage's is at, never Vintage's own: both keep a migrations table. Remove `channel_binding` from the address if
+  it has one (Neon adds it): JoobQUI does not start with it.
 - The internal address of its Key Value instance: in the Render dashboard, the instance's page,
   **Internal Key Value URL**. It starts with `redis://` and works only inside your Render private network.
 
@@ -30,7 +33,8 @@ Vintage's worker, and keeps its own accounts in a PostgreSQL database of its own
 
 1. In the Render dashboard choose **New**, **Blueprint**, pick the repository, and set the Blueprint path to
    `deploy/render-joobqui.yaml`.
-2. Render asks for `REDIS_URL`: paste the internal address. The other secrets are generated.
+2. Render asks for `REDIS_URL`, the internal address, and for `DATABASE_URL`, the console's database. The other secrets
+   are generated.
 3. Apply. The first build compiles the console and its server and takes several minutes.
 
 The service is up when its page says **Live**; `GET /healthz` answers 200.
@@ -44,16 +48,17 @@ build that knows the setting; an older one ignores it and lists its samples too.
 The **Workers** page lists Vintage's worker, with its queues, once it has run for a few seconds. It needs no join
 token for that, only the same Redis.
 
-## Create the first account
+## Sign in for the first time
 
-Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`). On the service's **Shell** page:
+Nobody can sign up from outside (`JOOBQUI_SIGNUP=closed`), and a free service has no shell. The console therefore makes
+its first account, an admin, when it starts.
 
-```bash
-./joobqui-selfhosted accounts:create you@example.com you
-```
-
-It asks for a password twice. The first account is an admin. Sign in at `<address>/ui/` and invite the others
-from the **Access** page.
+1. Copy `JOOBQUI_ACCOUNT_PASSWORD` from the service's **Environment** page.
+2. Open `<address>/ui/` and sign in as `admin@example.com` with it. The user name `admin` does not sign in, the email does.
+3. Turn on two-factor authentication on the **Security** page.
+4. Keep the password in a password manager, then delete `JOOBQUI_ACCOUNT_PASSWORD` from the service. The console changes a
+   password only by a link it mails, and no mail is set up here.
+5. Invite the others from the **Access** page.
 
 ## Who gets an account
 
@@ -96,11 +101,16 @@ of its own it cannot start until the console answers.
 
 ## Things to know
 
+- **It sleeps** when nobody looks at it, and the first visit then takes a while. Nothing is lost: the jobs are in Redis and
+  Vintage's worker runs them.
+- **Close its tab when you are done.** An open page keeps the console awake, and Render's free services share one
+  allowance of hours a month with Vintage.
+- **Connections.** A free Key Value takes 50. The console keeps to about six (`REDIS_POOL_SIZE`, and three of its own).
 - **It deploys when you ask.** The service does not follow JoobQUI's every push: use **Manual Deploy** on its
   page to move to a newer JoobQUI.
 - **Versions.** The console and Vintage's worker must agree on JoobQ's Redis keys (`joobq:v1:`, since JoobQ
   0.8). Vintage's JoobQ version is in `shard.lock`.
-- **Removing it** changes nothing for Vintage: delete the Blueprint's two resources.
+- **Removing it** changes nothing for Vintage: delete the Blueprint's service, and its database at your provider.
 - **Without Render**, JoobQUI's own guide covers Docker Compose; give it the `REDIS_URL` of Vintage's worker.
 
 ## See also
