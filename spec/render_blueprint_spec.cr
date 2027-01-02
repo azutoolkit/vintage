@@ -68,8 +68,11 @@ describe "the Render Blueprints" do
   it "makes the console's first account at the start, as a free service has no shell, with a generated password" do
     document = blueprint("deploy/render-joobqui.yaml")
     command = document["services"][0]["dockerCommand"].as_s
+    command.should start_with "/bin/sh -c ./joobqui migrate &&"
     command.should contain "./joobqui accounts:create admin@example.com admin;"
-    command.should end_with %(exec ./joobqui")
+    command.should end_with "; exec ./joobqui"
+    # Render hands quotes to the shell as they are, which then looks for a program of that whole name
+    command.should_not match(/["']/)
     found = variables(document).find! { |variable| variable["key"].as_s == "JOOBQUI_ACCOUNT_PASSWORD" }
     found["generateValue"].as_bool.should be_true
   end
