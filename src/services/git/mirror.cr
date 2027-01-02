@@ -9,6 +9,9 @@ module Vintage
     # revision), so a commit a review shows is never garbage-collected after its branch is deleted or rewritten.
     class Mirror
       HEADS = "+refs/heads/*:refs/heads/*"
+      # The branch GitHub Pages publishes a site from. It collects every build of the site, which can be many times the
+      # size of the code, and nobody reviews it: it stays out of a mirror unless the repository or an open review needs it.
+      SITE = "gh-pages"
       # A patch larger than this is not parsed; the files are listed without their lines.
       PATCH_LIMIT = 24 * 1024 * 1024
 
@@ -73,7 +76,8 @@ module Vintage
         end
       end
 
-      def initialize(@path : String)
+      # `site` says whether the branch `SITE` is needed; it is asked at every fetch.
+      def initialize(@path : String, @site : -> Bool = -> { true })
       end
 
       def self.root : String
@@ -81,7 +85,13 @@ module Vintage
       end
 
       def self.for(repository : Repository) : Mirror
-        new(File.join(root, "#{repository.id.not_nil!}.git"))
+        new(File.join(root, "#{repository.id.not_nil!}.git"), -> { site?(repository) })
+      end
+
+      private def self.site?(repository : Repository) : Bool
+        return true if repository.default_branch == SITE
+        open = Review.where(repository_id: repository.id.not_nil!, status: Review::OPEN)
+        open.where(base_ref: SITE).exists? || open.where(source_ref: SITE).exists?
       end
 
       def exists? : Bool
@@ -94,11 +104,14 @@ module Vintage
         Command.run(["init", "--quiet", "--bare", path])
       end
 
-      # Brings every branch of the remote up to date and drops branches the remote no longer has.
+      # Brings every branch of the remote up to date, but for a `SITE` nobody needs, and drops branches the remote no
+      # longer has.
       def fetch(remote : Remote) : Nil
         ensure!
+        branches = [HEADS]
+        branches << "^refs/heads/#{SITE}" unless @site.call
         exclusively do
-          git(STREAMED + ["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url, HEADS],
+          git(STREAMED + ["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", "--end-of-options", remote.url] + branches,
             env: remote.env, timeout: 10.minutes)
         end
       end
@@ -345,20 +358,11 @@ module Vintage
         git(args, env: env, input: message).strip
       end
 
-      # Moves `branch` on the remote to `sha`, only if it still points at `expect` (nil: only if it does not
-      # exist). This is the compare-and-swap a landing ends with. False when the remote said no.
-      def push(remote : Remote, sha : String, branch : String, expect : String?) : Bool
-        raise Error.new("Not a branch name: #{branch}") unless Git.branch?(branch) && sha.matches?(SHA)
-        ref = "refs/heads/#{branch}"
-        Command.ok?(["push", "--quiet", "--force-with-lease=#{ref}:#{expect || ""}", "--end-of-options",
-                     remote.url, "#{sha}:#{ref}"], dir: path, env: remote.env)
-      end
-
-      # Moves an author's branch from `expect` to `sha`, which must follow from it. False when the branch is no longer
-      # at `expect`. Raises `Refused` when the remote will not have the commit, another `Error` when the push did not
-      # get through.
-      def advance(remote : Remote, sha : String, branch : String, expect : String) : Bool
-        raise Error.new("Not an author's branch: #{branch}") if branch.starts_with?("vintage/") || !Git.branch?(branch)
+      # Moves `branch` on the remote from `expect` to `sha`. This is the compare-and-swap a landing ends with. False when
+      # the branch is no longer at `expect`. Raises `Refused` when the remote will not have the commit, another `Error`
+      # when the push did not get through.
+      def push(remote : Remote, sha : String, branch : String, expect : String) : Bool
+        raise Error.new("Not a branch name: #{branch}") unless Git.branch?(branch)
         raise Error.new("Not a commit") unless Git.sha?(sha) && Git.sha?(expect)
         ref = "refs/heads/#{branch}"
         git(["push", "--quiet", "--force-with-lease=#{ref}:#{expect}", "--end-of-options", remote.url, "#{sha}:#{ref}"], env: remote.env)
@@ -367,6 +371,12 @@ module Vintage
         return false if ex.detail.matches?(/^\s*! \[rejected\]/m)
         reason = Refused.reason(ex.detail)
         raise reason ? Refused.new(reason, ex.detail) : ex
+      end
+
+      # Moves an author's branch, as `push` does, to a `sha` that follows from `expect`.
+      def advance(remote : Remote, sha : String, branch : String, expect : String) : Bool
+        raise Error.new("Not an author's branch: #{branch}") if branch.starts_with?("vintage/")
+        push(remote, sha, branch, expect)
       end
 
       # Points a branch Vintage owns (`vintage/...`) at `sha` on the remote, whatever it pointed at before. Raises

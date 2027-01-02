@@ -69,6 +69,44 @@ describe Vintage::Git::Mirror do
     expect_raises(Vintage::Git::Error, /Not every file/) { relative.overlay(base, head, ["spec/gone_spec.rb"]) }
   end
 
+  # Seen on 2027-01-02: the published site of a repository was 581 of its 614 MB, and a small server gave up copying it.
+  it "leaves the branch a site is published from out, and follows it while a review or the repository needs it" do
+    organization, repository, workshop, mirror = setup
+    workshop.commit("gh-pages", "Deploy", {"index.html" => "one\n"}, from: "main")
+    workshop.commit("gh-pages-draft", "Draft", {"index.html" => "draft\n"}, from: "main")
+    remote = Vintage::Hosts.current.remote(organization, repository)
+    mirror.fetch(remote)
+    mirror.branch("main").should_not be_nil
+    mirror.branch("gh-pages-draft").should_not be_nil
+    mirror.branch("gh-pages").should be_nil
+
+    workshop.commit("fix", "Fix the site by hand", {"index.html" => "two\n"}, from: "gh-pages")
+    into = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(Fixtures.user("ana")), "Fix the site", "fix", base: "gh-pages").review
+    Revision.find_by!(review_id: into.id.not_nil!).state.should eq Revision::READY
+    moved = workshop.commit("gh-pages", "Deploy again", {"other.html" => "two\n"})
+    mirror.fetch(remote)
+    mirror.branch("gh-pages").should eq moved
+
+    Review.where(id: into.id.not_nil!).update_all(status: Review::CLOSED)
+    workshop.commit("gh-pages", "Deploy once more", {"other.html" => "three\n"})
+    mirror.fetch(remote)
+    mirror.branch("gh-pages").should_not eq workshop.tip("gh-pages")
+
+    from = Vintage::Reviews::Submit.new.open(repository, Fixtures.author(Fixtures.user("ben")), "Take the site", "gh-pages").review
+    Revision.find_by!(review_id: from.id.not_nil!).state.should eq Revision::READY
+    mirror.branch("gh-pages").should eq workshop.tip("gh-pages")
+  end
+
+  it "copies a repository whose default branch is the published one" do
+    organization, repository, workshop, _ = setup
+    workshop.commit("gh-pages", "Deploy", {"index.html" => "one\n"}, from: "main")
+    repository.default_branch = "gh-pages"
+    repository.save!
+    mirror = Vintage::Git::Mirror.for(repository)
+    mirror.fetch(Vintage::Hosts.current.remote(organization, repository))
+    mirror.branch("gh-pages").should eq workshop.tip("gh-pages")
+  end
+
   it "keeps a pinned commit after its branch is gone" do
     organization, repository, workshop, mirror = setup
     commit = workshop.commit("feature", "One", {"a.txt" => "1\n"}, from: "main")

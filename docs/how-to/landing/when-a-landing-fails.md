@@ -17,7 +17,7 @@ to a commit that failed.
 | "It no longer merges into main: `<paths>` conflict." | The change conflicts with what landed meanwhile |
 | "No check reported on `<commit>` within 60 minutes. CI has to run on branches named vintage/landing/*." | CI does not run on the landing branches |
 | "The checks on `<commit>` did not finish within 60 minutes." | CI is slow, or a named check never reports |
-| "main could not be moved: the Git host refused the push. ..." | A branch protection rule or ruleset blocks the app |
+| "main could not be moved: the Git host refused the push (...). ..." | A branch protection rule or ruleset blocks the app |
 | "The Git host refused the commit to test: ..." | GitHub did not take the `vintage/landing/<n>` branch: the app lacks the Workflows permission, or a rule forbids what is in the commit |
 
 The landing page's **Activity** has every step in order.
@@ -79,8 +79,9 @@ what the rule forbids, or let the app bypass it for `vintage/landing/*`. Then **
 refused change leaves the queue. A push that failed for another reason (the network, GitHub in trouble) stops
 nothing: the changes keep their places, the worker tries again, and its log has Git's own words.
 
-**The default branch could not be moved.** Add the Vintage app to those who may bypass the
-branch protection rule or ruleset, then **Try landing again**.
+**The default branch could not be moved.** GitHub's reason is in the sentence, and all it said is in the worker's log.
+Add the Vintage app to those who may bypass the branch protection rule and every ruleset that covers the branch (GitHub
+applies both), then **Try landing again**.
 
 No agent is asked to repair either: what is missing is a permission or a rule.
 

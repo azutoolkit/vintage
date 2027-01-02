@@ -74,16 +74,16 @@ private def feed(yard : Yard) : String
   Vintage::Landing::Feed.recent(yard.repository).map(&.line).join("\n")
 end
 
-# Has the local host treat every push of a landing branch as `script` says (`$new` is the pushed commit).
+# Has the local host treat every push of a landing branch (or of `refs`) as `script` says (`$new` is the pushed commit).
 # Real Git answers, so the examples see what a refusing or a failing host really prints.
-private def on_landing_push(yard : Yard, script : String) : Nil
+private def on_landing_push(yard : Yard, script : String, refs : String = "refs/heads/vintage/landing/*") : Nil
   hook = File.join(yard.workshop.path, "hooks", "pre-receive")
   FileUtils.mkdir_p(File.dirname(hook))
   File.write(hook, <<-SH)
     #!/bin/sh
     while read old new ref; do
       case "$new" in *[!0]*) ;; *) continue ;; esac
-      case "$ref" in refs/heads/vintage/landing/*) ;; *) continue ;; esac
+      case "$ref" in #{refs}) ;; *) continue ;; esac
       #{script}
     done
     SH
@@ -696,6 +696,57 @@ describe Vintage::Landing::Orchestrator do
     entry(review).state.should eq LandingEntry::TESTING
     check(yard, entry(review).merge_sha.not_nil!, Check::PASSED)
     status(review).should eq Review::LANDED
+  end
+
+  # Seen on 2027-01-02: GitHub would not let the app move the default branch of one repository, and what it said was lost.
+  it "says why the Git host would not move the default branch, and lands the change once it does" do
+    yard = yard(ci: false)
+    before = yard.main
+    on_landing_push(yard, %(echo "Changes must be made through a pull request. https://x-access-token:ghs_abc123@github.com/a/b" >&2; exit 1), "refs/heads/main")
+    agent, _token = Fixtures.agent(yard.organization, yard.ana)
+    yard.workshop.commit("six", "Spell out six", {"src/app.rb" => app(6, "line six")}, from: "main")
+    Vintage::Agents::Operations.new(agent).submit("acme/platform", "six", "Spell out six")
+    review = Review.find_by!(number: 1)
+    approve(yard, review)
+    queue(yard, review)
+    Log.capture do |logs|
+      check(yard, entry(review).merge_sha.not_nil!, Check::PASSED)
+      logged = logs.check(:warn, /refused to move main .*Changes must be made through a pull request/).entry.message
+      logged.should_not contain "ghs_abc123"
+    end
+
+    reason = entry(review).failure.not_nil!
+    reason.should start_with "main could not be moved: the Git host refused the push (pre-receive hook declined)."
+    Vintage::Landing::Failure.kind(LandingEntry::FAILED, reason).should eq "push"
+    feed(yard).should contain "V-1 did not land. #{reason}"
+    yard.main.should eq before
+    AgentTask.count.should eq 0
+
+    File.delete(File.join(yard.workshop.path, "hooks", "pre-receive"))
+    request(yard, review)
+    check(yard, entry(review).merge_sha.not_nil!, Check::PASSED)
+    status(review).should eq Review::LANDED
+  end
+
+  it "tries again to move the default branch when the push did not get through, without testing the change anew" do
+    yard = yard(ci: false)
+    on_landing_push(yard, HANG_UP, "refs/heads/main")
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    queue(yard, review)
+    tested = entry(review).merge_sha.not_nil!
+    Vintage::Landing::Checks.record(yard.repository, tested, "ci", Check::PASSED)
+    Log.capture do |logs|
+      Vintage::Landing::Orchestrator.sweep
+      logs.check(:warn, /could not be stepped \(Git could not do this: .*hung up/)
+    end
+    entry(review).state.should eq LandingEntry::TESTING
+    entry(review).failure.should be_nil
+    feed(yard).should_not contain "did not land"
+
+    File.delete(File.join(yard.workshop.path, "hooks", "pre-receive"))
+    Vintage::Landing::Orchestrator.sweep
+    status(review).should eq Review::LANDED
+    yard.main.should eq tested
   end
 
   it "refuses what cannot land" do

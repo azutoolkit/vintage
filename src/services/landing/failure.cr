@@ -32,9 +32,10 @@ module Vintage
         "The checks on #{short(sha)} did not finish within #{minutes} minutes."
       end
 
-      def self.push(branch : String) : String
-        "#{branch} could not be moved: the Git host refused the push. The Vintage app must be allowed to push to it " \
-        "(in a branch protection rule, let the app bypass)."
+      # `said` is the host's own reason.
+      def self.push(branch : String, said : String) : String
+        "#{branch} could not be moved: the Git host refused the push (#{said.rchop('.')}). The Vintage app must be allowed to " \
+        "push to it: let the app bypass every branch protection rule and ruleset that covers it."
       end
 
       # The commit to test was not taken by the Git host. `said` is the host's own reason.
