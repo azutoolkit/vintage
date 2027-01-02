@@ -1,6 +1,6 @@
-# Vintage on Render's free plans: one web service (web and worker in one container, sharing the directory that holds the
-# Git mirrors) and Key Value. PostgreSQL is not here: Render deletes a free one after 30 days, so the database comes from
-# elsewhere and Render asks for its address. What free costs you, and the paid setup:
+# Vintage on Render: one small paid web service (web and worker in one container, sharing the directory that holds the
+# Git mirrors) and a free Key Value. PostgreSQL is not here: Render deletes a free one after 30 days, so the database comes
+# from elsewhere and Render asks for its address. To try it out for nothing set the service's plan to `free`, and for more:
 # docs/how-to/install/deploy-on-render.md
 #
 # This file names no account and holds no value that is secret: every secret is generated in the Render account
@@ -10,12 +10,14 @@ services:
   - type: web
     name: vintage
     runtime: docker
-    plan: free
+    # The smallest paid one. `free` works too, but it sleeps and has no SSH.
+    plan: 0.5c-512mb
+    numInstances: 1
     region: oregon
     # The image CI built and tested for the commit. A fork has none: it removes this line and compiles.
     dockerfilePath: ./Dockerfile.render
     # Migrates, then runs `vintage-server web` and `vintage-server worker` side by side. Both processes must see the same
-    # mirrors, so they share this container. A free service has no disk: the mirrors are fetched again after each start.
+    # mirrors, so they share this container. There is no disk: the mirrors are fetched again after each start.
     dockerCommand: ./vintage-server all
     healthCheckPath: /health
     # A push is deployed once its checks (CI) passed.

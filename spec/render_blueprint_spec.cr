@@ -30,11 +30,14 @@ describe "the Render Blueprints" do
       stores(blueprint(path)).each { |store| store["ipAllowList"].as_a.should be_empty }
     end
 
-    it "#{path} costs nothing: free plans, no disk, and no database that Render would delete after 30 days" do
+    it "#{path} runs one small paid web service, which has SSH, with a free Key Value, no disk and no database" do
       document = blueprint(path)
       document["databases"]?.should be_nil
       document["services"].as_a.each do |service|
-        service["plan"].as_s.should eq "free"
+        web = service["type"].as_s == "web"
+        service["plan"].as_s.should eq(web ? "0.5c-512mb" : "free")
+        # A second one would have mirrors, or an admin account, of its own
+        service["numInstances"].as_i.should eq 1 if web
         service["disk"]?.should be_nil
       end
     end
@@ -65,7 +68,7 @@ describe "the Render Blueprints" do
     found.find! { |variable| variable["key"].as_s == "JOOBQUI_SAMPLES" }["value"].as_s.should eq "off"
   end
 
-  it "makes the console's first account at the start, as a free service has no shell, with a generated password" do
+  it "makes the console's first account at the start, without a shell, with a generated password" do
     document = blueprint("deploy/render-joobqui.yaml")
     command = document["services"][0]["dockerCommand"].as_s
     command.should start_with "/bin/sh -c ./joobqui migrate &&"
