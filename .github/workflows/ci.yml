@@ -200,18 +200,13 @@ jobs:
           apt-get install -y --no-install-recommends git libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld
       - name: Install shards
         run: shards install
-      - name: Build the migration and the simulation side by side
-        run: |
-          mkdir -p bin
-          crystal build src/main.cr -o bin/vintage-server &
-          server=$!
-          crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim
-          wait "$server"
       - name: Migrate the test database
-        run: bin/vintage-server migrate
+        run: crystal run src/main.cr -- migrate
       # docs/contributing/simulate-landing.md. The planted bug must be found, and landing as it is must keep the rules.
       - name: Simulate landing
         run: |
+          mkdir -p bin
+          crystal build sim/landing_sim.cr -Dazu_sim -o bin/landing_sim
           status=0; LANDING_SIM_PLANTED=1 bin/landing_sim --seeds 20 --seed 1 > /dev/null || status=$?
           if [ "$status" -ne 1 ]; then echo "the planted bug was not found (exit $status)"; exit 1; fi
           bin/landing_sim --seeds 20 --seed 1 --chaos
