@@ -140,7 +140,7 @@ try {
     await show(docs, `/${org}/settings/policy`, ".rule-list");
     pictures.push(await shoot(docs, "policy", drafts));
     // The landing settings of acme/docs, opened.
-    await show(docs, `/${org}/settings/repositories`, "summary.btn");
+    await show(docs, `/${org}/settings/repositories`, "summary.repo-row");
     await docs.locator('summary[data-command="Landing settings of docs"]').click();
     await docs.waitForTimeout(250);
     pictures.push(await shoot(docs, "repository-landing", drafts));

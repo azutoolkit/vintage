@@ -42,7 +42,7 @@ describe "the model check" do
 
     Web.post(client, "/acme/settings/repositories/platform/model-check", {"check" => "on"})
     Fixtures.repository(organization, "platform").model_check.should be_true
-    Web.get(client, "/acme/settings/repositories").body.should contain "Read by a model against INVARIANTS.md"
+    Web.get(client, "/acme/settings/repositories").body.should contain %(aria-checked="true" aria-label="Read changes of platform against INVARIANTS.md with a model")
 
     Web.post(client, "/acme/settings/model-check/remove").status_code.should eq 303
     Vintage::Invariants::Config.set?(organization).should be_false

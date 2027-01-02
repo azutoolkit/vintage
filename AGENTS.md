@@ -179,6 +179,9 @@ Read it there instead of answering from memory: these libraries change between r
   for the table `landings` is `LandingEntry`: `Vintage::Landing` is the module. Why a landing stopped is written by `Landing::Failure`
   (a new reason gets a builder, a `kind` and a label in `Insights::Words`). Whatever changes a queue, a check or
   a default branch ends with `Live.landing(repository)` (`Landing::Feed.add` does it).
+- Which checks a landing waits for is `Repository#required_check_names`, and nothing else decides it: the names an owner
+  typed (`required_checks`), else the ones GitHub requires (`github_checks`, written only by `Organizations::Sync`, never
+  with `vintage/review` in it, which itself waits for the landing), else every check that reports.
 - Whether a review still merges is found only by `Conflicts::Detect` and kept in `review_conflicts`, one row per review
   (`Conflicts.of` ignores a row about an older revision). It informs: a landing merges for itself, and an agent gets a
   `conflict` task only when a landing stopped, so its tries are not spent on every move of the branch.

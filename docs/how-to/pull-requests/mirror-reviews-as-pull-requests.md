@@ -9,8 +9,7 @@ repository, and only owners can change it, since it writes to GitHub.
 
 ## Turn it on
 
-**Settings**, **Repositories**, **Change** beside the repository, tick "Mirror reviews as pull requests on
-GitHub", **Save**. The row then says "Mirrored as pull requests".
+**Settings**, **Repositories**: turn on **Pull requests** in the repository's row. It is saved at once.
 
 The app needs the **Pull requests: read and write** permission and the **Pull request** event. An app created
 by `/setup` before mirroring existed asks its owner to accept them once:

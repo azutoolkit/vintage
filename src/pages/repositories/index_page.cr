@@ -10,6 +10,7 @@ module Vintage
     def render_html : String
       view data: Shell.with(@shell, {
         "repositories"     => @repositories.map { |repository| row(repository) },
+        "counts"           => counts,
         "admin"            => @admin,
         "messages"         => @messages,
         "synced_at"        => @organization.synced_at,
@@ -26,26 +27,54 @@ module Vintage
               elsif names.empty?
                 "Waits for every check that reports"
               else
-                "Waits for #{names.join(", ")}"
+                "Waits for #{names.join(", ")}#{", as on GitHub" if repository.checks_from_github?}"
               end
       {
         "id"           => repository.id.not_nil!,
         "name"         => repository.name,
         "full_name"    => repository.full_name,
         "branch"       => repository.default_branch,
-        "meta"         => "#{repository.visibility} · #{repository.default_branch}#{repository.archived ? " · archived" : ""}",
+        "owner"        => repository.full_name.rchop("/#{repository.name}"),
+        "visibility"   => repository.visibility.capitalize,
+        "kind"         => kind(repository),
         "landing"      => repository.landing_enabled,
         "archived"     => repository.archived,
         "waits"        => waits,
         "checks"       => repository.waits_for_checks?,
         "required"     => repository.required_checks,
+        "github"       => repository.github_check_names.join("\n"),
+        "from_github"  => repository.github_check_names.join(", "),
         "bisect"       => repository.bisect_enabled,
+        "reverts"      => repository.bisect_enabled && no_reverts(repository).empty?,
+        "no_reverts"   => no_reverts(repository),
+        "no_model"     => model_set? ? "" : "Save a model key first",
         "action"       => "/#{@organization.slug}/settings/repositories/#{repository.name}/landing",
         "pulls"        => repository.pull_requests,
         "pulls_action" => "/#{@organization.slug}/settings/repositories/#{repository.name}/pull-requests",
         "model"        => repository.model_check,
         "model_action" => "/#{@organization.slug}/settings/repositories/#{repository.name}/model-check",
       }
+    end
+
+    # Why a failing commit cannot be looked for (`Landing::Bisect` asks CI about commits Vintage landed), or nothing.
+    private def no_reverts(repository : Repository) : String
+      return "Turn landing on first" unless repository.landing_enabled
+      repository.waits_for_checks? ? "" : "Needs CI: this repository lands without waiting for checks"
+    end
+
+    private def model_set? : Bool
+      Invariants::Config.set?(@organization)
+    end
+
+    # Which of the list's filters a repository belongs to.
+    private def kind(repository : Repository) : String
+      return "archived" if repository.archived
+      repository.landing_enabled ? "landing" : "review"
+    end
+
+    private def counts : Hash(String, Int32)
+      kinds = @repositories.map { |repository| kind(repository) }
+      {"all" => kinds.size, "landing" => kinds.count("landing"), "review" => kinds.count("review"), "archived" => kinds.count("archived")}
     end
 
     # The organization's model for the model check: which one, never its key.

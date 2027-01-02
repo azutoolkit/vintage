@@ -2,65 +2,109 @@
 {% block title %}Repositories · {{ org.name }}{% endblock %}
 {% block main_class %}settings{% endblock %}
 {% block content %}
+{% macro repo_name(r) %}<span class="repo-id"><span class="repo-name mono"><span class="repo-owner">{{ r.owner }}/</span>{{ r.name }}</span><span class="repo-facts muted"><span>{{ r.visibility }}</span><span class="repo-branch"><svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M5 5v6M11.5 7c0 2.5-3.5 2-6 3.5"/></svg><span class="sr-only">Default branch: </span><span class="mono">{{ r.branch }}</span></span></span></span>{% endmacro %}
+{% macro landing_as_is(r) %}{{ csrf_tag | safe }}<input type="hidden" name="ci" value="{% if r.checks %}checks{% else %}none{% endif %}"><textarea name="required_checks" hidden>{{ r.required }}</textarea>{% endmacro %}
+{% macro switch(name, label, on, refused) %}<span class="quick-name" aria-hidden="true">{{ name }}</span><button class="switch" type="submit" role="switch" aria-checked="{% if on %}true{% else %}false{% endif %}" aria-label="{{ label }}" title="{% if refused != "" %}{{ refused }}{% else %}{{ label }}{% endif %}"{% if refused != "" %} disabled{% endif %}></button>{% endmacro %}
+{% macro repo_state(r) %}<span class="repo-state">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6 nowrap"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="row gap-6 nowrap muted"><span class="dot hollow" aria-hidden="true"></span><span>Off, review only</span></span>{% endif %}{% if not r.archived and not admin %}{% if r.pulls %}<span class="muted">Mirrored as pull requests</span>{% endif %}{% if r.model %}<span class="muted">Read by a model against {{ model.file }}</span>{% endif %}{% endif %}</span>{% endmacro %}
 {% set settings_section = "repositories" %}
 {% include "partials/_settings_nav.jinja" %}
 <div class="settings-main">
   <div class="page-head">
     <div class="col gap-4"><h1 class="h1">Repositories</h1>
-      <p class="lead">These come from the Vintage GitHub App installed on {{ org.name }}.{% if synced_at %} Synced {{ synced_at | time_ago }}.{% else %} The first sync has not finished.{% endif %} Who can read and write each one follows GitHub.</p>
+      <p class="lead">These come from the Vintage GitHub App installed on {{ org.name }}.{% if synced_at %} Synced {{ synced_at | time_ago }}.{% else %} The first sync has not finished.{% endif %} Who can read and write each one, and the checks a change waits for, follow GitHub.</p>
     </div>
     <div class="row gap-8">
       {% if admin %}<form action="/{{ org.slug }}/settings/repositories/sync" method="post">{{ csrf_tag | safe }}<button class="btn" type="submit" data-command="Sync with GitHub now">Sync now</button></form>{% endif %}
       {% if installation_url %}<a class="btn" href="{{ installation_url }}" rel="noopener">Choose repositories on GitHub</a>{% endif %}
     </div>
   </div>
-  {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
-  {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+  {% if messages.notice %}<p class="flash notice" role="status" data-flash>{{ messages.notice }}</p>{% endif %}
+  {% if messages.error %}<p class="flash error" role="alert" data-flash>{{ messages.error }}</p>{% endif %}
   {% if suspended %}<p class="note hi" role="status"><span class="dot hi" aria-hidden="true"></span><span>The app is suspended on {{ org.name }}. An owner can resume it on GitHub.</span></p>{% endif %}
   <section class="panel" aria-label="Repositories">
     {% if repositories | length > 0 %}
-    <div class="list-head wide-only" aria-hidden="true"><span class="grow">Repository</span><span class="w-260">Landing</span>{% if admin %}<span class="w-80"></span>{% endif %}</div>
-    <div class="list">
+    {% if repositories | length > 3 %}
+    <div class="repo-tools" data-filter="#repositories" hidden data-with-js>
+      <fieldset class="filters"><legend class="sr-only">Show</legend>
+        <label><input type="radio" name="show" value="" checked><span>All <span class="count" data-count="all">{{ counts.all }}</span></span></label>
+        <label><input type="radio" name="show" value="landing"><span>Landing on <span class="count" data-count="landing">{{ counts.landing }}</span></span></label>
+        <label><input type="radio" name="show" value="review"><span>Review only <span class="count" data-count="review">{{ counts.review }}</span></span></label>
+        {% if counts.archived > 0 %}<label><input type="radio" name="show" value="archived"><span>Archived <span class="count" data-count="archived">{{ counts.archived }}</span></span></label>{% endif %}
+      </fieldset>
+      <input class="input repo-find" type="search" aria-label="Find a repository" placeholder="Find a repository" autocomplete="off" spellcheck="false">
+    </div>
+    {% endif %}
+    {% if admin %}<div class="repo-heads" aria-hidden="true"><span>Repository</span><span>Before a change lands</span><span>Land</span><span>Pull requests</span><span>Auto-revert</span><span>Model check</span><span></span></div>{% endif %}
+    <div class="list repo-list{% if admin %} owned{% endif %}" id="repositories">
       {% for r in repositories %}
-      <div class="item repo-row" data-row>
-        <span class="col gap-4 grow"><span class="mono strong">{{ r.full_name }}</span><span class="muted">{{ r.meta }}</span></span>
-        <span class="w-260 col gap-4">{% if r.archived %}<span class="muted">Archived, read only</span>{% elif r.landing %}<span class="row gap-6"><span class="dot ok" aria-hidden="true"></span><span>Lands through Vintage</span></span><span class="muted">{{ r.waits }}</span>{% else %}<span class="muted">Off, review only</span>{% endif %}{% if r.pulls and not r.archived %}<span class="muted">Mirrored as pull requests</span>{% endif %}{% if r.model and not r.archived %}<span class="muted">Read by a model against {{ model.file }}</span>{% endif %}</span>
-        {% if admin %}
-        {% if r.archived %}<span class="w-80"></span>{% else %}
-        <details class="reveal repo-form">
-          <summary class="btn small" data-command="Landing settings of {{ r.name }}">Change</summary>
-          <form class="col gap-16 reveal-body" action="{{ r.action }}" method="post">
+      {% if admin and not r.archived %}
+      <div class="repo" id="repo-{{ r.id }}" data-kind="{{ r.kind }}" data-name="{{ r.full_name }}">
+      <details class="repo-open">
+        <summary class="repo-row" data-row tabindex="0" data-command="Landing settings of {{ r.name }}">
+          {{ repo_name(r) }}{{ repo_state(r) }}
+          <span class="repo-change"><span class="when-closed">Change</span><span class="when-open">Close</span><span class="fold-mark" aria-hidden="true"></span></span>
+        </summary>
+        <div class="repo-settings">
+          <form class="setting" action="{{ r.action }}" method="post" autocomplete="off" data-saves>
             {{ csrf_tag | safe }}
-            <label class="check"><input type="checkbox" name="landing" value="on"{% if r.landing %} checked{% endif %}><span>Land approved reviews onto <span class="mono">{{ r.branch }}</span> through Vintage</span></label>
-            <fieldset class="field fieldset"><legend class="label">Before a change lands</legend>
-              <label class="check"><input type="radio" name="ci" value="checks"{% if r.checks %} checked{% endif %}><span>Wait for CI on the commit it would become</span></label>
-              <label class="check"><input type="radio" name="ci" value="none"{% if not r.checks %} checked{% endif %}><span>Do not wait: this repository has no CI</span></label>
-            </fieldset>
-            <div class="field"><label for="checks-{{ r.id }}">Checks that must pass</label>
-              <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false">{{ r.required }}</textarea>
-              <span class="muted">One name per line, as GitHub shows them, for example <span class="mono">unit</span>. Leave it empty to wait for every check that reports.</span></div>
-            <div class="col gap-4"><label class="check"><input type="checkbox" name="bisect" value="on"{% if r.bisect %} checked{% endif %}><span>When <span class="mono">{{ r.branch }}</span> starts failing, find the commit and open its revert</span></label>
-              <span class="muted">Vintage asks CI about the commits it did not run on, halving them until one is left. The revert is a review: it lands by your policy, like any change.</span></div>
-            <div><button class="btn primary" type="submit">Save</button></div>
+            <div class="setting-about"><h3 class="h2">Landing</h3><p class="muted">Vintage tests the commit a change would become, then moves <span class="mono">{{ r.branch }}</span> to it.</p></div>
+            <div class="setting-body">
+              <label class="toggle"><input type="checkbox" name="landing" value="on"{% if r.landing %} checked{% endif %}><span>Land approved reviews onto <span class="mono">{{ r.branch }}</span> through Vintage</span></label>
+              <fieldset class="fieldset choices if-landing"><legend class="cap">Before a change lands</legend>
+                <label class="choice"><input type="radio" name="ci" value="checks"{% if r.checks %} checked{% endif %}><span>Wait for CI on the commit it would become</span></label>
+                <label class="choice"><input type="radio" name="ci" value="none"{% if not r.checks %} checked{% endif %}><span>Do not wait: this repository has no CI</span></label>
+              </fieldset>
+              <div class="field if-landing if-ci"><label for="checks-{{ r.id }}">Checks that must pass</label>
+                <textarea class="textarea mono" id="checks-{{ r.id }}" name="required_checks" rows="3" spellcheck="false" placeholder="{{ r.github }}" aria-describedby="checks-help-{{ r.id }}">{{ r.required }}</textarea>
+                <span class="muted" id="checks-help-{{ r.id }}">One name per line, as GitHub shows them, for example <span class="mono">unit</span>. {% if r.github != "" %}Leave it empty to follow GitHub, which requires <span class="mono">{{ r.from_github }}</span>.{% else %}Leave it empty to wait for every check that reports: GitHub requires none on <span class="mono">{{ r.branch }}</span>.{% endif %}</span></div>
+              <div class="if-landing if-ci"><label class="toggle"><input type="checkbox" name="bisect" value="on"{% if r.bisect %} checked{% endif %} aria-describedby="bisect-help-{{ r.id }}"><span>When <span class="mono">{{ r.branch }}</span> starts failing, find the commit and open its revert</span></label>
+                <p class="muted toggle-help" id="bisect-help-{{ r.id }}">Vintage asks CI about the commits it did not run on, halving them until one is left. The revert is a review: it lands by your policy, like any change.</p></div>
+              <div class="setting-save" data-hide-with-js><button class="btn primary" type="submit">Save<span class="sr-only"> landing of {{ r.name }}</span></button></div>
+            </div>
           </form>
-          <form class="col gap-12 reveal-body reveal-more" action="{{ r.pulls_action }}" method="post">
+          <form class="setting" action="{{ r.pulls_action }}" method="post" autocomplete="off" data-saves>
             {{ csrf_tag | safe }}
-            <label class="check"><input type="checkbox" name="mirror" value="on"{% if r.pulls %} checked{% endif %}><span>Mirror reviews as pull requests on GitHub</span></label>
-            <span class="muted">A review gets a pull request that carries its status, and a pull request opened on GitHub becomes a review. Comments stay in Vintage.</span>
-            <div><button class="btn" type="submit">Save</button></div>
+            <div class="setting-about"><h3 class="h2">Pull requests</h3><p class="muted">A review gets a pull request that carries its status, and a pull request opened on GitHub becomes a review. Comments stay in Vintage.</p></div>
+            <div class="setting-body">
+              <label class="toggle"><input type="checkbox" name="mirror" value="on"{% if r.pulls %} checked{% endif %}><span>Mirror reviews as pull requests on GitHub</span></label>
+              <div class="setting-save" data-hide-with-js><button class="btn primary" type="submit">Save<span class="sr-only"> pull requests of {{ r.name }}</span></button></div>
+            </div>
           </form>
-          <form class="col gap-12 reveal-body reveal-more" action="{{ r.model_action }}" method="post">
+          <form class="setting" action="{{ r.model_action }}" method="post" autocomplete="off" data-saves>
             {{ csrf_tag | safe }}
-            <label class="check"><input type="checkbox" name="check" value="on"{% if r.model %} checked{% endif %}{% if not model.set %} disabled{% endif %}><span>Read changes against <span class="mono">{{ model.file }}</span> with a model</span></label>
-            <span class="muted">{% if model.set %}Each new revision's diff and <span class="mono">{{ model.file }}</span> are sent to {{ model.provider }} under your organization's key. Files your policy hides from anyone are never sent. When someone asks how to resolve a review's conflicts, the conflicting lines of both branches are sent as well. What the model says informs reviewers and decides nothing.{% else %}Save a model key under Model check below first.{% endif %}</span>
-            <div><button class="btn" type="submit"{% if not model.set %} disabled{% endif %}>Save</button></div>
+            <div class="setting-about"><h3 class="h2">Model check</h3><p class="muted">{% if model.set %}Each new revision's diff and <span class="mono">{{ model.file }}</span> are sent to {{ model.provider }} under your organization's key. Files your policy hides from anyone are never sent. When someone asks how to resolve a review's conflicts, the conflicting lines of both branches are sent as well. What the model says informs reviewers and decides nothing.{% else %}Needs a key first. <a class="link" href="#model-check">Set up the model check</a>{% endif %}</p></div>
+            <div class="setting-body">
+              <label class="toggle"><input type="checkbox" name="check" value="on"{% if r.model %} checked{% endif %}{% if not model.set %} disabled{% endif %}><span>Read changes against <span class="mono">{{ model.file }}</span> with a model</span></label>
+              {% if model.set %}<div class="setting-save" data-hide-with-js><button class="btn primary" type="submit">Save<span class="sr-only"> model check of {{ r.name }}</span></button></div>{% endif %}
+            </div>
           </form>
-        </details>
-        {% endif %}
-        {% endif %}
+        </div>
+      </details>
+      <div class="repo-quick">
+        <form action="{{ r.action }}" method="post" autocomplete="off" data-saves>
+          {{ landing_as_is(r) }}<input type="hidden" name="landing" value="{% if not r.landing %}on{% endif %}"><input type="hidden" name="bisect" value="{% if r.bisect %}on{% endif %}">
+          {{ switch("Land", "Land " ~ r.name ~ " through Vintage", r.landing, "") }}
+        </form>
+        <form action="{{ r.pulls_action }}" method="post" autocomplete="off" data-saves>
+          {{ csrf_tag | safe }}<input type="hidden" name="mirror" value="{% if not r.pulls %}on{% endif %}">
+          {{ switch("Pull requests", "Mirror reviews of " ~ r.name ~ " as pull requests", r.pulls, "") }}
+        </form>
+        <form action="{{ r.action }}" method="post" autocomplete="off" data-saves>
+          {{ landing_as_is(r) }}<input type="hidden" name="landing" value="{% if r.landing %}on{% endif %}"><input type="hidden" name="bisect" value="{% if not r.bisect %}on{% endif %}">
+          {{ switch("Auto-revert", "Find the commit " ~ r.branch ~ " of " ~ r.name ~ " starts failing with and open its revert", r.reverts, r.no_reverts) }}
+        </form>
+        <form action="{{ r.model_action }}" method="post" autocomplete="off" data-saves>
+          {{ csrf_tag | safe }}<input type="hidden" name="check" value="{% if not r.model %}on{% endif %}">
+          {{ switch("Model check", "Read changes of " ~ r.name ~ " against " ~ model.file ~ " with a model", r.model, r.no_model) }}
+        </form>
       </div>
+      </div>
+      {% else %}
+      <div class="repo-row" data-kind="{{ r.kind }}" data-name="{{ r.full_name }}">{{ repo_name(r) }}{{ repo_state(r) }}</div>
+      {% endif %}
       {% endfor %}
     </div>
+    <p class="repo-none muted" role="status" data-filter-empty></p>
     {% else %}
     <div class="empty">
       <h2 class="h2">No repositories selected</h2>
@@ -68,27 +112,38 @@
     </div>
     {% endif %}
   </section>
+  {% if admin and repositories | length > 0 %}
+  <section class="panel" aria-labelledby="needs-title">
+    <div class="panel-head"><div class="col gap-2"><h2 class="h2" id="needs-title">What landing needs on GitHub</h2><p class="muted">Do these once in each repository that lands through Vintage.</p></div></div>
+    <ol class="needs">
+      <li><div class="col gap-4 grow"><span class="strong">Let Vintage push</span><span class="muted">The Vintage app must be allowed to push to the default branch. Where a branch protection rule or ruleset applies, add the app to those who may bypass it.</span></div></li>
+      <li><div class="col gap-4 grow"><span class="strong">Run CI on landing branches</span><span class="muted">CI must run on branches named <span class="mono">vintage/landing/*</span>: Vintage pushes the commit that would land there and waits for its checks. In GitHub Actions, add the branch to the workflow's push trigger:</span>
+        <div class="needs-code"><code class="token mono" id="landing-trigger">on: push: branches: ["vintage/landing/**"]</code></div></div></li>
+    </ol>
+    <p class="panel-foot muted">A change lands as one commit, written by its author and committed by Vintage. The default branch only ever moves to a commit that was tested.</p>
+  </section>
+  {% endif %}
   {% if admin %}
   <section class="panel" id="model-check" aria-labelledby="model-title">
     <div class="panel-head">
-      <div class="col gap-2"><h2 class="h2" id="model-title">Model check</h2>
-        <p class="muted">A model of your choice reads each new revision against the repository's <span class="mono">{{ model.file }}</span>, summarises it and points at what may break an invariant. Off until you save a key and switch it on for a repository.</p></div>
-      <span class="row gap-6"><span class="dot {% if model.set %}ok{% else %}idle{% endif %}" aria-hidden="true"></span>{% if model.set %}{{ model.provider }} · <span class="mono">{{ model.name }}</span>{% else %}Not set{% endif %}</span>
+      <div class="col gap-2 grow"><h2 class="h2" id="model-title">Model check</h2>
+        <p class="muted model-about">A model of your choice reads each new revision against the repository's <span class="mono">{{ model.file }}</span>, summarises it and points at what may break an invariant. Off until you save a key and switch it on for a repository.</p></div>
+      <span class="row gap-6"><span class="dot {% if model.set %}ok{% else %}hollow{% endif %}" aria-hidden="true"></span>{% if model.set %}<span>{{ model.provider }} · <span class="mono">{{ model.name }}</span></span>{% else %}<span class="muted">Not set</span>{% endif %}</span>
     </div>
     {% if model.error != "" %}<p class="panel-text t-hi">The last check did not go through. {{ model.error }}</p>{% endif %}
-    <form class="panel-foot col gap-12" action="{{ model.action }}" method="post">
+    <form class="panel-foot model-form" action="{{ model.action }}" method="post">
       {{ csrf_tag | safe }}
       <div class="field"><label for="model-provider">Provider</label>
         <select class="select" id="model-provider" name="provider" required>
           {% for p in model.providers %}<option value="{{ p.id }}">{{ p.name }}{% if p.model != "" %} (default {{ p.model }}){% endif %}</option>{% endfor %}
         </select></div>
       <div class="field"><label for="model-name">Model</label>
-        <input class="input mono" id="model-name" name="model" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
-        <span class="muted">The model's name exactly as the provider writes it. Leave it empty for Claude's default; the other providers need one.</span></div>
-      <div class="field"><label for="model-key">{% if model.set %}Replace the API key{% else %}API key{% endif %}</label>
-        <input class="input mono" id="model-key" name="key" type="password" required maxlength="400" autocomplete="off" autocapitalize="none" spellcheck="false">
-        <span class="muted">Your own key from the provider; you pay the provider for what is read. It is kept sealed and not shown again.</span></div>
-      <div><button class="btn primary" type="submit">Save key</button></div>
+        <input class="input mono" id="model-name" name="model" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="model-name-help">
+        <span class="muted" id="model-name-help">The model's name exactly as the provider writes it. Leave it empty for Claude's default; the other providers need one.</span></div>
+      <div class="field model-key"><label for="model-key">{% if model.set %}Replace the API key{% else %}API key{% endif %}</label>
+        <input class="input mono" id="model-key" name="key" type="password" required maxlength="400" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="model-key-help">
+        <span class="muted" id="model-key-help">Your own key from the provider; you pay the provider for what is read. It is kept sealed and not shown again.</span></div>
+      <div class="model-key"><button class="btn primary" type="submit">Save key</button></div>
     </form>
     {% if model.set %}
     <div class="panel-foot row wrap gap-8">
@@ -97,16 +152,7 @@
     {% endif %}
   </section>
   {% endif %}
-  {% if admin and repositories | length > 0 %}
-  <section class="panel" aria-labelledby="needs-title">
-    <div class="panel-head"><h2 class="h2" id="needs-title">What landing needs on GitHub</h2></div>
-    <ul class="plain-list">
-      <li>The Vintage app must be allowed to push to the default branch. Where a branch protection rule or ruleset applies, add the app to those who may bypass it.</li>
-      <li>CI must run on branches named <span class="mono">vintage/landing/*</span>: Vintage pushes the commit that would land there and waits for its checks. In GitHub Actions that is <span class="mono">on: push: branches: ["vintage/landing/**"]</span>.</li>
-      <li>A change lands as one commit, written by its author and committed by Vintage. The default branch only ever moves to a commit that was tested.</li>
-    </ul>
-  </section>
-  {% endif %}
+  {% if admin %}<p class="said" role="status" data-said></p>{% endif %}
   {% if not admin %}<p class="muted">Only owners of {{ org.name }} on GitHub can start a sync or change which repositories Vintage sees.</p>{% endif %}
 </div>
 {% endblock %}

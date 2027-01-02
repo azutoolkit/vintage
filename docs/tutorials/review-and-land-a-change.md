@@ -25,8 +25,10 @@ Open **Settings**, then **Repositories**, and press **Change** beside the reposi
 
 1. Tick "Land approved reviews onto `main` through Vintage".
 2. Keep "Wait for CI on the commit it would become".
-3. Leave "Checks that must pass" empty to wait for every check that reports, or name yours, one per line.
-4. Press **Save**.
+3. Leave "Checks that must pass" empty to wait for the checks GitHub requires (every check that reports, when it
+   requires none), or name yours, one per line.
+
+Each setting is saved as you change it.
 
 The page says "`<owner>/<name>` lands through Vintage." and the row shows "Lands through Vintage".
 

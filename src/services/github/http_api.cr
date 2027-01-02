@@ -117,6 +117,27 @@ module Vintage
         end
       end
 
+      def required_checks(token : String, full_name : String, branch : String) : Array(String)
+        name = URI.encode_path_segment(branch)
+        protection = unless_missing { request("GET", "#{repo(full_name)}/branches/#{name}", token) }
+        guarded = protection.try(&.dig?("protection", "required_status_checks", "contexts")).try(&.as_a?) || [] of JSON::Any
+        rules = unless_missing { pages("#{repo(full_name)}/rules/branches/#{name}", token) } || [] of JSON::Any
+        ruled = rules.select { |rule| rule["type"]?.try(&.as_s?) == "required_status_checks" }.flat_map do |rule|
+          listed = rule.dig?("parameters", "required_status_checks").try(&.as_a?) || [] of JSON::Any
+          listed.compact_map { |check| check["context"]? }
+        end
+        (guarded + ruled).compact_map(&.as_s?).map(&.strip).reject(&.empty?).uniq!
+      end
+
+      # Nil where there is nothing to read: an empty repository has no branch, and GitHub answers 403 about rulesets
+      # on a plan without them.
+      private def unless_missing(&)
+        yield
+      rescue ex : Error
+        raise ex unless ex.http_status.in?(403, 404)
+        nil
+      end
+
       private def repo(full_name : String) : String
         owner, _, name = full_name.partition('/')
         "/repos/#{URI.encode_path_segment(owner)}/#{URI.encode_path_segment(name)}"

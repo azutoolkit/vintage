@@ -190,7 +190,7 @@ describe "the pull request switch of a repository" do
 
     page = Web.get(owner, "/acme/settings/repositories")
     page.body.should contain %(action="/acme/settings/repositories/platform/pull-requests")
-    page.body.should_not contain "Mirrored as pull requests"
+    page.body.should contain %(aria-checked="false" aria-label="Mirror reviews of platform as pull requests")
 
     saved = Web.post(owner, "/acme/settings/repositories/platform/pull-requests", {"mirror" => "on"})
     saved.status_code.should eq 303
@@ -203,7 +203,7 @@ describe "the pull request switch of a repository" do
     adopted.title.should eq "Fix the thing"
     after = Web.get(owner, "/acme/settings/repositories")
     after.body.should contain "Reviews of acme/platform are mirrored as pull requests."
-    after.body.should contain "Mirrored as pull requests"
+    after.body.should contain %(aria-checked="true" aria-label="Mirror reviews of platform as pull requests")
 
     Web.post(owner, "/acme/settings/repositories/platform/pull-requests").status_code.should eq 303
     Repository.find!(scene.repository.id.not_nil!).pull_requests.should be_false

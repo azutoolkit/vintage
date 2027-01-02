@@ -134,8 +134,8 @@ Someone who is not a member of the organization gets "no organization" after sig
 ## 4. Review, mirror, land
 
 1. Settings, Repositories, **Change** on the repository: tick "Land approved reviews onto `main` through
-   Vintage", keep "Wait for CI", enter `ci` under "Checks that must pass", **Save**. Open **Change** again,
-   tick "Mirror reviews as pull requests on GitHub", **Save**.
+   Vintage", keep "Wait for CI", enter `ci` under "Checks that must pass", and
+   tick "Mirror reviews as pull requests on GitHub". Each setting is saved as you change it.
 2. Push a branch with a small change to the repository, then **New review** in the inbox: choose the repository
    and the branch, say what the change is for.
 3. **Expect, within half a minute:** the review shows the diff; its header has a "PR #1" link; on GitHub the

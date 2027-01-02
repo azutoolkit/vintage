@@ -40,6 +40,28 @@ describe Vintage::Organizations::Sync do
     TeamMember.where(team_id: team.id.not_nil!).all.map(&.login).should eq ["mchen"]
   end
 
+  it "copies the checks GitHub requires, which landing waits for until an owner names their own" do
+    Fixtures.app
+    acme = github.install("acme", 77_i64)
+    github.repository(acme, "platform", default_branch: "trunk")
+    github.repository(acme, "docs")
+    github.required[{"acme/platform", "trunk"}] = ["unit", Vintage::PullRequests::CONTEXT, "lint"]
+    Vintage::Organizations::Sync.new(github).run(77_i64)
+
+    platform = Repository.find_by!(full_name: "acme/platform")
+    platform.required_check_names.should eq ["unit", "lint"]
+    platform.checks_from_github?.should be_true
+    Repository.find_by!(full_name: "acme/docs").required_check_names.should be_empty
+
+    platform.required_checks = "e2e"
+    platform.save!
+    github.required[{"acme/platform", "trunk"}] = ["build"]
+    Vintage::Organizations::Sync.new(github).run(77_i64)
+    platform = Repository.find_by!(full_name: "acme/platform")
+    platform.required_check_names.should eq ["e2e"]
+    platform.github_check_names.should eq ["build"]
+  end
+
   it "follows GitHub on the next run: removed repositories, members and teams go" do
     Fixtures.app
     acme = github.install("acme", 77_i64)

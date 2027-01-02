@@ -330,6 +330,30 @@ describe "landing settings of a repository" do
     Web.get(owner, "/acme/settings/repositories").body.should contain "Landing is off for acme/platform."
   end
 
+  it "turn landing on and off from the row's switch and keep the other settings" do
+    dana = Fixtures.user("dana")
+    scene = scene(landing: false, admins: [dana])
+    owner = Web.signed_in_as(dana)
+    Web.post(owner, "/acme/settings/repositories/platform/landing", {"ci" => "checks", "bisect" => "on", "required_checks" => "unit\nlint"}).status_code.should eq 303
+
+    {"on" => "true", "" => "false"}.each do |sent, checked|
+      page = Web.get(owner, "/acme/settings/repositories").body
+      switch = page[/<div class="repo-quick">\s*<form action="[^"]*\/platform\/landing".*?<\/form>/m]
+      fields = switch.scan(/<input type="hidden" name="(landing|ci|bisect)" value="([^"]*)">/).to_h { |found| {found[1], found[2]} }
+      fields["required_checks"] = switch[/<textarea[^>]*>(.*?)<\/textarea>/m, 1]
+      fields["landing"].should eq sent
+      Web.post(owner, "/acme/settings/repositories/platform/landing", fields).status_code.should eq 303
+
+      repository = Repository.find!(scene.repository.id.not_nil!)
+      repository.landing_enabled.should eq(sent == "on")
+      repository.bisect_enabled.should be_true
+      repository.required_check_names.should eq ["unit", "lint"]
+      Web.get(owner, "/acme/settings/repositories").body.should contain %(role="switch" aria-checked="#{checked}" aria-label="Land platform through Vintage")
+    end
+
+    Web.get(Web.signed_in_as(scene.ben), "/acme/settings/repositories").body.should_not contain %(role="switch")
+  end
+
   it "refuse a member who is not an owner, an unknown mode, too many checks and an unknown repository" do
     dana = Fixtures.user("dana")
     scene = scene(landing: false, admins: [dana])

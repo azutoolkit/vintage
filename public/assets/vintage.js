@@ -62,6 +62,80 @@
     }, function () {});
   });
 
+  // A form marked data-saves is sent as soon as something in it changes, one after the other, and the page stays. The
+  // answer is the page as it is now: its rows (data-kind, by id), its counts and its message are taken over from it.
+  var saving = Promise.resolve(), said = $("[data-said]"), saidTimer = 0;
+  function tickable(field) { return /^(checkbox|radio)$/.test(field.type); }
+  function valueOf(field) { return tickable(field) ? field.checked : field.value; }
+  function say(text, error) {
+    if (!said) return;
+    clearTimeout(saidTimer);
+    said.textContent = text; said.classList.toggle("error", !!error);
+    if (!error) saidTimer = setTimeout(function () { said.textContent = ""; }, 4000);
+  }
+  function takeOver(fresh, sent) {
+    $$("[data-kind][id]").forEach(function (row) {
+      var next = fresh.getElementById(row.id);
+      if (!next) return;
+      row.setAttribute("data-kind", next.getAttribute("data-kind"));
+      $(".repo-state", row).innerHTML = $(".repo-state", next).innerHTML;
+      var switches = $$(".switch", next);
+      $$(".switch", row).forEach(function (old, n) {
+        old.setAttribute("aria-checked", switches[n].getAttribute("aria-checked"));
+        old.disabled = switches[n].disabled; old.title = switches[n].title;
+      });
+      var forms = $$("form[data-saves]", next);
+      $$("form[data-saves]", row).forEach(function (form, f) {
+        Array.prototype.forEach.call(form.elements, function (field, n) {
+          var now = forms[f] && forms[f].elements[n];
+          if (!now || now.name !== field.name || !field.name) return;
+          // What someone changed after this was sent is theirs: its own save is on its way.
+          if (sent.get(field) !== valueOf(field) || (field === doc.activeElement && !tickable(field))) return;
+          if (tickable(field)) field.checked = now.checked; else field.value = now.value;
+        });
+      });
+    });
+    $$("[data-count]").forEach(function (el) {
+      var now = fresh.querySelector('[data-count="' + el.getAttribute("data-count") + '"]');
+      if (now) el.textContent = now.textContent;
+    });
+  }
+  function save(form) {
+    saving = saving.then(function () {
+      var sent = new Map();
+      $$("form[data-saves]").forEach(function (f) { Array.prototype.forEach.call(f.elements, function (field) { sent.set(field, valueOf(field)); }); });
+      return fetch(form.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(form)), credentials: "same-origin" }).then(function (answer) {
+        if (!answer.ok || new URL(answer.url).pathname !== location.pathname) throw new Error("not saved");
+        return answer.text();
+      }).then(function (text) {
+        var fresh = new DOMParser().parseFromString(text, "text/html"), flash = fresh.querySelector("[data-flash]");
+        $$("[data-flash]").forEach(function (el) { el.hidden = true; });
+        takeOver(fresh, sent);
+        say(flash ? flash.textContent : "Saved.", flash && flash.classList.contains("error"));
+      });
+    }).catch(function () { say("This could not be saved. Reload the page to see what is stored, then try again.", true); });
+  }
+  $$("form[data-saves]").forEach(function (form) {
+    form.addEventListener("change", function () { save(form); });
+    form.addEventListener("submit", function (event) { event.preventDefault(); save(form); });
+  });
+
+  // A list narrowed by a kind and by name, in the page: data-filter names the list, its rows say data-kind and data-name.
+  $$("[data-filter]").forEach(function (tools) {
+    var rows = $$("[data-kind]", $(tools.getAttribute("data-filter"))), none = $("[data-filter-empty]");
+    function narrow() {
+      var kind = $("input[type=radio]:checked", tools).value, words = $("input[type=search]", tools).value.toLowerCase().split(/\s+/).filter(Boolean), left = 0;
+      rows.forEach(function (row) {
+        var name = row.getAttribute("data-name").toLowerCase();
+        row.hidden = !((!kind || row.getAttribute("data-kind") === kind) && words.every(function (w) { return name.indexOf(w) !== -1; }));
+        if (!row.hidden) left += 1;
+      });
+      none.textContent = left ? "" : "No repository matches.";
+    }
+    tools.addEventListener("input", narrow);
+    window.addEventListener("pageshow", narrow);
+  });
+
   // Theme: auto (follows the system), light, dark.
   var THEMES = ["auto", "light", "dark"];
   function theme() { var t = root.getAttribute("data-theme"); return t === "light" || t === "dark" ? t : "auto"; }

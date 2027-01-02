@@ -25,7 +25,9 @@ merge button. It is off by default, per repository, and only owners of the organ
 
 ## Turn it on
 
-Open **Settings**, **Repositories**, and press **Change** beside the repository.
+Open **Settings**, **Repositories**, and turn on **Land** in the repository's row. That is all a repository
+with CI needs: Vintage waits for the checks GitHub requires on its default branch. The row also has switches for
+pull requests, the automatic revert and the model check. Press **Change** to say more.
 
 ![The landing settings of one repository](../../assets/repository-landing.webp)
 
@@ -34,16 +36,19 @@ Open **Settings**, **Repositories**, and press **Change** beside the repository.
 | Land approved reviews onto `main` through Vintage | The switch |
 | Wait for CI on the commit it would become | The default. A batch lands when its checks pass |
 | Do not wait: this repository has no CI | A change lands at once, untested |
-| Checks that must pass | One name per line, as GitHub shows them (for example `unit`), at most 20. Empty: wait for every check that reports |
+| Checks that must pass | One name per line, as GitHub shows them (for example `unit`), at most 20. Empty: wait for the checks GitHub requires, or for every check that reports when it requires none |
 | When `main` starts failing, find the commit and open its revert | On by default. See [Find the failing commit](find-the-failing-commit.md) |
 
-Press **Save**. The row shows "Lands through Vintage" and what it waits for.
+Each setting is saved as you change it (without JavaScript, press **Save**). The row shows "Lands through Vintage" and what it waits for.
 
 ## Which checks count
 
 - **Named checks:** all of them must pass; a named check that has not reported keeps the batch waiting. Other
   checks are ignored.
-- **No names:** every check that reported on the commit must pass, and at least one must report.
+- **No names, and GitHub requires checks:** the ones it requires on the default branch, by branch protection or a
+  ruleset. Vintage copies them at each sync (**Sync now** after you change them on GitHub), and the row says "as on
+  GitHub". They have to run on `vintage/landing/*` too. Vintage's own `vintage/review` status is left out.
+- **No names, and GitHub requires none:** every check that reported on the commit must pass, and at least one must report.
 - A check run that GitHub reports as successful, neutral or skipped has passed; any other conclusion has
   failed.
 

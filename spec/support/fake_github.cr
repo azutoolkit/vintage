@@ -20,6 +20,8 @@ class FakeGitHub < Vintage::GitHub::Api
   getter comments = [] of {String, Int32, String}
   getter statuses = [] of {String, String, String, String}
   getter checks = {} of String => Array(Vintage::GitHub::CommitCheck)
+  # {full_name, branch} => the checks GitHub requires there.
+  getter required = {} of {String, String} => Array(String)
   getter calls = [] of String
   property registration : Vintage::GitHub::AppRegistration?
   property failure : Vintage::GitHub::Error?
@@ -163,6 +165,11 @@ class FakeGitHub < Vintage::GitHub::Api
   def commit_checks(token : String, full_name : String, sha : String) : Array(Vintage::GitHub::CommitCheck)
     record "commit_checks #{full_name}"
     checks[sha]? || [] of Vintage::GitHub::CommitCheck
+  end
+
+  def required_checks(token : String, full_name : String, branch : String) : Array(String)
+    record "required_checks #{full_name}"
+    required[{full_name, branch}]? || [] of String
   end
 
   private def record(call : String) : Nil
