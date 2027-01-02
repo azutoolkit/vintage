@@ -1,7 +1,7 @@
 module Vintage
   # Writes down who looks at this deployment through azu's remote dashboard (`azu/dev/remote`), which is off unless
-  # `REMOTE_DASHBOARD_PEOPLE` lists somebody. Azu calls it before it shows anything and lets nobody in when it raises, so a record
-  # that cannot be written is an error here, never a log line.
+  # `REMOTE_DASHBOARD_PEOPLE` lists somebody, and what they change where `REMOTE_DASHBOARD_EDIT` allows it. Azu calls it before it
+  # shows or changes anything, and does neither when it raises, so a record that cannot be written is an error here, never a log line.
   module DashboardSessions
     alias Event = Azu::Instrumentation::AuditEvent
 
@@ -21,6 +21,8 @@ module Vintage
       case event.action
       when "dashboard.session_start" then started(event)
       when "dashboard.session_end"   then ended(event)
+      when "dashboard.change"        then changing(event)
+      when "dashboard.change_result" then changed(event)
       end
     end
 
@@ -36,6 +38,22 @@ module Vintage
       session.ended_at = Time.utc
       session.ended_because = event.error_code
       session.save!
+    end
+
+    # Before the change is made.
+    private def self.changing(event : Event) : Nil
+      details = event.details
+      DashboardChange.new(details["change"], event.request_id.not_nil!, event.principal.not_nil!.id, details["kind"], details["what"],
+        details["signed_by"], details["signed_key"]).save!
+    end
+
+    private def self.changed(event : Event) : Nil
+      change = DashboardChange.find_by(change_key: event.details["change"])
+      return Log.warn { "Dashboard change #{event.details["change"]} ended without a record of its start" } unless change
+      change.finished_at = Time.utc
+      change.succeeded = event.outcome.succeeded?
+      change.error = event.error_code
+      change.save!
     end
   end
 end

@@ -61,6 +61,7 @@ module Vintage
         if entry = consider(organization, review, repository, again: true)
           place = position(entry)
           Live.review(review, "landing")
+          return "#{review.label} is queued to land. #{Hold::SENTENCE}" if Hold.on?
           place <= 1 ? "#{review.label} is next to land." : "#{review.label} is queued to land, number #{place} in line."
         else
           Live.review(review, "landing")

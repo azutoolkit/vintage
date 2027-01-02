@@ -99,7 +99,9 @@ Read it there instead of answering from memory: these libraries change between r
 | `src/services/insights/` | The Insights page: `Insights.for` loads the rows, `Report.build` computes (no database); reasons come from `Landing::Failure`, which also writes the orchestrator's failure sentences. `ci.cr` is its Continuous integration part, from `check_runs`: every finished attempt, kept by the webhook and the poller through `CheckRuns.keep` and read by nothing that decides a landing (`checks` holds only the latest word). `CiChart` (`src/pages/insights/`) places the marks of its charts, plain SVG |
 | `src/services/invariants/` | The model check: `Check` (one revision read against `INVARIANTS.md`), `Config` (provider, model, sealed key), `Prompt`, `Client` with the `Anthropic` and `ChatCompletions` requests. A check remembers what the review said when it was sent (`described`); a revision whose review says something else afterwards is read again (`Invariants.redescribed`) |
 | `src/services/notify/` | Notifications: `Notify` (the events), `Recipients`, `Lines` (the wording), `Slack` (the sealed channel address and the post) |
-| `src/services/dashboard_sessions.cr` | `DashboardSessions`: writes down who looks at a deployed Vintage through azu's remote dashboard (`azu/dev/remote`, off unless `REMOTE_DASHBOARD_PEOPLE` lists somebody), before it opens |
+| `src/services/dashboard_sessions.cr` | `DashboardSessions`: writes down who looks at a deployed Vintage through azu's remote dashboard (`azu/dev/remote`, off unless `REMOTE_DASHBOARD_PEOPLE` lists somebody), before it opens, and each change they make in edit mode (`REMOTE_DASHBOARD_EDIT`), before it is made |
+| `src/tasks/production.cr` | The tasks that may run in production from that dashboard (`remote: true`): each does only what the worker does anyway, and is safe to repeat |
+| `src/initializers/features.cr` | The feature flags, kept in `settings` (`FlagStore`). `landing` off holds every landing queue (`Landing::Hold`) |
 | `src/services/live.cr` | "Something changed" for open pages: `Live.review(review, kind)`, sent through `Azu::PubSub` (Redis outside the specs) |
 | `data/` | Mirrors and local demo repositories (git-ignored) |
 | `docs/screenshots/` | The README's screenshots and `capture.mjs`, which retakes them from the demo seed (demo data only: never a token or a real organization) |
@@ -168,7 +170,7 @@ Read it there instead of answering from memory: these libraries change between r
   differently), with `@[Azu::Doc]` on every field of its request contract; `Azu::MCP::Handler` (`Mcp.handler`)
   serves it at `/mcp`. It also goes into `docs/reference/mcp-tools.md`, `docs/reference/http-api.md` and
   `docs/how-to/agents/connect-an-agent.md`.
-- The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, by
+- The default branch moves only in `Landing::Orchestrator`, under the repository's advisory lock, never while `Landing::Hold.on?`, by
   `Git::Mirror#push` with the expected old commit, and only to a commit whose checks passed (or at once where the
   repository's `ci_mode` is `none`). A branch Vintage pushes is named `vintage/...` (`Mirror#publish`), but for
   one case: `Conflicts::Commit` adds a merge to a review's own branch (`Mirror#advance`: only if the branch is still where
@@ -265,7 +267,8 @@ Read it there instead of answering from memory: these libraries change between r
   environment; it reaches the JoobQUI server in an Authorization header and nowhere else. It is never a `value`
   in a Blueprint, never logged, and a spec uses a made-up one. Of a bundle, only the names in `Join::TAKEN` are applied.
 - The remote dashboard stays on loopback, and its people come from the environment, never from the code. `DashboardSessions.record`
-  raises when it cannot write: a rescue there would let somebody look without a record.
+  raises when it cannot write: a rescue there would let somebody look, or change something, without a record. A new task gets
+  `remote: true` only when it decides nothing about who may do what, prints no secret and is safe to repeat.
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

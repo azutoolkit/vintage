@@ -11,6 +11,7 @@
 </div>
 {% if messages.notice %}<p class="flash notice" role="status">{{ messages.notice }}</p>{% endif %}
 {% if messages.error %}<p class="flash error" role="alert">{{ messages.error }}</p>{% endif %}
+{% if hold != "" %}<p class="flash error" role="status">{{ hold }}</p>{% endif %}
 <div class="col gap-16" data-events="{{ events }}">
 <ol class="pipeline" aria-label="Where changes are" data-live="pipeline">
   <li class="stage"><a {% if queued | length > 0 %}href="#line-title"{% endif %}>

@@ -230,6 +230,23 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :updated_at, null: true
   end
 
+  table :dashboard_changes do
+    primary :id, Int64
+    text :change_key
+    text :session_key
+    text :person
+    text :kind
+    text :what
+    text :signed_by
+    text :signed_key
+    timestamp :finished_at, null: true
+    boolean :succeeded, null: true
+    text :error, null: true
+    timestamps
+    index [:session_key]
+    index [:change_key], unique: true, name: "uq_dashboard_changes_key"
+  end
+
   table :dashboard_sessions do
     primary :id, Int64
     text :session_key
@@ -308,6 +325,7 @@ VintageDB = Azu::CQL.schema :vintage_db do
     text :ref
     text :failure, null: true
     timestamp :finished_at, null: true
+    timestamp :waits_from, null: true
     timestamps
     index [:repository_id]
     index [:repository_id, :state], name: "idx_landing_batches_repository_state"

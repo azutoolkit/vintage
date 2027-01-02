@@ -42,15 +42,17 @@ module Vintage
         connection.close
       end
 
-      # The repositories with something queued or under test: the worker looks at them now and then, so a
-      # check that never reports, or a trigger that was missed, does not leave a queue standing.
-      def self.sweep : Nil
-        ids = LandingEntry.where(state: LandingEntry::LIVE).all.map(&.repository_id).uniq
-        ids.each do |id|
+      # The repositories with something queued or under test, or with a batch nobody is in any more: the worker looks at them now and then, so a
+      # check that never reports, or a trigger that was missed, does not leave a queue standing. Returns how many it stepped.
+      def self.sweep : Int32
+        ids = (LandingEntry.where(state: LandingEntry::LIVE).all.map(&.repository_id) +
+               LandingBatch.where(state: LandingBatch::TESTING).all.map(&.repository_id)).uniq!
+        ids.count do |id|
           run(id)
         rescue ex
           said = ex.is_a?(Git::Error) ? ex.logged : ex.message
           Log.warn { "landing: repository #{id} could not be stepped (#{said})" }
+          false
         end
       end
 
@@ -64,8 +66,10 @@ module Vintage
 
       def step : Nil
         return unless @repository.landing_enabled && @repository.state == Repository::ACTIVE
+        return hold if Hold.on?
         recover
         MAX_ROUNDS.times do
+          break if Hold.on?
           batch = LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).order(id: :asc).first
           break if batch.nil? && !LandingEntry.where(repository_id: id, state: LandingEntry::QUEUED).exists?
           @mirror.fetch(remote)
@@ -80,6 +84,11 @@ module Vintage
       end
 
       # Looks at the batch under test. False while it is still waiting for its checks.
+      # What is under test waits for its checks anew once landing goes on: they may not have run meanwhile.
+      private def hold : Nil
+        LandingBatch.where(repository_id: id, state: LandingBatch::TESTING).update_all(waits_from: Time.utc)
+      end
+
       private def settle(batch : LandingBatch, main : String) : Bool
         members = LandingEntry.where(batch_id: batch.id.not_nil!).order(id: :asc).all
         entries = members.select { |entry| entry.state == LandingEntry::TESTING }
@@ -101,7 +110,7 @@ module Vintage
           said = failed.compact_map { |check| check.summary.presence.try { |summary| "#{check.name}: #{summary.rchop('.')}" } }
           fail(batch, entries, Failure.checks_failed(failed.map(&.name), said, batch.tip_sha))
         else
-          started = batch.created_at || Time.utc
+          started = batch.waits_from || batch.created_at || Time.utc
           return false if Time.utc - started < Orchestrator.timeout
           minutes = Orchestrator.timeout.total_minutes.to_i
           fail(batch, entries, verdict.none? ? Failure.no_checks(batch.tip_sha, minutes) : Failure.slow(batch.tip_sha, minutes))
@@ -112,6 +121,7 @@ module Vintage
       # Moves the default branch to what was tested. A push that did not get through blames nobody: its error ends the step,
       # the batch stays as it is, and a later step pushes it again or sees that it had arrived.
       private def land(batch : LandingBatch, entries : Array(LandingEntry)) : Nil
+        return if Hold.on?
         branch = @repository.default_branch
         if @mirror.push(remote, batch.tip_sha, branch, expect: batch.base_sha)
           landed(batch, entries)

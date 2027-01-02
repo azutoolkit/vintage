@@ -79,6 +79,17 @@ describe "landing a review from its page" do
     status(review).should eq Review::LANDED
   end
 
+  it "says on its pages when the operator holds landing" do
+    scene = scene()
+    ben = Web.signed_in_as(scene.ben)
+
+    Web.get(ben, "/acme/landing").body.should_not contain "on hold"
+    Azu::Features.with(:landing, false) do
+      Web.get(ben, "/acme/landing").body.should contain Vintage::Landing::Hold::SENTENCE
+      Web.get(ben, "/acme/landing/platform").body.should contain Vintage::Landing::Hold::SENTENCE
+    end
+  end
+
   it "lets a change that is what it says be asked for ahead of its approvals" do
     scene = scene()
     review = opened(scene)

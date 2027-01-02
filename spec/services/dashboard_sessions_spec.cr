@@ -7,6 +7,12 @@ private def event(action : String, ended : String? = nil, details = DETAILS) : A
     Azu::Instrumentation::AuditOutcome::Succeeded, ended, 2.seconds, "session-1", ended ? nil : "127.0.0.1", details)
 end
 
+private def change(action : String, outcome = Azu::Instrumentation::AuditOutcome::Pending, code : String? = nil) : Azu::Instrumentation::AuditEvent
+  details = DETAILS.merge({"change" => "change-1", "kind" => "tasks", "what" => "github:poll", "signed_by" => "sam", "signed_key" => "SHA256:sam"})
+  Azu::Instrumentation::AuditEvent.new(action, "POST", nil, "/changes", Azu::Auth::Identity.new("ana", "ana"), 200, outcome, code, 2.seconds,
+    "session-1", nil, details)
+end
+
 private def configuration(enabled : Bool) : Azu::Configuration
   Azu::Configuration.new.tap do |config|
     config.env = Azu::Environment::Test
@@ -31,6 +37,27 @@ describe Vintage::DashboardSessions do
     session.ended_because.should eq("idle")
     session.ended_at.should_not be_nil
     DashboardSession.count.should eq(1)
+  end
+
+  it "writes down a change before it is made, and then how it went" do
+    Vintage::DashboardSessions.record(change("dashboard.change"))
+
+    made = DashboardChange.all.first
+    {made.change_key, made.session_key, made.person}.should eq({"change-1", "session-1", "ana"})
+    {made.kind, made.what, made.signed_by, made.signed_key}.should eq({"tasks", "github:poll", "sam", "SHA256:sam"})
+    {made.finished_at, made.succeeded}.should eq({nil, nil})
+
+    Vintage::DashboardSessions.record(change("dashboard.change_result", Azu::Instrumentation::AuditOutcome::Failed, "timeout"))
+
+    made = DashboardChange.all.first
+    {made.succeeded, made.error}.should eq({false, "timeout"})
+    made.finished_at.should_not be_nil
+    DashboardChange.count.should eq(1)
+  end
+
+  it "raises when a change cannot be written down, so that azu does not make it" do
+    Vintage::DashboardSessions.record(change("dashboard.change"))
+    expect_raises(Exception) { Vintage::DashboardSessions.record(change("dashboard.change")) }
   end
 
   it "ignores every other audit event" do

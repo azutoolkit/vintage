@@ -151,6 +151,7 @@ Optional, and off by default. [Look at production](../how-to/operate/look-at-pro
 | --- | --- | --- |
 | `REMOTE_DASHBOARD_PEOPLE` | | Who may look: a name and the line of their SSH public key, several separated by `;`. Opens the private listener of the web process |
 | `REMOTE_DASHBOARD_APPROVERS` | | Who has to approve each visit, written the same way. Nobody approves their own |
+| `REMOTE_DASHBOARD_EDIT` | | What they may [change](../how-to/operate/look-at-production.md#change-something) there, one signature each: `tasks`, `flags` or both as `tasks,flags`. Nothing when it is not set |
 | `REMOTE_DASHBOARD_REQUIRE_TOUCH` | `false` | `true` takes only hardware keys that were touched: the approver's, or without approvers the visitor's |
 | `REMOTE_DASHBOARD_ENABLED` | | `false` closes the dashboard whatever the lists say |
 | `REMOTE_DASHBOARD_URL` | `APP_URL` | The name of this deployment that a visitor signs for, an `https` address |

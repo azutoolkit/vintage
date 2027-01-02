@@ -30,12 +30,14 @@ module Vintage
           others = latest.batch_id.try { |batch| LandingEntry.where(batch_id: batch, state: LandingEntry::TESTING).count.to_i - 1 } || 0
           beside = others > 0 ? " with #{others} other #{others == 1 ? "change" : "changes"}" : ""
           waits = repository.waits_for_checks? ? "It lands when its checks pass." : "It lands in a moment."
+          return new("testing", Hold::SENTENCE, latest, checks) if Hold.on?
           return new("testing", "Being tested on top of #{branch}#{beside}#{sha ? " as #{sha[0, 7]}" : ""}. #{waits}", latest, checks)
         end
         if latest && latest.state == LandingEntry::QUEUED
           place = Queue.position(latest)
           busy = LandingEntry.where(repository_id: latest.repository_id, state: LandingEntry::TESTING).exists?
           first = busy ? "Next in line, after what is under test on #{branch}." : "Next to land on #{branch}."
+          return new("queued", Hold::SENTENCE, latest) if Hold.on?
           return new("queued", place <= 1 ? first : "Queued to land, number #{place} in line.", latest)
         end
         if latest && target && latest.revision_id == target.id && latest.state.in?(LandingEntry::FAILED, LandingEntry::CONFLICT)

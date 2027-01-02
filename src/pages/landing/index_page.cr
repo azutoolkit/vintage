@@ -13,6 +13,7 @@ module Vintage
       names = @summaries.to_h { |summary| {summary.repository.id.not_nil!, summary.repository.name} }
       view data: Shell.with(@shell, {
         "events"       => "/#{@organization.slug}/events/landing",
+        "hold"         => Landing::Hold.on? ? Landing::Hold::SENTENCE : "",
         "repositories" => @summaries.map { |summary| row(summary) },
         "stopped"      => Landing::Words.stopped(@organization, @stopped.reject(&.already_there?), names, @visibility),
         "already"      => Landing::Words.stopped(@organization, @stopped.select(&.already_there?), names, @visibility),

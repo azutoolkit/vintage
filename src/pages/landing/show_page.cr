@@ -17,6 +17,7 @@ module Vintage
       view data: Shell.with(@shell, {
         "events"     => "/#{@organization.slug}/events/landing",
         "back"       => "/#{@organization.slug}/landing",
+        "hold"       => Landing::Hold.on? ? Landing::Hold::SENTENCE : "",
         "settings"   => @admin ? "/#{@organization.slug}/settings/repositories" : "",
         "repository" => {
           "name" => @repository.name, "full_name" => @repository.full_name, "branch" => branch,

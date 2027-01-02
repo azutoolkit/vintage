@@ -1,12 +1,12 @@
 ---
-description: Open the development dashboard of a deployed Vintage from your machine, read-only.
+description: Open the development dashboard of a deployed Vintage from your machine, and hold landing from there.
 ---
 
 # Look at production
 
 The dashboard you know from development (requests, traces, SQL, errors) also opens on a deployed Vintage, for the
-people you list. It is off until you list somebody, read-only, and answers only on the machine or in the container
-Vintage runs in.
+people you list. It is off until you list somebody, changes nothing unless you allow that too, and answers only on the
+machine or in the container Vintage runs in.
 
 You need SSH into that place, an Ed25519 SSH key, and the azu CLI, 0.14.0 or later.
 
@@ -72,9 +72,39 @@ has the details.
 - **Shapes, not contents.** Headers, cookies, parameters and bodies are never kept, SQL is shown without its values, and
   a path without its query. An error's message is free text, which azu cleans as well as it can: treat the page as
   internal.
-- **Nothing to change.** Every page is read-only.
+- **Nothing to change**, unless you [allow changes](#change-something).
 
 A deploy or a restart ends the visit; run `azu connect` again.
+
+## Change something
+
+Looking changes nothing. To allow changes too, set this beside `REMOTE_DASHBOARD_PEOPLE` and restart:
+
+```bash
+REMOTE_DASHBOARD_EDIT=tasks,flags
+```
+
+Then connect with `--edit`, which needs the azu CLI 0.15.0 or later:
+
+```bash
+azu connect vintage --edit
+```
+
+The page has a red **EDIT MODE** bar. Press **Run** at a task or the switch of a flag: nothing has changed yet. Your terminal shows what would happen; answer `y`, and
+your SSH key signs exactly that. Where there are approvers, one of them signs each change instead, with `azu approve`.
+
+| | What it does |
+| --- | --- |
+| Flag `landing` | Off holds **every** landing queue of this Vintage: reviews still get in line, no change is tested for landing, and no default branch moves. The landing pages say so. On lets them go on, and the checks get their full time again |
+| Task `landing:sweep` | Looks at every landing queue now, as the worker does every 20 seconds. What goes wrong in one is in the log |
+| Task `github:poll` | Asks GitHub now what a webhook would have told |
+
+`FEATURE_LANDING=false` in the environment of the web process and the worker does the same as the flag, and then the flag
+cannot be switched. The flag is kept in PostgreSQL: it holds through a restart, and every process reads it at once. Proofs, and the
+search for what broke a default branch, go on pushing commits for CI meanwhile.
+
+Each change is a row in the table `dashboard_changes`, written **before** it is made: who asked, who signed, what, and
+how it went. When the row cannot be written, the change is not made.
 
 ## Who has looked
 

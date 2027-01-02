@@ -96,6 +96,8 @@ require "./channels/**"
 require "./responses/**"
 require "./pages/**"
 require "./endpoints/**"
+# Last, they use all of it: what `azu task` runs here, and a listed person in production (azu/dev/remote, edit mode).
+require "./tasks/**"
 
 # After the services: who looks through the remote dashboard is written down before it opens.
 Vintage::DashboardSessions.install(Azu::CONFIG)

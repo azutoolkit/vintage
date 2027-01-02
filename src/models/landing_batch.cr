@@ -19,6 +19,8 @@ class LandingBatch
   property ref : String
   property failure : String?
   property finished_at : Time?
+  # Set while landing is on hold: that time does not count against the checks.
+  property waits_from : Time?
   property created_at : Time?
   property updated_at : Time?
 

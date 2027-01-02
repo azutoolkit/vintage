@@ -130,6 +130,69 @@ describe Vintage::Landing::Orchestrator do
     Vintage::Landing::Standing.of(Review.find!(review.id.not_nil!), yard.repository).sentence.should eq "Landed on main as #{yard.main[0, 7]}."
   end
 
+  it "stands still while the operator holds landing, and goes on afterwards" do
+    yard = yard(ci: false)
+    before = yard.main
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+
+    Azu::Features.with(:landing, false) do
+      request(yard, review).should eq "V-1 is queued to land. #{Vintage::Landing::Hold::SENTENCE}"
+      entry(review).state.should eq LandingEntry::QUEUED
+      Vintage::Landing::Standing.of(Review.find!(review.id.not_nil!), yard.repository).sentence.should eq Vintage::Landing::Hold::SENTENCE
+    end
+
+    Vintage::Landing::Orchestrator.sweep.should eq 1
+    tip = entry(review).merge_sha.not_nil!
+
+    Azu::Features.with(:landing, false) do
+      check(yard, tip, Check::PASSED)
+      yard.main.should eq before
+      entry(review).state.should eq LandingEntry::TESTING
+    end
+
+    Vintage::Landing::Orchestrator.sweep
+    yard.main.should eq tip
+    status(review).should eq Review::LANDED
+  end
+
+  it "does not count the time on hold against the checks" do
+    yard = yard(ci: false)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review)
+    LandingBatch.where(state: LandingBatch::TESTING).update_all(created_at: Time.utc - 2.hours)
+
+    Azu::Features.with(:landing, false) { Vintage::Landing::Orchestrator.sweep }
+    Vintage::Landing::Orchestrator.sweep
+    entry(review).state.should eq LandingEntry::TESTING
+
+    LandingBatch.where(state: LandingBatch::TESTING).update_all(waits_from: Time.utc - 2.hours)
+    Vintage::Landing::Orchestrator.sweep
+    entry(review).state.should eq LandingEntry::FAILED
+  end
+
+  it "ends a batch whose changes were all taken out while landing was on hold" do
+    yard = yard(ci: false)
+    review = approved(yard, "six", {"src/app.rb" => app(6, "line six")}, "Spell out six")
+    request(yard, review)
+    Azu::Features.with(:landing, false) do
+      LandingEntry.where(review_id: review.id.not_nil!).update_all(state: LandingEntry::CANCELLED)
+      Vintage::Landing::Orchestrator.sweep
+      LandingBatch.where(state: LandingBatch::TESTING).count.should eq 1
+    end
+
+    Vintage::Landing::Orchestrator.sweep
+    LandingBatch.where(state: LandingBatch::TESTING).count.should eq 0
+  end
+
+  it "is held by a switch in the database, which every process reads at once" do
+    Azu::CONFIG.features.store.should be_a Vintage::FlagStore
+    Azu::Features.disable(:landing)
+    Vintage::Landing::Hold.on?.should be_true
+    Setting.find_by(key: "flag:landing").not_nil!.sealed.should be_false
+    Azu::Features.reset(:landing)
+    Vintage::Landing::Hold.on?.should be_false
+  end
+
   it "keeps a request made early and lands the review when its approval arrives" do
     yard = yard()
     before = yard.main
