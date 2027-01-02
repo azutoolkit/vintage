@@ -109,18 +109,18 @@ module Vintage
         true
       end
 
+      # Moves the default branch to what was tested. A push that did not get through blames nobody: its error ends the step,
+      # the batch stays as it is, and a later step pushes it again or sees that it had arrived.
       private def land(batch : LandingBatch, entries : Array(LandingEntry)) : Nil
-        unless @mirror.push(remote, batch.tip_sha, @repository.default_branch, expect: batch.base_sha)
-          @mirror.fetch(remote)
-          if @mirror.branch(@repository.default_branch) == batch.base_sha
-            fail(batch, entries, Failure.push(@repository.default_branch), authors: false)
-          else
-            stale(batch, entries, "#{@repository.default_branch} moved")
-          end
-          return
+        branch = @repository.default_branch
+        if @mirror.push(remote, batch.tip_sha, branch, expect: batch.base_sha)
+          landed(batch, entries)
+        else
+          stale(batch, entries, "#{branch} moved")
         end
-
-        landed(batch, entries)
+      rescue ex : Git::Refused
+        Log.warn { "landing: #{@repository.full_name} refused to move #{@repository.default_branch} to batch #{batch.id} (#{ex.logged})" }
+        fail(batch, entries, Failure.push(@repository.default_branch, ex.reason), authors: false)
       end
 
       # The default branch has the batch's tip: what the batch carried has landed.

@@ -15,6 +15,8 @@ Code is read from Git, never through the GitHub API and never from a form or an 
 Each repository has one bare **mirror**, a copy Vintage keeps on its own disk. To read a revision the worker
 fetches the repository into the mirror, finds where the branch left its target, and stores the diff from there.
 
+- Every branch is fetched but `gh-pages`, where a published site keeps all its builds: that one only while it is the
+  repository's default branch, or an open review starts from it or goes into it.
 - The mirror is fetched with a short-lived installation token that is passed to Git in its environment, never
   in a URL or an argument.
 - Every revision is pinned under `refs/vintage/`, so its commits stay readable after the branch is deleted on

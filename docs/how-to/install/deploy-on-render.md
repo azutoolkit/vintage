@@ -27,7 +27,8 @@ The web process and the worker must see the same mirror directory. So both run i
 
 - **It sleeps** when no request comes for a while. Jobs wait, and a GitHub webhook that arrives meanwhile may be lost:
   use **Sync now** under Settings, Repositories.
-- **No disk.** Each restart and each deploy fetches the mirrors again. A revision whose branch was deleted on GitHub may
+- **No disk.** Each restart and each deploy fetches the mirrors again. A repository whose branches take more than ten
+  minutes to copy cannot be read; `gh-pages` is left out. A revision whose branch was deleted on GitHub may
   not be readable afterwards.
 - **Queued jobs are lost** when Key Value restarts: [If Redis is lost](../operate/back-up-and-restore.md#if-redis-is-lost).
 - **No SSH**, and so no [dashboard for production](../operate/look-at-production.md).
