@@ -234,7 +234,7 @@ describe Vintage::Landing::Failure do
       {LandingEntry::FAILED, Vintage::Landing::Failure.checks_failed(["ci", "lint"], ["ci: 3 failures"], sha)}                                                                           => "checks",
       {LandingEntry::FAILED, Vintage::Landing::Failure.no_checks(sha, 30)}                                                                                                               => "no-checks",
       {LandingEntry::FAILED, Vintage::Landing::Failure.slow(sha, 30)}                                                                                                                    => "slow",
-      {LandingEntry::FAILED, Vintage::Landing::Failure.push("main")}                                                                                                                     => "push",
+      {LandingEntry::FAILED, Vintage::Landing::Failure.push("main", "protected branch hook declined")}                                                                                   => "push",
       {LandingEntry::FAILED, Vintage::Landing::Failure.refused("push declined due to repository rule violations")}                                                                       => "refused",
       {LandingEntry::FAILED, Vintage::Landing::Failure.refused("refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission")} => "refused",
       {LandingEntry::CONFLICT, Vintage::Landing::Failure.conflict("main", ["src/app.rb"])}                                                                                               => "conflict",
