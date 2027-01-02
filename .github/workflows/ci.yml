@@ -1,13 +1,20 @@
 name: CI
 
-# Not on every branch: main is tested after a change lands. Start it by hand (workflow_dispatch) to test a branch
-# before that.
+# Not on every branch: main is tested after a change lands, unless the same code passed on its landing branch
+# (scripts/ci_tested_tree.sh): then main only publishes the image that was tested there. Start it by hand
+# (workflow_dispatch) to test a branch before that.
 on:
   push:
     # vintage/landing/**: the commits Vintage pushes to be tested: proofs, and landing and bisect where the repository's
     # settings in Vintage wait for CI.
     branches: [main, "vintage/landing/**"]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: what to run
+        type: choice
+        options: [what the branch changes, everything]
+        default: what the branch changes
 
 permissions:
   contents: read
@@ -17,8 +24,94 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What the push changed. A path nobody classified runs everything, and so do a new ref and an API error.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read # the gate reads earlier runs
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      simulation: ${{ steps.classify.outputs.simulation }}
+      certificates: ${{ steps.classify.outputs.certificates }}
+      tested_run: ${{ steps.classify.outputs.tested_run }}
+      unchanged_since: ${{ steps.classify.outputs.unchanged_since }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci_tested_tree.sh
+          sparse-checkout-cone-mode: false
+      - id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ci.yml
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF: ${{ github.ref }}
+          SCOPE: ${{ inputs.scope }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          code=false; simulation=false; certificates=false; unchanged_since=""
+          files=""
+          # A landing branch is new, so it has no `before`: what it changes is its difference from main. So has a
+          # manual run of a branch, unless it asks for everything.
+          diff=$EVENT
+          case "$REF" in refs/heads/vintage/landing/*) BEFORE=main ;; esac
+          if [ "$EVENT" = workflow_dispatch ] && [ "$SCOPE" != everything ] && [ "$REF" != refs/heads/main ]; then
+            BEFORE=main; diff=push
+          fi
+          if [[ "$diff" = push || "$diff" = pull_request ]] && [ -n "${BEFORE//0/}" ]; then
+            files=$(gh api --paginate "repos/$REPO/compare/$BEFORE...$SHA" --jq '.files[].filename') || files=""
+          fi
+          # Main is deployed: what its last commit left untested (it failed, or this push cancelled it) is tested with this.
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            green=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW/runs?head_sha=$BEFORE&branch=main&status=success" --jq '.total_count') || green=0
+            [ "$green" -gt 0 ] || files=""
+          fi
+          # GitHub lists at most 300 files of a comparison: a longer list is incomplete, so everything runs.
+          [ "$(grep -c . <<< "$files")" -ge 300 ] && files=""
+          if [ -z "$files" ]; then
+            code=true; simulation=true; certificates=true
+          else
+            while IFS= read -r f; do
+              case "$f" in
+                .github/workflows/*) code=true; simulation=true; certificates=true ;;
+                Dockerfile|.dockerignore|deploy/*) code=true; certificates=true ;;
+                # What a landing cannot reach: what a page looks like, and the specs.
+                public/*|src/pages/*|src/endpoints/*|src/cli*|src/requests/*) code=true ;;
+                spec/support/*) code=true; simulation=true ;;
+                spec/*) code=true ;;
+                # None of it is in the image (.dockerignore), and no spec reads it. Markdown elsewhere is code.
+                docs/*|.claude/*|.github/*) ;;
+                */*) code=true; simulation=true ;;
+                *.md|LICENSE|.gitignore) ;;
+                *) code=true; simulation=true ;;
+              esac
+            done <<< "$files"
+            # The image of the commit before is the image of this one.
+            [ "$code" = true ] || unchanged_since=$BEFORE
+          fi
+          echo "code=$code simulation=$simulation certificates=$certificates"
+          # The jobs below that these ask for, by name: keep them in step with each job's `if`.
+          needed=()
+          [ "$code" = true ] && needed+=("Format, specs, build" "Image and Compose bundle")
+          [ "$simulation" = true ] && needed+=("Simulate landing")
+          [ "$certificates" = true ] && needed+=("Certificates of your own network")
+          if [ "$EVENT" = push ] && [ ${#needed[@]} -gt 0 ] && scripts/ci_tested_tree.sh "${needed[@]}"; then
+            code=false; simulation=false; certificates=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "simulation=$simulation" >> "$GITHUB_OUTPUT"
+          echo "certificates=$certificates" >> "$GITHUB_OUTPUT"
+          echo "unchanged_since=$unchanged_since" >> "$GITHUB_OUTPUT"
+
   test:
     name: Format, specs, build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -73,6 +166,8 @@ jobs:
   # Beside the specs, not after them. It has a database of its own: it empties the tables before every universe.
   simulation:
     name: Simulate landing
+    needs: changes
+    if: needs.changes.outputs.simulation == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -118,36 +213,84 @@ jobs:
 
   bundle:
     name: Image and Compose bundle
+    needs: changes
+    # Always on main: Render deploys each of its commits from an image of its own.
+    if: needs.changes.outputs.code == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
+      actions: read # the image of the landing branch
       packages: write # the last step publishes the image
+    env:
+      BUILD: "true"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Main, when its code is tested: the image that was tested on the landing branch, or, when nothing in the image
+      # changed, the one of the commit before. Without either it is built and tested here.
+      - name: Fetch the tested image
+        if: needs.changes.outputs.code != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.changes.outputs.tested_run }}
+          PREVIOUS: ${{ needs.changes.outputs.unchanged_since }}
+        run: |
+          fetch() {
+            if [ -n "$RUN" ]; then
+              gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name image --dir "$RUNNER_TEMP/image" &&
+                zstd -dc "$RUNNER_TEMP/image/vintage.tar.zst" | docker load
+            elif [ -n "$PREVIOUS" ]; then
+              printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin &&
+                docker pull -q "ghcr.io/azutoolkit/vintage:sha-$PREVIOUS" &&
+                docker tag "ghcr.io/azutoolkit/vintage:sha-$PREVIOUS" vintage:local
+            else
+              return 1
+            fi
+          }
+          if fetch && docker image inspect vintage:local > /dev/null; then
+            echo "BUILD=false" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no tested image to publish: it is built here"
+          fi
       - name: Write the settings
+        if: env.BUILD == 'true'
         run: deploy/init-env.sh http://localhost:4000 > /dev/null
       - name: Build and start
+        if: env.BUILD == 'true'
         run: docker compose -f deploy/compose.yml up -d --build
       - name: The web process answers
+        if: env.BUILD == 'true'
         run: |
           curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:4000/health
           curl -fsS -o /dev/null http://127.0.0.1:4000/login
       - name: The migrations ran, the worker is up, and both see the mirrors
+        if: env.BUILD == 'true'
         run: |
           test "$(docker inspect -f '{{.State.ExitCode}}' vintage-migrate-1)" = 0
           test "$(docker compose -f deploy/compose.yml ps --status running --services | grep -c -x -e web -e worker)" = 2
           docker compose -f deploy/compose.yml exec -T worker sh -c 'git --version && test -w /data/mirrors'
           docker compose -f deploy/compose.yml exec -T web sh -c 'test -w /data/mirrors'
       - name: A host's own SSH server would let the app's account in, and the image has none
+        if: env.BUILD == 'true'
         run: |
           docker compose -f deploy/compose.yml exec -T web sh -c 'test "$(stat -c "%a %U" ~/.ssh)" = "700 app" && test ! -e /usr/sbin/sshd'
           docker compose -f deploy/compose.yml exec -T -u root web sh -c 'test "$(getent shadow app | cut -d: -f2)" = "*" && test -x "$(getent passwd app | cut -d: -f7)"'
       - name: Logs
-        if: failure()
+        if: failure() && env.BUILD == 'true'
         run: docker compose -f deploy/compose.yml logs --no-color --tail 200
+      # For main, which moves to this code when it lands.
+      - name: Keep the image
+        if: startsWith(github.ref, 'refs/heads/vintage/landing/')
+        run: docker save vintage:local | zstd -q -T0 -o "$RUNNER_TEMP/vintage.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/heads/vintage/landing/')
+        with:
+          name: image
+          path: ${{ runner.temp }}/vintage.tar.zst
+          compression-level: 0
+          retention-days: 3
       # The image tested above, under the name Dockerfile.render asks for. Render waits for every job of this commit
       # before it deploys, so an image published here whose specs fail is never run.
       - name: Publish the image (main only)
@@ -173,6 +316,8 @@ jobs:
   # Dockerfile that trust deploy/certs are built, without compiling Vintage.
   certificates:
     name: Certificates of your own network
+    needs: changes
+    if: needs.changes.outputs.certificates == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -195,3 +340,17 @@ jobs:
                 openssl verify -no-CApath -CAfile /etc/ssl/certs/ca-certificates.crt "$cert"
               done'
           done
+
+  # The one check to wait for before a change lands ("Checks that must pass" in the repository's settings in Vintage). It
+  # ends last, and a job that the diff skipped, or that passed on this code already, does not hold it back.
+  ci-passed:
+    name: ci-passed
+    needs: [changes, test, simulation, bundle, certificates]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$FAILED" = false

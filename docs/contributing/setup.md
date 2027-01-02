@@ -73,6 +73,10 @@ All three must pass. The specs need PostgreSQL and Redis; migrate the test datab
 `azu db:migrate --env test`. `.github/workflows/ci.yml` runs the same three; beside them it
 [simulates landing](simulate-landing.md), and builds the image and boots the Docker bundle.
 
+CI runs what a change can break: nothing for a change to the docs, no simulation for one that only touches pages or specs. Code
+that passed on its landing branch is not tested again on `main` (`scripts/ci_tested_tree.sh`), which publishes the image that
+was tested there. A new job goes into the `needed` list of the `changes` job and into the `needs` of `ci-passed`.
+
 ## Schema changes
 
 A schema change is a new migration (`azu generate migration ...`, then `azu db:migrate`, which also rewrites
